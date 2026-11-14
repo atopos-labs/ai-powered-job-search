@@ -1,0 +1,234 @@
+"""Opt-in popup UI regression using Chrome DevTools and disposable Chrome API stubs."""
+
+import http.server
+import os
+from pathlib import Path
+import re
+import shutil
+import threading
+
+import pytest
+
+from backend.services import application_autofill as af
+from test_chrome_devtools_live import MCPClient
+
+pytestmark = pytest.mark.skipif(
+    os.environ.get("RUN_DEVTOOLS_MCP_SMOKE") != "1",
+    reason="Opt-in disposable browser UI test",
+)
+ROOT = Path(__file__).resolve().parents[1]
+CHROME_STUB = r"""
+const params = new URLSearchParams(location.search);
+const fixtureTab = {id: 7, windowId: 3, url: 'https://jobs.example.test/role', title: 'Staff Software Engineer at Fixture'};
+if (params.has('confirmation')) Object.assign(fixtureTab, {url: 'https://job-boards.greenhouse.io/fixture/jobs/123/confirmation', title: 'Thank you for applying'});
+globalThis.fixture = {messages: [], stored: {token: 'disposable-token'}};
+window.close = () => { fixture.closed = true; };
+if (params.has('unpaired')) delete fixture.stored.token;
+if (params.has('codex')) Object.assign(fixture.stored, {engine: 'codex', browserMode: 'current_tab'});
+if (params.has('other-job')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: 'https://jobs.example.test/other'});
+if (params.has('unknown')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: fixtureTab.url});
+globalThis.chrome = {
+  storage: {local: {
+    get: async () => ({...fixture.stored}),
+    set: async (value) => Object.assign(fixture.stored, value),
+    remove: async (keys) => keys.forEach((key) => delete fixture.stored[key]),
+  }},
+  tabs: {query: async () => [fixtureTab], get: async () => fixtureTab, create: async (options) => {
+    if (fixture.failOpen) throw new Error('Browser refused the tab');
+    fixture.openedTab = options;
+  }},
+  runtime: {sendMessage(message, callback) {
+    fixture.messages.push(message);
+    let result;
+    if (message.type === 'context') result = {
+      default_country: 'UK', default_engine: 'gemini', browser_modes: ['managed', 'current_tab'],
+      browser_mode_engines: {managed: ['gemini', 'codex'], current_tab: ['gemini']},
+      resume_available: true, resume_filename: 'Resume.pdf', resume_confirmation_ref: 'fixture-hash',
+    };
+    if (message.type === 'preview') result = {
+      company: 'Fixture Systems', title: 'Staff Software Engineer', location: 'London, UK',
+      description: params.has('missing') ? '' : 'Build reliable distributed backend systems.',
+      apply_url: fixtureTab.url, review_required: false,
+    };
+    if (message.type === 'start') result = {operation_id: 'fixture-operation'};
+    if (message.type === 'appliedPreview') result = params.has('new-job') ? {
+      company: 'Fixture Systems', title: 'Staff Software Engineer', location: 'London, UK',
+      description: 'Build reliable distributed backend systems.', apply_url: fixtureTab.url,
+    } : {job_id: 'fixture', company: 'Fixture Systems', title: 'Staff Software Engineer'};
+    if (message.type === 'markApplied') {
+      if (fixture.failApplied) { callback({ok: false, error: 'Backend unavailable'}); return; }
+      result = {company: 'Fixture Systems', title: 'Staff Software Engineer', application_status: 'applied',
+        next_action_due_at: '2026-10-29', pipeline_url: 'http://localhost:5173/?view=jobs&job_id=fixture'};
+    }
+    if (message.type === 'status') result = {
+      operation_id: 'fixture-operation', state: 'LAUNCHED', warnings: [],
+      pipeline_url: 'http://localhost:5173/?job_id=fixture', message: 'Long technical launch instructions',
+    };
+    if (message.type === 'status' && params.has('unknown')) result = {
+      operation_id: 'fixture-operation', state: 'OUTCOME_UNKNOWN', warnings: [], message: 'Check for an existing agent first.',
+    };
+    if (message.type === 'resolveLaunch') result = {
+      operation_id: 'fixture-operation', state: 'FAILED', available_action: 'retry', warnings: [], message: 'Launch resolved.',
+    };
+    callback({ok: true, result: result || {}});
+  }},
+};
+"""
+
+
+def test_compact_popup_review_resume_and_agent_choices(tmp_path):
+    cli, _version = af._find_devtools_mcp_cli()
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            name = self.path.split('?')[0].rsplit('/', 1)[-1]
+            if name == 'fixture.js':
+                body, content_type = CHROME_STUB, 'text/javascript'
+            elif name in {'popup.html', 'popup.js', 'popup.css'}:
+                body = (ROOT / 'extension' / name).read_text(encoding='utf-8')
+                content_type = {'html': 'text/html', 'js': 'text/javascript', 'css': 'text/css'}[name.rsplit('.', 1)[-1]]
+                if name == 'popup.html':
+                    body = body.replace('</head>', '<script src="fixture.js"></script></head>')
+            else:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', content_type + '; charset=utf-8')
+            self.end_headers()
+            self.wfile.write(body.encode('utf-8'))
+
+        def log_message(self, *_args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    client = None
+    try:
+        args = [arg for arg in af.DEVTOOLS_MCP_COMMON_ARGS if arg != '--no-category-emulation']
+        if os.environ.get('EXTENSION_POPUP_SCREENSHOTS'):
+            folder = Path(os.environ['EXTENSION_POPUP_SCREENSHOTS'])
+            folder.mkdir(parents=True, exist_ok=True)
+            args.extend(['--workspace', str(folder)])
+        client = MCPClient([shutil.which('node'), str(cli), *args, '--headless', '--userDataDir', str(tmp_path / 'chrome')])
+        schemas = {tool['name']: tool['inputSchema'] for tool in client.request('tools/list', {})['tools']}
+        listing = client.tool('list_pages')
+        page = int(re.search(r'^\s*(\d+):', listing, re.MULTILINE)[1])
+
+        def tool(name, **arguments):
+            if 'pageId' in schemas[name].get('properties', {}):
+                arguments['pageId'] = page
+            return client.tool(name, **arguments)
+
+        def evaluate(code):
+            return tool('evaluate_script', function='async () => { ' + code + ' }')
+
+        def check(expression):
+            result = evaluate('return Boolean(' + expression + ');')
+            assert re.search(r'```json\s*true\s*```', result), (expression, result)
+
+        def open_popup(query=''):
+            tool('navigate_page', url=f'http://127.0.0.1:{server.server_port}/popup.html{query}')
+            result = evaluate("for(let i=0;i<100;i++){ if(document.querySelector('#connection-indicator').textContent !== 'Checking…') return true; await new Promise(r=>setTimeout(r,20)); } return false;")
+            assert 'true' in result, result
+
+        def read_job():
+            evaluate("document.querySelector('#read-details').click(); for(let i=0;i<100;i++){ if(!document.querySelector('#details-section').hidden) return true; await new Promise(r=>setTimeout(r,20)); } return false;")
+
+        def settle_motion():
+            evaluate("await Promise.all(document.getAnimations().filter(a => a.effect.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))); return true;")
+
+        def screenshot(name):
+            if not os.environ.get('EXTENSION_POPUP_SCREENSHOTS'):
+                return
+            folder = Path(os.environ['EXTENSION_POPUP_SCREENSHOTS'])
+            folder.mkdir(parents=True, exist_ok=True)
+            settle_motion()
+            snapshot = tool('take_snapshot')
+            main = re.search(r'uid=([\w.-]+)\s+main\b', snapshot)
+            arguments = {'filePath': str(folder / name)}
+            if main:
+                arguments['uid'] = main[1]
+            tool('take_screenshot', **arguments)
+
+        tool('resize_page', width=380, height=600)
+        tool('emulate', colorScheme='dark', viewport='380x600x1')
+        open_popup()
+        check("!document.querySelector('#options-panel').open && document.querySelector('#browser-mode').value === 'current_tab' && !document.querySelector('#attach-resume').checked")
+        screenshot('popup-start.png')
+        read_job()
+        check("fixture.messages.filter(m=>m.type==='start').length === 0 && !document.querySelector('#job-editor').open && !document.querySelector('#prepare-button').disabled && document.querySelector('#read-details').hidden")
+        screenshot('popup-review.png')
+        tool('emulate', colorScheme='light', viewport='380x600x1')
+        screenshot('popup-review-light.png')
+        evaluate("document.querySelector('#options-panel').open = true;")
+        screenshot('popup-options.png')
+        evaluate("document.querySelector('#options-panel').open = false;")
+        settle_motion()
+        check("document.querySelector('#review-title').textContent === 'Staff Software Engineer'")
+        dimensions = evaluate("return {width: document.body.scrollWidth, height: document.querySelector('main').getBoundingClientRect().height};")
+        assert re.search(r'"width":\s*380\b', dimensions), dimensions
+        check("document.querySelector('main').getBoundingClientRect().height < 600")
+        evaluate("document.querySelector('#prepare-button').click();")
+        check("fixture.messages.find(m=>m.type==='start').body.metadata_reviewed === true && fixture.messages.find(m=>m.type==='start').body.attach_resume_confirmed === false && fixture.messages.find(m=>m.type==='start').body.chrome_tab_id === 7")
+
+        open_popup()
+        read_job()
+        evaluate("document.querySelector('#attach-resume').click(); document.querySelector('#prepare-button').click();")
+        check("fixture.messages.find(m=>m.type==='start').body.attach_resume_confirmed === true && fixture.messages.find(m=>m.type==='start').body.resume_confirmation_ref === 'fixture-hash'")
+
+        open_popup('?missing=1')
+        read_job()
+        check("document.querySelector('#job-editor').open && document.querySelector('#prepare-button').disabled")
+        evaluate("document.querySelector('#description').value = 'Corrected job description'; document.querySelector('#description').dispatchEvent(new Event('input')); ")
+        check("!document.querySelector('#prepare-button').disabled")
+
+        open_popup('?codex=1')
+        check("document.querySelector('#browser-mode').value === 'managed' && document.querySelector('#options-summary').textContent.includes('New window')")
+        open_popup('?other-job=1')
+        check("!fixture.messages.some(m=>m.type==='status') && !document.querySelector('#read-details').disabled")
+        open_popup('?unknown=1')
+        check("document.querySelector('#read-details').hidden && document.querySelector('#resolve-button').disabled && !fixture.messages.some(m=>m.type==='start')")
+        evaluate("document.querySelector('#confirm-no-agent').click(); document.querySelector('#resolve-button').click();")
+        check("fixture.messages.find(m=>m.type==='resolveLaunch').body.confirm_no_running_process === true && !document.querySelector('#retry-button').hidden && document.querySelector('#read-details').hidden")
+
+        open_popup('?confirmation=1')
+        check("!fixture.messages.some(m=>m.type==='markApplied') && !document.querySelector('#mark-applied').disabled")
+        evaluate("document.querySelector('#mark-applied').click(); document.querySelector('#mark-applied').click();")
+        check("fixture.messages.filter(m=>m.type==='markApplied').length === 1 && fixture.messages.find(m=>m.type==='markApplied').body.confirmed_submission === true && !fixture.messages.some(m=>m.type==='start')")
+        check("document.querySelector('#mark-applied').textContent === 'Applied ✓' && document.querySelector('#mark-applied').disabled && document.querySelector('#feedback').textContent.includes('2026-10-29') && document.querySelector('#pipeline-link').textContent === 'Open in My Jobs' && document.querySelector('#read-details').hidden")
+        screenshot('popup-applied.png')
+        evaluate("fixture.failOpen = true; document.querySelector('#pipeline-link').click();")
+        check("!fixture.closed && !fixture.openedTab && document.querySelector('#feedback').textContent.includes('Browser refused the tab')")
+        evaluate("fixture.failOpen = false; document.querySelector('#pipeline-link').click();")
+        check("fixture.openedTab.url === 'http://localhost:5173/?view=jobs&job_id=fixture' && fixture.openedTab.active === true && fixture.closed === true && location.pathname.endsWith('/popup.html')")
+
+        open_popup('?new-job=1')
+        evaluate("document.querySelector('#mark-applied').click();")
+        check("!fixture.messages.some(m=>m.type==='markApplied') && !document.querySelector('#details-section').hidden && document.querySelector('#prepare-button').hidden && document.querySelector('#mark-applied').textContent === 'Confirm & mark as applied'")
+        evaluate("document.querySelector('#mark-applied').click();")
+        check("fixture.messages.find(m=>m.type==='markApplied').body.company === 'Fixture Systems' && fixture.messages.find(m=>m.type==='markApplied').body.reviewed_apply_url === 'https://jobs.example.test/role' && !fixture.messages.some(m=>m.type==='start')")
+
+        open_popup('?confirmation=1')
+        evaluate("fixture.failApplied = true; document.querySelector('#mark-applied').click();")
+        check("!document.querySelector('#mark-applied').disabled && document.querySelector('#feedback').textContent.includes('Backend unavailable') && document.querySelector('#pipeline-link').hidden")
+        evaluate("fixture.failApplied = false; document.querySelector('#mark-applied').click();")
+        check("document.querySelector('#mark-applied').textContent === 'Applied ✓'")
+
+        tool('emulate', prefersReducedMotion='reduce', colorScheme='dark', viewport='380x600x1')
+        open_popup()
+        check("getComputedStyle(document.querySelector('main')).animationName === 'none' && getComputedStyle(document.querySelector('#mark-applied')).transitionDuration === '0s'")
+        read_job()
+        evaluate("document.querySelector('#options-panel').open = true;")
+        check("getComputedStyle(document.querySelector('#details-section')).animationName === 'none' && document.querySelector('#options-panel .option-grid').getBoundingClientRect().height > 0 && !document.querySelector('#prepare-button').disabled")
+        evaluate("document.querySelector('#mark-applied').click();")
+        check("document.querySelector('#mark-applied').textContent === 'Applied ✓'")
+        open_popup('?unpaired=1')
+        check("!document.querySelector('#connection-section').hidden && document.querySelector('#prepare-section').hidden && !document.querySelector('.disclosure').open")
+        screenshot('popup-connect.png')
+        evaluate("document.querySelector('#settings-link').click();")
+        check("fixture.openedTab.url === 'http://localhost:5173/?view=settings' && fixture.closed === true")
+    finally:
+        if client:
+            client.close()
+        server.shutdown()
+        server.server_close()

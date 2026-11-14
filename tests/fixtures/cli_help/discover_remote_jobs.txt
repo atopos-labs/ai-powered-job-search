@@ -1,0 +1,14 @@
+usage: discover_remote_jobs.py [-h] [--thread-id THREAD_ID] [--date DATE]
+                               [--level {ALL,SDE_I,SDE_II,SENIOR,STAFF,PRINCIPAL}]
+                               [--dry-run]
+
+Discover high-paying global remote software engineering jobs.
+
+options:
+  -h, --help            show this help message and exit
+  --thread-id THREAD_ID
+                        HN item id to mine
+  --date DATE           Date string YYYY-MM-DD
+  --level {ALL,SDE_I,SDE_II,SENIOR,STAFF,PRINCIPAL}
+                        Target YOE band
+  --dry-run             Audit and score without writing data files

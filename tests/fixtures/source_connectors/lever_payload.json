@@ -1,0 +1,26 @@
+[
+  {
+    "id": "lever-job-001",
+    "text": "Senior Distributed Systems Engineer",
+    "hostedUrl": "https://jobs.lever.co/revolut/lever-job-001",
+    "applyUrl": "https://jobs.lever.co/revolut/lever-job-001/apply",
+    "categories": {
+      "location": "London, UK",
+      "team": "Engineering",
+      "commitment": "Full-time"
+    },
+    "descriptionPlain": "We sponsor UK Skilled Worker visas for Senior Engineers."
+  },
+  {
+    "id": "lever-job-002",
+    "text": "Site Reliability Engineer II",
+    "hostedUrl": "https://jobs.lever.co/revolut/lever-job-002",
+    "applyUrl": "https://jobs.lever.co/revolut/lever-job-002/apply",
+    "categories": {
+      "location": "London, UK",
+      "team": "Infrastructure",
+      "commitment": "Full-time"
+    },
+    "descriptionPlain": "Infrastructure team monitoring cloud platforms."
+  }
+]

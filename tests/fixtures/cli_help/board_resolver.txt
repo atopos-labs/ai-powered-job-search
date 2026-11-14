@@ -1,0 +1,10 @@
+usage: board_resolver.py [-h] [--limit LIMIT] name
+
+Resolve a company name to candidate ATS boards.
+
+positional arguments:
+  name           Company name, e.g. Adyen
+
+options:
+  -h, --help     show this help message and exit
+  --limit LIMIT

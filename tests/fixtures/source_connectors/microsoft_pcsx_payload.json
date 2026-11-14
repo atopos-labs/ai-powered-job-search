@@ -1,0 +1,20 @@
+{
+  "data": {
+    "positions": [
+      {
+        "id": "1802931",
+        "name": "Software Engineer II - Azure Storage",
+        "positionUrl": "https://jobs.careers.microsoft.com/global/en/job/1802931/Software-Engineer-II",
+        "locations": ["Dublin, Ireland"],
+        "postedDate": "2026-10-05T08:00:00Z"
+      },
+      {
+        "id": "1802932",
+        "name": "Principal Software Architect",
+        "positionUrl": "https://jobs.careers.microsoft.com/global/en/job/1802932/Principal-Software-Architect",
+        "locations": ["London, United Kingdom"],
+        "postedDate": "2026-10-06T09:30:00Z"
+      }
+    ]
+  }
+}

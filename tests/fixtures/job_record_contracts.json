@@ -1,0 +1,1598 @@
+{
+  "relocation_uk": {
+    "schema_version": "2.0.0",
+    "job_id": "uk-99ecb2c42ea2",
+    "canonical_key": "UK|example|123",
+    "canonical_employer_key": "example",
+    "company": "Example",
+    "legal_employer_name": "Example Ltd.",
+    "requisition_id": "123",
+    "title": "Senior Engineer",
+    "job_family": "SOFTWARE_ENGINEERING",
+    "country_code": "UK",
+    "location": null,
+    "level": "SENIOR",
+    "channel": "Direct Application",
+    "exact_apply_url": "https://example.test/jobs/123",
+    "link_quality": "EXACT_REQUISITION",
+    "posting_status": "OPEN",
+    "posted_at": null,
+    "last_checked_at": "2026-10-13T10:20:30+00:00",
+    "audit": {
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "result": "OPEN",
+      "source": "contract",
+      "final_url": "https://example.test/jobs/123"
+    },
+    "eligibility": {
+      "role_family": "PASS",
+      "seniority": "PASS",
+      "live_requisition": "PASS",
+      "visa_sponsorship": "PASS",
+      "work_authorization": "PASS",
+      "clearance_or_nationality": "PASS",
+      "candidate_location": "PASS",
+      "reasons": [],
+      "evidence": [],
+      "unresolved_questions": [],
+      "overall": "PASS"
+    },
+    "sponsorship": {
+      "status": "ROLE_CONFIRMED",
+      "visa_sponsorship": {
+        "status": "CONFIRMED"
+      },
+      "offshore_hiring": {
+        "status": "UNKNOWN"
+      },
+      "relocation_assistance": {
+        "status": "UNKNOWN"
+      },
+      "employer_capability": {
+        "status": "CONFIRMED",
+        "legal_employer_verified": true
+      },
+      "evidence": [],
+      "unresolved_questions": [
+        "Confirm employer entity."
+      ]
+    },
+    "hard_disqualifiers": [],
+    "salary": null,
+    "description_text": "Build reliable systems.",
+    "source": {
+      "name": "contract",
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "original_url": "https://source.test/job"
+    },
+    "decision_history": [
+      {
+        "at": "2026-10-13T10:20:30+00:00",
+        "application_eligible": true,
+        "posting_status": "OPEN",
+        "sponsorship_status": "ROLE_CONFIRMED",
+        "fit_score": 80,
+        "reasons": [
+          "Confirm employer entity."
+        ],
+        "source": "contract"
+      }
+    ],
+    "fit": {
+      "score": 80,
+      "components": {},
+      "matched_claim_ids": [],
+      "matched_terms": []
+    },
+    "application_eligible": true,
+    "candidate_requirements": {
+      "work_authorized": null,
+      "requires_sponsorship": null
+    }
+  },
+  "relocation_DE": {
+    "schema_version": "2.0.0",
+    "job_id": "de-95bcea76d1ab",
+    "canonical_key": "DE|ATS|LEVER|example|abc",
+    "canonical_employer_key": "",
+    "company": "Example",
+    "legal_employer_name": null,
+    "requisition_id": null,
+    "title": "Senior Engineer",
+    "job_family": "SOFTWARE_ENGINEERING",
+    "country_code": "DE",
+    "location": null,
+    "level": "SENIOR",
+    "channel": "Direct Application",
+    "exact_apply_url": "https://jobs.lever.co/example/abc/apply",
+    "link_quality": "EXACT_REQUISITION",
+    "posting_status": "OPEN",
+    "posted_at": null,
+    "last_checked_at": "2026-10-13T10:20:30+00:00",
+    "audit": {
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "result": "OPEN",
+      "source": "contract",
+      "final_url": "https://jobs.lever.co/example/abc/apply"
+    },
+    "eligibility": {
+      "role_family": "PASS",
+      "seniority": "PASS",
+      "live_requisition": "PASS",
+      "visa_sponsorship": "PASS",
+      "work_authorization": "PASS",
+      "clearance_or_nationality": "PASS",
+      "candidate_location": "PASS",
+      "reasons": [],
+      "evidence": [],
+      "unresolved_questions": [],
+      "overall": "PASS"
+    },
+    "sponsorship": {
+      "status": "ROLE_CONFIRMED",
+      "visa_sponsorship": {
+        "status": "CONFIRMED"
+      },
+      "offshore_hiring": {
+        "status": "UNKNOWN"
+      },
+      "relocation_assistance": {
+        "status": "UNKNOWN"
+      },
+      "employer_capability": {
+        "status": "CONFIRMED",
+        "legal_employer_verified": true
+      },
+      "evidence": [],
+      "unresolved_questions": [
+        "Confirm employer entity."
+      ]
+    },
+    "hard_disqualifiers": [],
+    "salary": null,
+    "description_text": "Build reliable systems.",
+    "source": {
+      "name": "contract",
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "original_url": "https://source.test/job"
+    },
+    "decision_history": [
+      {
+        "at": "2026-10-13T10:20:30+00:00",
+        "application_eligible": true,
+        "posting_status": "OPEN",
+        "sponsorship_status": "ROLE_CONFIRMED",
+        "fit_score": 80,
+        "reasons": [
+          "Confirm employer entity."
+        ],
+        "source": "contract"
+      }
+    ],
+    "fit": {
+      "score": 80,
+      "components": {},
+      "matched_claim_ids": [],
+      "matched_terms": []
+    },
+    "application_eligible": true,
+    "candidate_requirements": {
+      "work_authorized": null,
+      "requires_sponsorship": null
+    }
+  },
+  "relocation_NL": {
+    "schema_version": "2.0.0",
+    "job_id": "nl-6969b7844be4",
+    "canonical_key": "NL|URL|https://example.test/job?a=1&b=2",
+    "canonical_employer_key": "",
+    "company": "Example",
+    "legal_employer_name": null,
+    "requisition_id": null,
+    "title": "Senior Engineer",
+    "job_family": "SOFTWARE_ENGINEERING",
+    "country_code": "NL",
+    "location": null,
+    "level": "SENIOR",
+    "channel": "Direct Application",
+    "exact_apply_url": "https://example.test/job?a=1&b=2",
+    "link_quality": "EXACT_REQUISITION",
+    "posting_status": "OPEN",
+    "posted_at": null,
+    "last_checked_at": "2026-10-13T10:20:30+00:00",
+    "audit": {
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "result": "OPEN",
+      "source": "contract",
+      "final_url": "https://example.test/job?a=1&b=2"
+    },
+    "eligibility": {
+      "role_family": "PASS",
+      "seniority": "PASS",
+      "live_requisition": "PASS",
+      "visa_sponsorship": "PASS",
+      "work_authorization": "PASS",
+      "clearance_or_nationality": "PASS",
+      "candidate_location": "PASS",
+      "reasons": [],
+      "evidence": [],
+      "unresolved_questions": [],
+      "overall": "PASS"
+    },
+    "sponsorship": {
+      "status": "ROLE_CONFIRMED",
+      "visa_sponsorship": {
+        "status": "CONFIRMED"
+      },
+      "offshore_hiring": {
+        "status": "UNKNOWN"
+      },
+      "relocation_assistance": {
+        "status": "UNKNOWN"
+      },
+      "employer_capability": {
+        "status": "CONFIRMED",
+        "legal_employer_verified": true
+      },
+      "evidence": [],
+      "unresolved_questions": [
+        "Confirm employer entity."
+      ]
+    },
+    "hard_disqualifiers": [],
+    "salary": null,
+    "description_text": "Build reliable systems.",
+    "source": {
+      "name": "contract",
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "original_url": "https://source.test/job"
+    },
+    "decision_history": [
+      {
+        "at": "2026-10-13T10:20:30+00:00",
+        "application_eligible": true,
+        "posting_status": "OPEN",
+        "sponsorship_status": "ROLE_CONFIRMED",
+        "fit_score": 80,
+        "reasons": [
+          "Confirm employer entity."
+        ],
+        "source": "contract"
+      }
+    ],
+    "fit": {
+      "score": 80,
+      "components": {},
+      "matched_claim_ids": [],
+      "matched_terms": []
+    },
+    "application_eligible": true,
+    "candidate_requirements": {
+      "work_authorized": null,
+      "requires_sponsorship": null
+    }
+  },
+  "relocation_ineligible": {
+    "schema_version": "2.0.0",
+    "job_id": "uk-3e1713554b9e",
+    "canonical_key": "UK|amazon|456",
+    "canonical_employer_key": "amazon",
+    "company": "Amazon",
+    "legal_employer_name": "Amazon Ltd",
+    "requisition_id": "456",
+    "title": "Engineer",
+    "job_family": "SOFTWARE_ENGINEERING",
+    "country_code": "UK",
+    "location": "London",
+    "level": "SENIOR",
+    "channel": "Direct Application",
+    "exact_apply_url": "https://example.test/456",
+    "link_quality": "EXACT_REQUISITION",
+    "posting_status": "OPEN",
+    "posted_at": null,
+    "last_checked_at": "2026-10-13T10:20:30+00:00",
+    "audit": {
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "result": "OPEN",
+      "source": "contract",
+      "final_url": "https://example.test/456"
+    },
+    "eligibility": {
+      "role_family": "PASS",
+      "seniority": "PASS",
+      "live_requisition": "PASS",
+      "visa_sponsorship": "PASS",
+      "work_authorization": "PASS",
+      "clearance_or_nationality": "PASS",
+      "candidate_location": "PASS",
+      "reasons": [
+        "NOT_TARGET",
+        "NOT_TARGET"
+      ],
+      "evidence": [],
+      "unresolved_questions": [],
+      "overall": "FAIL"
+    },
+    "sponsorship": {
+      "status": "NO_SPONSORSHIP",
+      "visa_sponsorship": {
+        "status": "CONFIRMED"
+      },
+      "offshore_hiring": {
+        "status": "UNKNOWN"
+      },
+      "relocation_assistance": {
+        "status": "UNKNOWN"
+      },
+      "employer_capability": {
+        "status": "CONFIRMED",
+        "legal_employer_verified": true
+      },
+      "evidence": [],
+      "unresolved_questions": [
+        "Confirm employer entity."
+      ]
+    },
+    "hard_disqualifiers": [
+      "NOT_TARGET",
+      "SPONSORSHIP_OR_OFFSHORE_HIRING_DENIED"
+    ],
+    "salary": null,
+    "description_text": "No sponsorship.",
+    "source": {
+      "name": "contract",
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "original_url": "https://example.test/456"
+    },
+    "decision_history": [
+      {
+        "at": "2026-10-13T10:20:30+00:00",
+        "application_eligible": false,
+        "posting_status": "OPEN",
+        "sponsorship_status": "NO_SPONSORSHIP",
+        "fit_score": 80,
+        "reasons": [
+          "NOT_TARGET",
+          "SPONSORSHIP_OR_OFFSHORE_HIRING_DENIED",
+          "Confirm employer entity."
+        ],
+        "source": "contract"
+      }
+    ],
+    "fit": {
+      "score": 80,
+      "components": {},
+      "matched_claim_ids": [],
+      "matched_terms": []
+    },
+    "application_eligible": false,
+    "candidate_requirements": {
+      "work_authorized": null,
+      "requires_sponsorship": null
+    }
+  },
+  "remote_open": {
+    "schema_version": "2.0.0",
+    "job_id": "rem-us-13da7584b6cc",
+    "canonical_key": "REMOTE|example|https://example.test/jobs/abc",
+    "canonical_employer_key": "example",
+    "company": "Example",
+    "legal_employer_name": null,
+    "legal_employer_country": null,
+    "company_hq_country": "US",
+    "worker_country": null,
+    "paying_entity": null,
+    "engagement_intermediary": null,
+    "requisition_id": "ABC",
+    "title": "Senior Engineer",
+    "job_family": "SOFTWARE_ENGINEERING",
+    "country_code": "US",
+    "location": "Remote",
+    "track": "GLOBAL_REMOTE",
+    "opportunity_type": "EXACT_REQUISITION",
+    "level": "SENIOR",
+    "channel": "Direct Remote Application",
+    "exact_apply_url": "https://example.test/jobs/ABC",
+    "link_quality": "EXACT_REQUISITION",
+    "posting_status": "OPEN",
+    "posted_at": "2026-10-13",
+    "last_checked_at": "2026-10-13T10:20:30+00:00",
+    "audit": {
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "result": "OPEN",
+      "source": "contract",
+      "final_url": "https://EXAMPLE.test/jobs/ABC/?ref=redirect",
+      "detail": "redirected"
+    },
+    "eligibility": {
+      "overall": "PASS",
+      "role_family": "PASS",
+      "seniority": "PASS",
+      "live_requisition": "PASS",
+      "visa_sponsorship": "PASS",
+      "work_authorization": "PASS",
+      "clearance_or_nationality": "PASS",
+      "candidate_location": "PASS",
+      "reasons": [],
+      "evidence": [],
+      "unresolved_questions": []
+    },
+    "geo_eligibility": {
+      "status": "GLOBAL_CONFIRMED",
+      "confidence": "HIGH",
+      "evidence": []
+    },
+    "engagement": {
+      "status": "B2B_CONFIRMED",
+      "confidence": "HIGH",
+      "evidence": []
+    },
+    "remote_details": {
+      "remote_type": "OVERSEAS_CONTRACT",
+      "engagement_model": "B2B_CONTRACT",
+      "company_hq_country": "US",
+      "category": "CONVENTIONAL_ENGINEERING",
+      "residence_eligible": false
+    },
+    "compensation_details": {
+      "currency": "USD",
+      "rate_interval": "ANNUAL",
+      "min_amount": 100000,
+      "max_amount": 150000,
+      "annualized_usd_estimate": 125000
+    },
+    "salary": {
+      "currency": "USD",
+      "interval": "ANNUAL",
+      "minimum": 100000,
+      "maximum": 150000
+    },
+    "sponsorship": {
+      "status": "NOT_APPLICABLE_REMOTE",
+      "visa_sponsorship": {
+        "status": "UNKNOWN"
+      },
+      "offshore_hiring": {
+        "status": "ACCEPTS"
+      },
+      "relocation_assistance": {
+        "status": "NOT_PROVIDED"
+      },
+      "employer_capability": {
+        "status": "UNKNOWN",
+        "legal_employer_verified": false
+      },
+      "evidence": [],
+      "unresolved_questions": [
+        "Confirm final contract, payroll, currency, and tax treatment before acceptance."
+      ]
+    },
+    "hard_disqualifiers": [],
+    "description_text": "Remote systems.",
+    "source": {
+      "name": "contract",
+      "checked_at": "2026-10-13T10:20:30+00:00"
+    },
+    "decision_history": [
+      {
+        "at": "2026-10-13T10:20:30+00:00",
+        "application_eligible": true,
+        "posting_status": "OPEN",
+        "sponsorship_status": "NOT_APPLICABLE_REMOTE",
+        "fit_score": 80,
+        "annualized_usd": 125000,
+        "reasons": [],
+        "source": "contract"
+      }
+    ],
+    "fit": {
+      "score": 80,
+      "components": {},
+      "matched_claim_ids": [],
+      "matched_terms": []
+    },
+    "application_eligible": true
+  },
+  "remote_closed": {
+    "schema_version": "2.0.0",
+    "job_id": "rem-remote-13da7584b6cc",
+    "canonical_key": "REMOTE|example|https://example.test/jobs/abc",
+    "canonical_employer_key": "example",
+    "company": "Example",
+    "legal_employer_name": null,
+    "legal_employer_country": null,
+    "company_hq_country": null,
+    "worker_country": null,
+    "paying_entity": null,
+    "engagement_intermediary": null,
+    "requisition_id": "ABC",
+    "title": "Senior Engineer",
+    "job_family": "SOFTWARE_ENGINEERING",
+    "country_code": "REMOTE",
+    "location": "Remote",
+    "track": "GLOBAL_REMOTE",
+    "opportunity_type": "EXACT_REQUISITION",
+    "level": "SENIOR",
+    "channel": "Direct Remote Application",
+    "exact_apply_url": "https://example.test/jobs/ABC",
+    "link_quality": "EXACT_REQUISITION",
+    "posting_status": "CLOSED",
+    "posted_at": null,
+    "last_checked_at": "2026-10-13T10:20:30+00:00",
+    "audit": {
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "result": "CLOSED",
+      "source": "contract",
+      "final_url": "https://EXAMPLE.test/jobs/ABC/?ref=redirect",
+      "detail": "redirected"
+    },
+    "eligibility": {
+      "overall": "PASS",
+      "role_family": "PASS",
+      "seniority": "PASS",
+      "live_requisition": "PASS",
+      "visa_sponsorship": "PASS",
+      "work_authorization": "PASS",
+      "clearance_or_nationality": "PASS",
+      "candidate_location": "PASS",
+      "reasons": [],
+      "evidence": [],
+      "unresolved_questions": []
+    },
+    "geo_eligibility": {
+      "status": "GLOBAL_CONFIRMED",
+      "confidence": "HIGH",
+      "evidence": []
+    },
+    "engagement": {
+      "status": "B2B_CONFIRMED",
+      "confidence": "HIGH",
+      "evidence": []
+    },
+    "remote_details": {
+      "remote_type": "OVERSEAS_CONTRACT",
+      "engagement_model": "B2B_CONTRACT",
+      "company_hq_country": "UNKNOWN",
+      "category": "CONVENTIONAL_ENGINEERING",
+      "residence_eligible": false
+    },
+    "compensation_details": {
+      "currency": "USD",
+      "rate_interval": "ANNUAL",
+      "min_amount": 100000,
+      "max_amount": 150000,
+      "annualized_usd_estimate": 125000
+    },
+    "salary": {
+      "currency": "USD",
+      "interval": "ANNUAL",
+      "minimum": 100000,
+      "maximum": 150000
+    },
+    "sponsorship": {
+      "status": "NOT_APPLICABLE_REMOTE",
+      "visa_sponsorship": {
+        "status": "UNKNOWN"
+      },
+      "offshore_hiring": {
+        "status": "ACCEPTS"
+      },
+      "relocation_assistance": {
+        "status": "NOT_PROVIDED"
+      },
+      "employer_capability": {
+        "status": "UNKNOWN",
+        "legal_employer_verified": false
+      },
+      "evidence": [],
+      "unresolved_questions": [
+        "Confirm final contract, payroll, currency, and tax treatment before acceptance."
+      ]
+    },
+    "hard_disqualifiers": [],
+    "description_text": "Remote systems.",
+    "source": {
+      "name": "contract",
+      "checked_at": "2026-10-13T10:20:30+00:00"
+    },
+    "decision_history": [
+      {
+        "at": "2026-10-13T10:20:30+00:00",
+        "application_eligible": false,
+        "posting_status": "CLOSED",
+        "sponsorship_status": "NOT_APPLICABLE_REMOTE",
+        "fit_score": 80,
+        "annualized_usd": 125000,
+        "reasons": [],
+        "source": "contract"
+      }
+    ],
+    "fit": {
+      "score": 80,
+      "components": {},
+      "matched_claim_ids": [],
+      "matched_terms": []
+    },
+    "application_eligible": false
+  },
+  "remote_network": {
+    "schema_version": "2.0.0",
+    "job_id": "rem- india-13da7584b6cc",
+    "canonical_key": "REMOTE|example|https://example.test/jobs/abc",
+    "canonical_employer_key": "example",
+    "company": "Example",
+    "legal_employer_name": null,
+    "legal_employer_country": null,
+    "company_hq_country": " India ",
+    "worker_country": null,
+    "paying_entity": null,
+    "engagement_intermediary": null,
+    "requisition_id": "ABC",
+    "title": "Senior Engineer",
+    "job_family": "SOFTWARE_ENGINEERING",
+    "country_code": " INDIA",
+    "location": "Remote",
+    "track": "GLOBAL_REMOTE",
+    "opportunity_type": "TALENT_NETWORK_OPPORTUNITY",
+    "level": "SENIOR",
+    "channel": "Direct Remote Application",
+    "exact_apply_url": "https://example.test/jobs/ABC",
+    "link_quality": "UNKNOWN",
+    "posting_status": "OPEN",
+    "posted_at": null,
+    "last_checked_at": "2026-10-13T10:20:30+00:00",
+    "audit": {
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "result": "OPEN",
+      "source": "contract",
+      "final_url": "https://EXAMPLE.test/jobs/ABC/?ref=redirect",
+      "detail": "redirected"
+    },
+    "eligibility": {
+      "overall": "PASS",
+      "role_family": "PASS",
+      "seniority": "PASS",
+      "live_requisition": "PASS",
+      "visa_sponsorship": "PASS",
+      "work_authorization": "PASS",
+      "clearance_or_nationality": "PASS",
+      "candidate_location": "PASS",
+      "reasons": [],
+      "evidence": [],
+      "unresolved_questions": []
+    },
+    "geo_eligibility": {
+      "status": "GLOBAL_CONFIRMED",
+      "confidence": "HIGH",
+      "evidence": []
+    },
+    "engagement": {
+      "status": "B2B_CONFIRMED",
+      "confidence": "HIGH",
+      "evidence": []
+    },
+    "remote_details": {
+      "remote_type": "OVERSEAS_CONTRACT",
+      "engagement_model": "B2B_CONTRACT",
+      "company_hq_country": " India ",
+      "category": "CONVENTIONAL_ENGINEERING",
+      "residence_eligible": false
+    },
+    "compensation_details": {
+      "currency": "USD",
+      "rate_interval": "ANNUAL",
+      "min_amount": 100000,
+      "max_amount": 150000,
+      "annualized_usd_estimate": 125000
+    },
+    "salary": {
+      "currency": "USD",
+      "interval": "ANNUAL",
+      "minimum": 100000,
+      "maximum": 150000
+    },
+    "sponsorship": {
+      "status": "NOT_APPLICABLE_REMOTE",
+      "visa_sponsorship": {
+        "status": "UNKNOWN"
+      },
+      "offshore_hiring": {
+        "status": "ACCEPTS"
+      },
+      "relocation_assistance": {
+        "status": "NOT_PROVIDED"
+      },
+      "employer_capability": {
+        "status": "UNKNOWN",
+        "legal_employer_verified": false
+      },
+      "evidence": [],
+      "unresolved_questions": [
+        "Confirm final contract, payroll, currency, and tax treatment before acceptance."
+      ]
+    },
+    "hard_disqualifiers": [],
+    "description_text": "Remote systems.",
+    "source": {
+      "name": "contract",
+      "checked_at": "2026-10-13T10:20:30+00:00"
+    },
+    "decision_history": [
+      {
+        "at": "2026-10-13T10:20:30+00:00",
+        "application_eligible": false,
+        "posting_status": "OPEN",
+        "sponsorship_status": "NOT_APPLICABLE_REMOTE",
+        "fit_score": 80,
+        "annualized_usd": 125000,
+        "reasons": [],
+        "source": "contract"
+      }
+    ],
+    "fit": {
+      "score": 80,
+      "components": {},
+      "matched_claim_ids": [],
+      "matched_terms": []
+    },
+    "application_eligible": false
+  },
+  "normalized_leads": [
+    {
+      "status": "OK",
+      "lead": {
+        "company": "Example",
+        "legal_employer_name": "Example",
+        "legal_employer_name_provided": false,
+        "requisition_id": "123",
+        "title": "Engineer",
+        "location": null,
+        "apply_url": "https://example.test/jobs/123",
+        "original_apply_url": "https://example.test/jobs/123?utm_source=x",
+        "description": "Build & maintain systems.",
+        "posted_at": null,
+        "salary": null,
+        "source_name": "fixture",
+        "lead_repairs": [
+          "missing_location",
+          "derived_requisition_id",
+          "defaulted_legal_name",
+          "defaulted_source_name"
+        ]
+      },
+      "repairs": [
+        "missing_location",
+        "derived_requisition_id",
+        "defaulted_legal_name",
+        "defaulted_source_name"
+      ],
+      "reasons": []
+    },
+    {
+      "status": "NEEDS_RESOLUTION",
+      "lead": {
+        "company": "Example",
+        "legal_employer_name": "Example",
+        "legal_employer_name_provided": false,
+        "requisition_id": "job",
+        "title": "Engineer",
+        "location": "London, UK",
+        "apply_url": "https://example.test/job",
+        "original_apply_url": "https://example.test/job",
+        "description": null,
+        "posted_at": null,
+        "salary": null,
+        "source_name": "unknown",
+        "lead_repairs": [
+          "derived_requisition_id",
+          "defaulted_legal_name",
+          "defaulted_source_name",
+          "needs_description_resolution"
+        ]
+      },
+      "repairs": [
+        "derived_requisition_id",
+        "defaulted_legal_name",
+        "defaulted_source_name",
+        "needs_description_resolution"
+      ],
+      "reasons": [
+        "missing_description"
+      ]
+    },
+    {
+      "status": "NEEDS_RESOLUTION",
+      "lead": {
+        "company": "Example",
+        "legal_employer_name": "Example",
+        "legal_employer_name_provided": false,
+        "requisition_id": "job",
+        "title": "Engineer",
+        "location": null,
+        "apply_url": "https://example.test/job",
+        "original_apply_url": "https://example.test/job",
+        "description": "",
+        "posted_at": null,
+        "salary": null,
+        "source_name": "unknown",
+        "lead_repairs": [
+          "missing_location",
+          "derived_requisition_id",
+          "defaulted_legal_name",
+          "defaulted_source_name",
+          "needs_description_resolution"
+        ]
+      },
+      "repairs": [
+        "missing_location",
+        "derived_requisition_id",
+        "defaulted_legal_name",
+        "defaulted_source_name",
+        "needs_description_resolution"
+      ],
+      "reasons": [
+        "missing_description"
+      ]
+    },
+    {
+      "status": "QUARANTINED",
+      "lead": null,
+      "repairs": [],
+      "reasons": [
+        "missing_company",
+        "missing_title",
+        "bad_url"
+      ]
+    },
+    {
+      "status": "QUARANTINED",
+      "lead": null,
+      "repairs": [],
+      "reasons": [
+        "not_a_dict"
+      ]
+    }
+  ],
+  "batch_repair": {
+    "repaired": [
+      {
+        "company": "Example",
+        "title": "Engineer",
+        "exact_apply_url": "https://example.test/job?ref=x",
+        "description": "Text",
+        "custom": {
+          "keep": true
+        },
+        "apply_url": "https://example.test/job",
+        "schema_version": "2.0.0",
+        "country_code": null,
+        "location": null,
+        "level": null,
+        "job_family": null,
+        "requisition_id": null,
+        "posted_at": null,
+        "salary": null,
+        "description_text": "Text",
+        "source": {
+          "name": "stage2_append"
+        },
+        "decision_history": [],
+        "needs_verification": true
+      },
+      {
+        "company": "Example",
+        "title": "Engineer",
+        "url": "https://example.test/old",
+        "description_text": "Text",
+        "fit": {
+          "score": null
+        },
+        "level": "legacy-level",
+        "source": {},
+        "decision_history": [],
+        "apply_url": "https://example.test/old",
+        "exact_apply_url": "https://example.test/old",
+        "schema_version": "2.0.0",
+        "country_code": null,
+        "location": null,
+        "job_family": null,
+        "requisition_id": null,
+        "posted_at": null,
+        "salary": null
+      }
+    ],
+    "quarantined": [
+      {
+        "index": 2,
+        "title": " ",
+        "company": null,
+        "reasons": [
+          "missing_title",
+          "missing_company",
+          "missing_url"
+        ]
+      },
+      {
+        "index": 3,
+        "title": null,
+        "company": null,
+        "reasons": [
+          "not_a_dict"
+        ]
+      }
+    ],
+    "repairs": 21
+  },
+  "repair_mutations": [
+    {
+      "company": "Example",
+      "title": "Engineer",
+      "exact_apply_url": "https://example.test/job?ref=x",
+      "description": "Text",
+      "custom": {
+        "keep": true
+      },
+      "apply_url": "https://example.test/job",
+      "schema_version": "2.0.0",
+      "country_code": null,
+      "location": null,
+      "level": null,
+      "job_family": null,
+      "requisition_id": null,
+      "posted_at": null,
+      "salary": null,
+      "description_text": "Text",
+      "source": {
+        "name": "stage2_append"
+      },
+      "decision_history": [],
+      "needs_verification": true
+    },
+    {
+      "company": "Example",
+      "title": "Engineer",
+      "url": "https://example.test/old",
+      "description_text": "Text",
+      "fit": {
+        "score": null
+      },
+      "level": "legacy-level",
+      "source": {},
+      "decision_history": [],
+      "apply_url": "https://example.test/old",
+      "exact_apply_url": "https://example.test/old",
+      "schema_version": "2.0.0",
+      "country_code": null,
+      "location": null,
+      "job_family": null,
+      "requisition_id": null,
+      "posted_at": null,
+      "salary": null
+    },
+    {
+      "title": " ",
+      "company": 12,
+      "url": null
+    },
+    "not-a-dict"
+  ],
+  "stage2_closed": [
+    [
+      {
+        "job_id": "thin-closed",
+        "company": "Example",
+        "title": "Engineer",
+        "exact_apply_url": "https://example.test/job",
+        "application_eligible": false,
+        "fit": {
+          "score": 80
+        },
+        "decision_history": [
+          {
+            "source": "agent"
+          },
+          {
+            "at": "2026-10-13T10:20:30+00:00",
+            "application_eligible": false,
+            "posting_status": "CLOSED",
+            "sponsorship_status": "NOT_APPLICABLE_REMOTE",
+            "fit_score": 80,
+            "reasons": [
+              "REQUISITION_NOT_OPEN"
+            ],
+            "source": "stage2-verification"
+          }
+        ],
+        "geo_eligibility": {
+          "status": "UNKNOWN",
+          "confidence": "LOW",
+          "allowed_countries": [],
+          "excluded_countries": [],
+          "allowed_regions": [],
+          "timezone_requirements": [],
+          "evidence": []
+        },
+        "engagement": {
+          "status": "UNKNOWN",
+          "confidence": "LOW",
+          "invoicing_confirmed": false,
+          "payment_currency_confirmed": false,
+          "evidence": []
+        },
+        "audit": {
+          "checked_at": "2026-10-13T10:20:30+00:00",
+          "result": "CLOSED",
+          "source": "stage2-verification",
+          "final_url": "https://example.test/job",
+          "detail": "HTTP_404"
+        },
+        "last_checked_at": "2026-10-13T10:20:30+00:00",
+        "posting_status": "CLOSED",
+        "hard_disqualifiers": [
+          "REQUISITION_NOT_OPEN"
+        ]
+      }
+    ],
+    {
+      "checked": 1,
+      "verified": 0,
+      "closed": 1,
+      "failed_gates": 0,
+      "unverified": 0
+    }
+  ],
+  "stage2_failed": [
+    [
+      {
+        "job_id": "thin-failed",
+        "company": "Example",
+        "title": "Engineer",
+        "exact_apply_url": "https://example.test/job",
+        "application_eligible": false,
+        "fit": {
+          "score": 80
+        },
+        "decision_history": [
+          {
+            "source": "agent"
+          },
+          {
+            "at": "2026-10-13T10:20:30+00:00",
+            "application_eligible": false,
+            "posting_status": "CHECK_FAILED",
+            "sponsorship_status": "NOT_APPLICABLE_REMOTE",
+            "fit_score": 80,
+            "reasons": [
+              "REQUISITION_NOT_OPEN"
+            ],
+            "source": "stage2-verification"
+          }
+        ],
+        "geo_eligibility": {
+          "status": "UNKNOWN",
+          "confidence": "LOW",
+          "allowed_countries": [],
+          "excluded_countries": [],
+          "allowed_regions": [],
+          "timezone_requirements": [],
+          "evidence": []
+        },
+        "engagement": {
+          "status": "UNKNOWN",
+          "confidence": "LOW",
+          "invoicing_confirmed": false,
+          "payment_currency_confirmed": false,
+          "evidence": []
+        },
+        "audit": {
+          "checked_at": "2026-10-13T10:20:30+00:00",
+          "result": "CHECK_FAILED",
+          "source": "stage2-verification",
+          "final_url": "https://example.test/job",
+          "detail": "timeout"
+        },
+        "last_checked_at": "2026-10-13T10:20:30+00:00",
+        "posting_status": "CHECK_FAILED",
+        "hard_disqualifiers": [
+          "REQUISITION_NOT_OPEN"
+        ]
+      }
+    ],
+    {
+      "checked": 1,
+      "verified": 0,
+      "closed": 0,
+      "failed_gates": 0,
+      "unverified": 1
+    }
+  ],
+  "stage2_empty": [
+    [
+      {
+        "job_id": "thin-empty",
+        "company": "Example",
+        "title": "Engineer",
+        "exact_apply_url": "https://example.test/job",
+        "application_eligible": false,
+        "fit": {
+          "score": 80
+        },
+        "decision_history": [
+          {
+            "source": "agent"
+          },
+          {
+            "at": "2026-10-13T10:20:30+00:00",
+            "application_eligible": false,
+            "posting_status": "OPEN",
+            "sponsorship_status": "NOT_APPLICABLE_REMOTE",
+            "fit_score": 80,
+            "reasons": [
+              "REQUISITION_NOT_OPEN"
+            ],
+            "source": "stage2-verification"
+          }
+        ],
+        "geo_eligibility": {
+          "status": "UNKNOWN",
+          "confidence": "LOW",
+          "allowed_countries": [],
+          "excluded_countries": [],
+          "allowed_regions": [],
+          "timezone_requirements": [],
+          "evidence": []
+        },
+        "engagement": {
+          "status": "UNKNOWN",
+          "confidence": "LOW",
+          "invoicing_confirmed": false,
+          "payment_currency_confirmed": false,
+          "evidence": []
+        },
+        "audit": {
+          "checked_at": "2026-10-13T10:20:30+00:00",
+          "result": "OPEN",
+          "source": "stage2-verification",
+          "final_url": "https://example.test/job",
+          "detail": ""
+        },
+        "last_checked_at": "2026-10-13T10:20:30+00:00",
+        "posting_status": "OPEN",
+        "hard_disqualifiers": [
+          "REQUISITION_NOT_OPEN"
+        ]
+      }
+    ],
+    {
+      "checked": 1,
+      "verified": 0,
+      "closed": 0,
+      "failed_gates": 0,
+      "unverified": 1
+    }
+  ],
+  "registry_merge": {
+    "schema_version": "2.0.0",
+    "job_id": "uk-99ecb2c42ea2",
+    "canonical_key": "UK|example|123",
+    "canonical_employer_key": "example",
+    "company": "Example",
+    "legal_employer_name": "Example Ltd.",
+    "requisition_id": "123",
+    "title": "Senior Engineer",
+    "job_family": "SOFTWARE_ENGINEERING",
+    "country_code": "UK",
+    "location": null,
+    "level": "SENIOR",
+    "channel": "Direct Application",
+    "exact_apply_url": "https://example.test/jobs/123",
+    "link_quality": "EXACT_REQUISITION",
+    "posting_status": "OPEN",
+    "posted_at": null,
+    "last_checked_at": "2026-10-13T10:20:30+00:00",
+    "audit": {
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "result": "OPEN",
+      "source": "contract",
+      "final_url": "https://example.test/jobs/123"
+    },
+    "eligibility": {
+      "role_family": "PASS",
+      "seniority": "PASS",
+      "live_requisition": "PASS",
+      "visa_sponsorship": "PASS",
+      "work_authorization": "PASS",
+      "clearance_or_nationality": "PASS",
+      "candidate_location": "PASS",
+      "reasons": [],
+      "evidence": [],
+      "unresolved_questions": [],
+      "overall": "PASS"
+    },
+    "sponsorship": {
+      "status": "ROLE_CONFIRMED",
+      "visa_sponsorship": {
+        "status": "CONFIRMED"
+      },
+      "offshore_hiring": {
+        "status": "UNKNOWN"
+      },
+      "relocation_assistance": {
+        "status": "UNKNOWN"
+      },
+      "employer_capability": {
+        "status": "CONFIRMED",
+        "legal_employer_verified": true
+      },
+      "evidence": [
+        {
+          "source_type": "fixture",
+          "source_url": "https://example.test",
+          "checked_at": "2026-10-13T10:20:30+00:00",
+          "evidence_type": "observation",
+          "summary": "Old observation"
+        },
+        {
+          "source_type": "fixture",
+          "source_url": "https://example.test/new",
+          "checked_at": "2026-10-13T10:20:30+00:00",
+          "evidence_type": "observation",
+          "summary": "New observation"
+        }
+      ],
+      "unresolved_questions": [
+        "Confirm employer entity."
+      ]
+    },
+    "hard_disqualifiers": [],
+    "salary": null,
+    "description_text": "Build reliable systems.",
+    "source": {
+      "name": "contract",
+      "checked_at": "2026-10-13T10:20:30+00:00",
+      "original_url": "https://source.test/job"
+    },
+    "decision_history": [
+      {
+        "at": "2026-10-13T10:20:30+00:00",
+        "application_eligible": true,
+        "posting_status": "OPEN",
+        "sponsorship_status": "ROLE_CONFIRMED",
+        "fit_score": 80,
+        "reasons": [
+          "Confirm employer entity."
+        ],
+        "source": "contract"
+      },
+      {
+        "at": "2026-10-13T10:20:30+00:00",
+        "application_eligible": true,
+        "posting_status": "OPEN",
+        "sponsorship_status": "ROLE_CONFIRMED",
+        "fit_score": 80,
+        "reasons": [
+          "Confirm employer entity."
+        ],
+        "source": "contract"
+      }
+    ],
+    "fit": {
+      "score": 80,
+      "components": {},
+      "matched_claim_ids": [],
+      "matched_terms": []
+    },
+    "application_eligible": true,
+    "first_seen_at": "2026-10-13T10:20:30+00:00",
+    "previous_job_ids": [
+      "old-id"
+    ],
+    "candidate_requirements": {
+      "work_authorized": null,
+      "requires_sponsorship": null
+    }
+  },
+  "registry_mutations": {
+    "records": {
+      "UK|example|123": {
+        "schema_version": "2.0.0",
+        "job_id": "uk-99ecb2c42ea2",
+        "canonical_key": "UK|example|123",
+        "canonical_employer_key": "example",
+        "company": "Example",
+        "legal_employer_name": "Example Ltd.",
+        "requisition_id": "123",
+        "title": "Senior Engineer",
+        "job_family": "SOFTWARE_ENGINEERING",
+        "country_code": "UK",
+        "location": null,
+        "level": "SENIOR",
+        "channel": "Direct Application",
+        "exact_apply_url": "https://example.test/jobs/123",
+        "link_quality": "EXACT_REQUISITION",
+        "posting_status": "OPEN",
+        "posted_at": null,
+        "last_checked_at": "2026-10-13T10:20:30+00:00",
+        "audit": {
+          "checked_at": "2026-10-13T10:20:30+00:00",
+          "result": "OPEN",
+          "source": "contract",
+          "final_url": "https://example.test/jobs/123"
+        },
+        "eligibility": {
+          "role_family": "PASS",
+          "seniority": "PASS",
+          "live_requisition": "PASS",
+          "visa_sponsorship": "PASS",
+          "work_authorization": "PASS",
+          "clearance_or_nationality": "PASS",
+          "candidate_location": "PASS",
+          "reasons": [],
+          "evidence": [],
+          "unresolved_questions": [],
+          "overall": "PASS"
+        },
+        "sponsorship": {
+          "status": "ROLE_CONFIRMED",
+          "visa_sponsorship": {
+            "status": "CONFIRMED"
+          },
+          "offshore_hiring": {
+            "status": "UNKNOWN"
+          },
+          "relocation_assistance": {
+            "status": "UNKNOWN"
+          },
+          "employer_capability": {
+            "status": "CONFIRMED",
+            "legal_employer_verified": true
+          },
+          "evidence": [
+            {
+              "source_type": "fixture",
+              "source_url": "https://example.test",
+              "checked_at": "2026-10-13T10:20:30+00:00",
+              "evidence_type": "observation",
+              "summary": "Old observation"
+            },
+            {
+              "source_type": "fixture",
+              "source_url": "https://example.test/new",
+              "checked_at": "2026-10-13T10:20:30+00:00",
+              "evidence_type": "observation",
+              "summary": "New observation"
+            }
+          ],
+          "unresolved_questions": [
+            "Confirm employer entity."
+          ]
+        },
+        "hard_disqualifiers": [],
+        "salary": null,
+        "description_text": "Build reliable systems.",
+        "source": {
+          "name": "contract",
+          "checked_at": "2026-10-13T10:20:30+00:00",
+          "original_url": "https://source.test/job"
+        },
+        "decision_history": [
+          {
+            "at": "2026-10-13T10:20:30+00:00",
+            "application_eligible": true,
+            "posting_status": "OPEN",
+            "sponsorship_status": "ROLE_CONFIRMED",
+            "fit_score": 80,
+            "reasons": [
+              "Confirm employer entity."
+            ],
+            "source": "contract"
+          },
+          {
+            "at": "2026-10-13T10:20:30+00:00",
+            "application_eligible": true,
+            "posting_status": "OPEN",
+            "sponsorship_status": "ROLE_CONFIRMED",
+            "fit_score": 80,
+            "reasons": [
+              "Confirm employer entity."
+            ],
+            "source": "contract"
+          }
+        ],
+        "fit": {
+          "score": 80,
+          "components": {},
+          "matched_claim_ids": [],
+          "matched_terms": []
+        },
+        "application_eligible": true,
+        "first_seen_at": "2026-10-13T10:20:30+00:00",
+        "previous_job_ids": [
+          "old-id"
+        ],
+        "candidate_requirements": {
+          "work_authorized": null,
+          "requires_sponsorship": null
+        }
+      }
+    },
+    "updated_at": "2026-10-13T10:20:30+00:00"
+  },
+  "deduped_view": {
+    "batches": [
+      "2026-10-12",
+      "2026-10-13_run2"
+    ],
+    "newest": "2026-10-13_run2",
+    "records": {
+      "UK|example|123": {
+        "record": {
+          "schema_version": "2.0.0",
+          "job_id": "uk-99ecb2c42ea2",
+          "canonical_key": "UK|example|123",
+          "canonical_employer_key": "example",
+          "company": "Example",
+          "legal_employer_name": "Example Ltd.",
+          "requisition_id": "123",
+          "title": "Senior Engineer",
+          "job_family": "SOFTWARE_ENGINEERING",
+          "country_code": "UK",
+          "location": null,
+          "level": "SENIOR",
+          "channel": "Direct Application",
+          "exact_apply_url": "https://example.test/jobs/123",
+          "link_quality": "EXACT_REQUISITION",
+          "posting_status": "OPEN",
+          "posted_at": null,
+          "last_checked_at": "2026-10-13T10:20:30+00:00",
+          "audit": {
+            "checked_at": "2026-10-13T10:20:30+00:00",
+            "result": "OPEN",
+            "source": "contract",
+            "final_url": "https://example.test/jobs/123"
+          },
+          "eligibility": {
+            "role_family": "PASS",
+            "seniority": "PASS",
+            "live_requisition": "PASS",
+            "visa_sponsorship": "PASS",
+            "work_authorization": "PASS",
+            "clearance_or_nationality": "PASS",
+            "candidate_location": "PASS",
+            "reasons": [],
+            "evidence": [],
+            "unresolved_questions": [],
+            "overall": "PASS"
+          },
+          "sponsorship": {
+            "status": "ROLE_CONFIRMED",
+            "visa_sponsorship": {
+              "status": "CONFIRMED"
+            },
+            "offshore_hiring": {
+              "status": "UNKNOWN"
+            },
+            "relocation_assistance": {
+              "status": "UNKNOWN"
+            },
+            "employer_capability": {
+              "status": "CONFIRMED",
+              "legal_employer_verified": true
+            },
+            "evidence": [
+              {
+                "source_type": "fixture",
+                "source_url": "https://example.test",
+                "checked_at": "2026-10-13T10:20:30+00:00",
+                "evidence_type": "observation",
+                "summary": "Old observation"
+              },
+              {
+                "source_type": "fixture",
+                "source_url": "https://example.test/new",
+                "checked_at": "2026-10-13T10:20:30+00:00",
+                "evidence_type": "observation",
+                "summary": "New observation"
+              }
+            ],
+            "unresolved_questions": [
+              "Confirm employer entity."
+            ]
+          },
+          "hard_disqualifiers": [],
+          "salary": null,
+          "description_text": "Build reliable systems.",
+          "source": {
+            "name": "contract",
+            "checked_at": "2026-10-13T10:20:30+00:00",
+            "original_url": "https://source.test/job"
+          },
+          "decision_history": [
+            {
+              "at": "2026-10-13T10:20:30+00:00",
+              "application_eligible": true,
+              "posting_status": "OPEN",
+              "sponsorship_status": "ROLE_CONFIRMED",
+              "fit_score": 80,
+              "reasons": [
+                "Confirm employer entity."
+              ],
+              "source": "contract"
+            },
+            {
+              "at": "2026-10-13T10:20:30+00:00",
+              "application_eligible": true,
+              "posting_status": "OPEN",
+              "sponsorship_status": "ROLE_CONFIRMED",
+              "fit_score": 80,
+              "reasons": [
+                "Confirm employer entity."
+              ],
+              "source": "contract"
+            }
+          ],
+          "fit": {
+            "score": 80,
+            "components": {},
+            "matched_claim_ids": [],
+            "matched_terms": []
+          },
+          "application_eligible": true,
+          "first_seen_at": "2026-10-13T10:20:30+00:00",
+          "previous_job_ids": [
+            "old-id"
+          ],
+          "candidate_requirements": {
+            "work_authorized": null,
+            "requires_sponsorship": null
+          }
+        },
+        "first_seen": "2026-10-12",
+        "last_seen": "2026-10-13_run2",
+        "runs_seen": [
+          "2026-10-12",
+          "2026-10-13_run2"
+        ],
+        "history": [
+          {
+            "run": "2026-10-12",
+            "posting_status": "OPEN",
+            "sponsorship": "ROLE_CONFIRMED",
+            "fit": 80,
+            "eligible": true
+          },
+          {
+            "run": "2026-10-13_run2",
+            "posting_status": "OPEN",
+            "sponsorship": "ROLE_CONFIRMED",
+            "fit": 80,
+            "eligible": true
+          }
+        ],
+        "delta": "CARRIED"
+      },
+      "sparse": {
+        "record": {
+          "job_id": "sparse",
+          "custom": 1
+        },
+        "first_seen": "2026-10-13_run2",
+        "last_seen": "2026-10-13_run2",
+        "runs_seen": [
+          "2026-10-13_run2"
+        ],
+        "history": [
+          {
+            "run": "2026-10-13_run2",
+            "posting_status": "UNVERIFIED",
+            "sponsorship": "UNKNOWN",
+            "fit": 0,
+            "eligible": false
+          }
+        ],
+        "delta": "NEW"
+      }
+    },
+    "fuzzy": false
+  }
+}

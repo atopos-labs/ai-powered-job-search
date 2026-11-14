@@ -1,0 +1,9 @@
+usage: quarantine_historical_shortlists.py [-h] [--apply]
+
+Quarantine historic job shortlists until each exact requisition is
+revalidated.
+
+options:
+  -h, --help  show this help message and exit
+  --apply     Write the migrated files. Without this flag, only report the
+              change.

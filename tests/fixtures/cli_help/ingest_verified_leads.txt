@@ -1,0 +1,14 @@
+usage: ingest_verified_leads.py [-h] --country COUNTRY --leads-file LEADS_FILE
+                                [--dry-run]
+
+Ingest exact, opened requisitions through the shared country-neutral evidence
+pipeline.
+
+options:
+  -h, --help            show this help message and exit
+  --country COUNTRY     Configured two-letter country code, for example CA or
+                        DE.
+  --leads-file LEADS_FILE
+                        JSON array of exact posting leads with company, title,
+                        URL, and full description text.
+  --dry-run             Validate and score without writing files.

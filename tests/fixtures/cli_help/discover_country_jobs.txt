@@ -1,0 +1,20 @@
+usage: discover_country_jobs.py [-h] [--country COUNTRY]
+                                [--max-per-source MAX_PER_SOURCE]
+                                [--guidance GUIDANCE] [--level LEVEL]
+                                [--dry-run] [--funded FUNDED]
+                                [--audit-rejections] [--audit-id AUDIT_ID]
+
+Multi-Country International Tech Job Discovery Engine
+
+options:
+  -h, --help            show this help message and exit
+  --country COUNTRY     Target country code: NL, DE, CA, IE, UK, AU
+  --max-per-source MAX_PER_SOURCE
+                        Max roles per direct ATS source
+  --guidance GUIDANCE   Natural language search guidance
+  --level LEVEL         Target seniority level: SENIOR, STAFF, ALL
+  --dry-run             Run without persisting files
+  --funded FUNDED       Resolve N recently-funded companies to ATS boards as
+                        extra emitters (zero-token)
+  --audit-rejections    Write a JSONL decision row for every Stage 1 role
+  --audit-id AUDIT_ID   Unique ID used to name the role-decision audit file

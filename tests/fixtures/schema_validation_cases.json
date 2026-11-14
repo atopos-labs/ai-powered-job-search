@@ -1,0 +1,3899 @@
+{
+  "candidate_profile": {
+    "base": {
+      "version": "x",
+      "last_updated": "2026-10-13",
+      "candidate": {
+        "identity": {
+          "full_name": "x",
+          "email": "x",
+          "phone": "x",
+          "citizenship": "x",
+          "resume_path": "x"
+        },
+        "employment": {
+          "current_role": null,
+          "current_company": null,
+          "total_years_experience": null,
+          "career_history": null
+        },
+        "technical_stack": {
+          "coding_languages": null,
+          "cloud_infrastructure": null,
+          "architecture": null,
+          "leadership": null
+        },
+        "verified_claims": [
+          {
+            "claim_id": "x",
+            "company": "x",
+            "achievement": "x",
+            "metrics": [],
+            "technologies": [],
+            "allowed_uses": [],
+            "verification_status": "candidate_verified"
+          }
+        ],
+        "search_preferences": {},
+        "ats_screening_assertions": {}
+      }
+    },
+    "cases": [
+      {
+        "path": [],
+        "value": {
+          "version": "x",
+          "last_updated": "2026-10-13",
+          "candidate": {
+            "identity": {
+              "full_name": "x",
+              "email": "x",
+              "phone": "x",
+              "citizenship": "x",
+              "resume_path": "x"
+            },
+            "employment": {
+              "current_role": null,
+              "current_company": null,
+              "total_years_experience": null,
+              "career_history": null
+            },
+            "technical_stack": {
+              "coding_languages": null,
+              "cloud_infrastructure": null,
+              "architecture": null,
+              "leadership": null
+            },
+            "verified_claims": [
+              {
+                "claim_id": "x",
+                "company": "x",
+                "achievement": "x",
+                "metrics": [],
+                "technologies": [],
+                "allowed_uses": [],
+                "verification_status": "candidate_verified"
+              }
+            ],
+            "search_preferences": {},
+            "ats_screening_assertions": {}
+          }
+        },
+        "error": null
+      },
+      {
+        "path": [],
+        "value": [],
+        "error": [
+          [],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [],
+        "value": {},
+        "error": [
+          [],
+          "required",
+          "'version' is a required property"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": null,
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": true,
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": {},
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": "",
+        "error": null
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": [],
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "last_updated"
+        ],
+        "value": null,
+        "error": [
+          [
+            "last_updated"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "last_updated"
+        ],
+        "value": true,
+        "error": [
+          [
+            "last_updated"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "last_updated"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "last_updated"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "last_updated"
+        ],
+        "value": {},
+        "error": [
+          [
+            "last_updated"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "last_updated"
+        ],
+        "value": "",
+        "error": [
+          [
+            "last_updated"
+          ],
+          "format",
+          "'' is not a 'date'"
+        ]
+      },
+      {
+        "path": [
+          "last_updated"
+        ],
+        "value": [],
+        "error": [
+          [
+            "last_updated"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate"
+          ],
+          "required",
+          "'identity' is a required property"
+        ]
+      },
+      {
+        "path": [
+          "candidate"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "identity"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "identity"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "identity"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "identity"
+          ],
+          "required",
+          "'full_name' is a required property"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "identity"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "identity"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "full_name"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "full_name"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "full_name"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "full_name"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "full_name"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "full_name"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "full_name"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "full_name"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "full_name"
+        ],
+        "value": "",
+        "error": null
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "full_name"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "full_name"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "email"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "email"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "email"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "email"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "email"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "email"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "email"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "email"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "email"
+        ],
+        "value": "",
+        "error": null
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "email"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "email"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "phone"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "phone"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "phone"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "phone"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "phone"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "phone"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "phone"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "phone"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "phone"
+        ],
+        "value": "",
+        "error": null
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "phone"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "phone"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "citizenship"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "citizenship"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "citizenship"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "citizenship"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "citizenship"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "citizenship"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "citizenship"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "citizenship"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "citizenship"
+        ],
+        "value": "",
+        "error": null
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "citizenship"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "citizenship"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "resume_path"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "resume_path"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "resume_path"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "resume_path"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "resume_path"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "resume_path"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "resume_path"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "resume_path"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "resume_path"
+        ],
+        "value": "",
+        "error": null
+      },
+      {
+        "path": [
+          "candidate",
+          "identity",
+          "resume_path"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "identity",
+            "resume_path"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "employment"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "employment"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "employment"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "employment"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "employment"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "employment"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "employment"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "employment"
+          ],
+          "required",
+          "'current_role' is a required property"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "employment"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "employment"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "employment"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "employment"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "technical_stack"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "technical_stack"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "technical_stack"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "technical_stack"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "technical_stack"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "technical_stack"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "technical_stack"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "technical_stack"
+          ],
+          "required",
+          "'coding_languages' is a required property"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "technical_stack"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "technical_stack"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "technical_stack"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "technical_stack"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "verified_claims"
+          ],
+          "type",
+          "None is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "verified_claims"
+          ],
+          "type",
+          "True is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "verified_claims"
+          ],
+          "type",
+          "17 is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "verified_claims"
+          ],
+          "type",
+          "{} is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "verified_claims"
+          ],
+          "type",
+          "'' is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims"
+        ],
+        "value": [],
+        "error": null
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "claim_id"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "claim_id"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "claim_id"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "claim_id"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "claim_id"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "claim_id"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "claim_id"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "claim_id"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "claim_id"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "claim_id"
+          ],
+          "pattern",
+          "'' does not match '^[a-z0-9_]+$'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "claim_id"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "claim_id"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "company"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "company"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "company"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "company"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "company"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "company"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "company"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "company"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "company"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "company"
+          ],
+          "minLength",
+          "'' should be non-empty"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "company"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "company"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "achievement"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "achievement"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "achievement"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "achievement"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "achievement"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "achievement"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "achievement"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "achievement"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "achievement"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "achievement"
+          ],
+          "minLength",
+          "'' should be non-empty"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "achievement"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "achievement"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "metrics"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "metrics"
+          ],
+          "type",
+          "None is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "metrics"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "metrics"
+          ],
+          "type",
+          "True is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "metrics"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "metrics"
+          ],
+          "type",
+          "17 is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "metrics"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "metrics"
+          ],
+          "type",
+          "{} is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "metrics"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "metrics"
+          ],
+          "type",
+          "'' is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "metrics"
+        ],
+        "value": [],
+        "error": null
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "technologies"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "technologies"
+          ],
+          "type",
+          "None is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "technologies"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "technologies"
+          ],
+          "type",
+          "True is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "technologies"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "technologies"
+          ],
+          "type",
+          "17 is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "technologies"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "technologies"
+          ],
+          "type",
+          "{} is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "technologies"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "technologies"
+          ],
+          "type",
+          "'' is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "technologies"
+        ],
+        "value": [],
+        "error": null
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "allowed_uses"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "allowed_uses"
+          ],
+          "type",
+          "None is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "allowed_uses"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "allowed_uses"
+          ],
+          "type",
+          "True is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "allowed_uses"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "allowed_uses"
+          ],
+          "type",
+          "17 is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "allowed_uses"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "allowed_uses"
+          ],
+          "type",
+          "{} is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "allowed_uses"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "allowed_uses"
+          ],
+          "type",
+          "'' is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "allowed_uses"
+        ],
+        "value": [],
+        "error": null
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "verification_status"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "verification_status"
+          ],
+          "enum",
+          "None is not one of ['candidate_verified', 'document_verified']"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "verification_status"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "verification_status"
+          ],
+          "enum",
+          "True is not one of ['candidate_verified', 'document_verified']"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "verification_status"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "verification_status"
+          ],
+          "enum",
+          "17 is not one of ['candidate_verified', 'document_verified']"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "verification_status"
+        ],
+        "value": {},
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "verification_status"
+          ],
+          "enum",
+          "{} is not one of ['candidate_verified', 'document_verified']"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "verification_status"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "verification_status"
+          ],
+          "enum",
+          "'' is not one of ['candidate_verified', 'document_verified']"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "verified_claims",
+          0,
+          "verification_status"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "verified_claims",
+            0,
+            "verification_status"
+          ],
+          "enum",
+          "[] is not one of ['candidate_verified', 'document_verified']"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "search_preferences"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "search_preferences"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "search_preferences"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "search_preferences"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "search_preferences"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "search_preferences"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "search_preferences"
+        ],
+        "value": {},
+        "error": null
+      },
+      {
+        "path": [
+          "candidate",
+          "search_preferences"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "search_preferences"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "search_preferences"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "search_preferences"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "ats_screening_assertions"
+        ],
+        "value": null,
+        "error": [
+          [
+            "candidate",
+            "ats_screening_assertions"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "ats_screening_assertions"
+        ],
+        "value": true,
+        "error": [
+          [
+            "candidate",
+            "ats_screening_assertions"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "ats_screening_assertions"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "candidate",
+            "ats_screening_assertions"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "ats_screening_assertions"
+        ],
+        "value": {},
+        "error": null
+      },
+      {
+        "path": [
+          "candidate",
+          "ats_screening_assertions"
+        ],
+        "value": "",
+        "error": [
+          [
+            "candidate",
+            "ats_screening_assertions"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "candidate",
+          "ats_screening_assertions"
+        ],
+        "value": [],
+        "error": [
+          [
+            "candidate",
+            "ats_screening_assertions"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      }
+    ]
+  },
+  "work_preferences": {
+    "base": {
+      "version": "x",
+      "target_levels": [
+        "x"
+      ],
+      "priority_domains": [],
+      "priority_languages": [],
+      "priority_channels": [],
+      "locations": {
+        "current_city": "x",
+        "current_country": "x",
+        "citizenship": "x",
+        "willing_to_relocate": false,
+        "notice_period_days": 0
+      }
+    },
+    "cases": [
+      {
+        "path": [],
+        "value": {
+          "version": "x",
+          "target_levels": [
+            "x"
+          ],
+          "priority_domains": [],
+          "priority_languages": [],
+          "priority_channels": [],
+          "locations": {
+            "current_city": "x",
+            "current_country": "x",
+            "citizenship": "x",
+            "willing_to_relocate": false,
+            "notice_period_days": 0
+          }
+        },
+        "error": null
+      },
+      {
+        "path": [],
+        "value": [],
+        "error": [
+          [],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [],
+        "value": {},
+        "error": [
+          [],
+          "required",
+          "'version' is a required property"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": null,
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": true,
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": {},
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": "",
+        "error": null
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": [],
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "target_levels"
+        ],
+        "value": null,
+        "error": [
+          [
+            "target_levels"
+          ],
+          "type",
+          "None is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "target_levels"
+        ],
+        "value": true,
+        "error": [
+          [
+            "target_levels"
+          ],
+          "type",
+          "True is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "target_levels"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "target_levels"
+          ],
+          "type",
+          "17 is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "target_levels"
+        ],
+        "value": {},
+        "error": [
+          [
+            "target_levels"
+          ],
+          "type",
+          "{} is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "target_levels"
+        ],
+        "value": "",
+        "error": [
+          [
+            "target_levels"
+          ],
+          "type",
+          "'' is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "target_levels"
+        ],
+        "value": [],
+        "error": null
+      },
+      {
+        "path": [
+          "priority_domains"
+        ],
+        "value": null,
+        "error": [
+          [
+            "priority_domains"
+          ],
+          "type",
+          "None is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_domains"
+        ],
+        "value": true,
+        "error": [
+          [
+            "priority_domains"
+          ],
+          "type",
+          "True is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_domains"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "priority_domains"
+          ],
+          "type",
+          "17 is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_domains"
+        ],
+        "value": {},
+        "error": [
+          [
+            "priority_domains"
+          ],
+          "type",
+          "{} is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_domains"
+        ],
+        "value": "",
+        "error": [
+          [
+            "priority_domains"
+          ],
+          "type",
+          "'' is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_domains"
+        ],
+        "value": [],
+        "error": null
+      },
+      {
+        "path": [
+          "priority_languages"
+        ],
+        "value": null,
+        "error": [
+          [
+            "priority_languages"
+          ],
+          "type",
+          "None is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_languages"
+        ],
+        "value": true,
+        "error": [
+          [
+            "priority_languages"
+          ],
+          "type",
+          "True is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_languages"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "priority_languages"
+          ],
+          "type",
+          "17 is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_languages"
+        ],
+        "value": {},
+        "error": [
+          [
+            "priority_languages"
+          ],
+          "type",
+          "{} is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_languages"
+        ],
+        "value": "",
+        "error": [
+          [
+            "priority_languages"
+          ],
+          "type",
+          "'' is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_languages"
+        ],
+        "value": [],
+        "error": null
+      },
+      {
+        "path": [
+          "priority_channels"
+        ],
+        "value": null,
+        "error": [
+          [
+            "priority_channels"
+          ],
+          "type",
+          "None is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_channels"
+        ],
+        "value": true,
+        "error": [
+          [
+            "priority_channels"
+          ],
+          "type",
+          "True is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_channels"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "priority_channels"
+          ],
+          "type",
+          "17 is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_channels"
+        ],
+        "value": {},
+        "error": [
+          [
+            "priority_channels"
+          ],
+          "type",
+          "{} is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_channels"
+        ],
+        "value": "",
+        "error": [
+          [
+            "priority_channels"
+          ],
+          "type",
+          "'' is not of type 'array'"
+        ]
+      },
+      {
+        "path": [
+          "priority_channels"
+        ],
+        "value": [],
+        "error": null
+      },
+      {
+        "path": [
+          "locations"
+        ],
+        "value": null,
+        "error": [
+          [
+            "locations"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "locations"
+        ],
+        "value": true,
+        "error": [
+          [
+            "locations"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "locations"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "locations"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "locations"
+        ],
+        "value": {},
+        "error": [
+          [
+            "locations"
+          ],
+          "required",
+          "'current_city' is a required property"
+        ]
+      },
+      {
+        "path": [
+          "locations"
+        ],
+        "value": "",
+        "error": [
+          [
+            "locations"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "locations"
+        ],
+        "value": [],
+        "error": [
+          [
+            "locations"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "current_city"
+        ],
+        "value": null,
+        "error": [
+          [
+            "locations",
+            "current_city"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "current_city"
+        ],
+        "value": true,
+        "error": [
+          [
+            "locations",
+            "current_city"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "current_city"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "locations",
+            "current_city"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "current_city"
+        ],
+        "value": {},
+        "error": [
+          [
+            "locations",
+            "current_city"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "current_city"
+        ],
+        "value": "",
+        "error": null
+      },
+      {
+        "path": [
+          "locations",
+          "current_city"
+        ],
+        "value": [],
+        "error": [
+          [
+            "locations",
+            "current_city"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "current_country"
+        ],
+        "value": null,
+        "error": [
+          [
+            "locations",
+            "current_country"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "current_country"
+        ],
+        "value": true,
+        "error": [
+          [
+            "locations",
+            "current_country"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "current_country"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "locations",
+            "current_country"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "current_country"
+        ],
+        "value": {},
+        "error": [
+          [
+            "locations",
+            "current_country"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "current_country"
+        ],
+        "value": "",
+        "error": null
+      },
+      {
+        "path": [
+          "locations",
+          "current_country"
+        ],
+        "value": [],
+        "error": [
+          [
+            "locations",
+            "current_country"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "citizenship"
+        ],
+        "value": null,
+        "error": [
+          [
+            "locations",
+            "citizenship"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "citizenship"
+        ],
+        "value": true,
+        "error": [
+          [
+            "locations",
+            "citizenship"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "citizenship"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "locations",
+            "citizenship"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "citizenship"
+        ],
+        "value": {},
+        "error": [
+          [
+            "locations",
+            "citizenship"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "citizenship"
+        ],
+        "value": "",
+        "error": null
+      },
+      {
+        "path": [
+          "locations",
+          "citizenship"
+        ],
+        "value": [],
+        "error": [
+          [
+            "locations",
+            "citizenship"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "willing_to_relocate"
+        ],
+        "value": null,
+        "error": null
+      },
+      {
+        "path": [
+          "locations",
+          "willing_to_relocate"
+        ],
+        "value": true,
+        "error": null
+      },
+      {
+        "path": [
+          "locations",
+          "willing_to_relocate"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "locations",
+            "willing_to_relocate"
+          ],
+          "type",
+          "17 is not of type 'boolean', 'null'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "willing_to_relocate"
+        ],
+        "value": {},
+        "error": [
+          [
+            "locations",
+            "willing_to_relocate"
+          ],
+          "type",
+          "{} is not of type 'boolean', 'null'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "willing_to_relocate"
+        ],
+        "value": "",
+        "error": [
+          [
+            "locations",
+            "willing_to_relocate"
+          ],
+          "type",
+          "'' is not of type 'boolean', 'null'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "willing_to_relocate"
+        ],
+        "value": [],
+        "error": [
+          [
+            "locations",
+            "willing_to_relocate"
+          ],
+          "type",
+          "[] is not of type 'boolean', 'null'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "notice_period_days"
+        ],
+        "value": null,
+        "error": null
+      },
+      {
+        "path": [
+          "locations",
+          "notice_period_days"
+        ],
+        "value": true,
+        "error": [
+          [
+            "locations",
+            "notice_period_days"
+          ],
+          "type",
+          "True is not of type 'number', 'null'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "notice_period_days"
+        ],
+        "value": 17,
+        "error": null
+      },
+      {
+        "path": [
+          "locations",
+          "notice_period_days"
+        ],
+        "value": {},
+        "error": [
+          [
+            "locations",
+            "notice_period_days"
+          ],
+          "type",
+          "{} is not of type 'number', 'null'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "notice_period_days"
+        ],
+        "value": "",
+        "error": [
+          [
+            "locations",
+            "notice_period_days"
+          ],
+          "type",
+          "'' is not of type 'number', 'null'"
+        ]
+      },
+      {
+        "path": [
+          "locations",
+          "notice_period_days"
+        ],
+        "value": [],
+        "error": [
+          [
+            "locations",
+            "notice_period_days"
+          ],
+          "type",
+          "[] is not of type 'number', 'null'"
+        ]
+      }
+    ]
+  },
+  "search_policy": {
+    "base": {
+      "version": "x",
+      "target_mix": {},
+      "hard_gates": {},
+      "ranking_weights": {},
+      "application_thresholds": {},
+      "reporting": {}
+    },
+    "cases": [
+      {
+        "path": [],
+        "value": {
+          "version": "x",
+          "target_mix": {},
+          "hard_gates": {},
+          "ranking_weights": {},
+          "application_thresholds": {},
+          "reporting": {}
+        },
+        "error": null
+      },
+      {
+        "path": [],
+        "value": [],
+        "error": [
+          [],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [],
+        "value": {},
+        "error": [
+          [],
+          "required",
+          "'version' is a required property"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": null,
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": true,
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": {},
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": "",
+        "error": null
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": [],
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "target_mix"
+        ],
+        "value": null,
+        "error": [
+          [
+            "target_mix"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "target_mix"
+        ],
+        "value": true,
+        "error": [
+          [
+            "target_mix"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "target_mix"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "target_mix"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "target_mix"
+        ],
+        "value": {},
+        "error": null
+      },
+      {
+        "path": [
+          "target_mix"
+        ],
+        "value": "",
+        "error": [
+          [
+            "target_mix"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "target_mix"
+        ],
+        "value": [],
+        "error": [
+          [
+            "target_mix"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "hard_gates"
+        ],
+        "value": null,
+        "error": [
+          [
+            "hard_gates"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "hard_gates"
+        ],
+        "value": true,
+        "error": [
+          [
+            "hard_gates"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "hard_gates"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "hard_gates"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "hard_gates"
+        ],
+        "value": {},
+        "error": null
+      },
+      {
+        "path": [
+          "hard_gates"
+        ],
+        "value": "",
+        "error": [
+          [
+            "hard_gates"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "hard_gates"
+        ],
+        "value": [],
+        "error": [
+          [
+            "hard_gates"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "ranking_weights"
+        ],
+        "value": null,
+        "error": [
+          [
+            "ranking_weights"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "ranking_weights"
+        ],
+        "value": true,
+        "error": [
+          [
+            "ranking_weights"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "ranking_weights"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "ranking_weights"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "ranking_weights"
+        ],
+        "value": {},
+        "error": null
+      },
+      {
+        "path": [
+          "ranking_weights"
+        ],
+        "value": "",
+        "error": [
+          [
+            "ranking_weights"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "ranking_weights"
+        ],
+        "value": [],
+        "error": [
+          [
+            "ranking_weights"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "application_thresholds"
+        ],
+        "value": null,
+        "error": [
+          [
+            "application_thresholds"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "application_thresholds"
+        ],
+        "value": true,
+        "error": [
+          [
+            "application_thresholds"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "application_thresholds"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "application_thresholds"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "application_thresholds"
+        ],
+        "value": {},
+        "error": null
+      },
+      {
+        "path": [
+          "application_thresholds"
+        ],
+        "value": "",
+        "error": [
+          [
+            "application_thresholds"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "application_thresholds"
+        ],
+        "value": [],
+        "error": [
+          [
+            "application_thresholds"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "reporting"
+        ],
+        "value": null,
+        "error": [
+          [
+            "reporting"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "reporting"
+        ],
+        "value": true,
+        "error": [
+          [
+            "reporting"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "reporting"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "reporting"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "reporting"
+        ],
+        "value": {},
+        "error": null
+      },
+      {
+        "path": [
+          "reporting"
+        ],
+        "value": "",
+        "error": [
+          [
+            "reporting"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "reporting"
+        ],
+        "value": [],
+        "error": [
+          [
+            "reporting"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      }
+    ]
+  },
+  "visa_rules": {
+    "base": {
+      "version": "x",
+      "last_updated": "2026-10-13",
+      "verification_policy": {},
+      "sponsorship_statuses": {},
+      "jurisdictions": {
+        "UK": {
+          "country": "x",
+          "last_verified_at": "2026-10-13",
+          "primary_visa": "x",
+          "salary_rules": {},
+          "official_sources": [
+            "https://example.test/source"
+          ],
+          "disqualified_keywords": [],
+          "disqualified_employers": []
+        }
+      }
+    },
+    "cases": [
+      {
+        "path": [],
+        "value": {
+          "version": "x",
+          "last_updated": "2026-10-13",
+          "verification_policy": {},
+          "sponsorship_statuses": {},
+          "jurisdictions": {
+            "UK": {
+              "country": "x",
+              "last_verified_at": "2026-10-13",
+              "primary_visa": "x",
+              "salary_rules": {},
+              "official_sources": [
+                "https://example.test/source"
+              ],
+              "disqualified_keywords": [],
+              "disqualified_employers": []
+            }
+          }
+        },
+        "error": null
+      },
+      {
+        "path": [],
+        "value": [],
+        "error": [
+          [],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [],
+        "value": {},
+        "error": [
+          [],
+          "required",
+          "'version' is a required property"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": null,
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": true,
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": {},
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": "",
+        "error": null
+      },
+      {
+        "path": [
+          "version"
+        ],
+        "value": [],
+        "error": [
+          [
+            "version"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "last_updated"
+        ],
+        "value": null,
+        "error": [
+          [
+            "last_updated"
+          ],
+          "type",
+          "None is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "last_updated"
+        ],
+        "value": true,
+        "error": [
+          [
+            "last_updated"
+          ],
+          "type",
+          "True is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "last_updated"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "last_updated"
+          ],
+          "type",
+          "17 is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "last_updated"
+        ],
+        "value": {},
+        "error": [
+          [
+            "last_updated"
+          ],
+          "type",
+          "{} is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "last_updated"
+        ],
+        "value": "",
+        "error": [
+          [
+            "last_updated"
+          ],
+          "format",
+          "'' is not a 'date'"
+        ]
+      },
+      {
+        "path": [
+          "last_updated"
+        ],
+        "value": [],
+        "error": [
+          [
+            "last_updated"
+          ],
+          "type",
+          "[] is not of type 'string'"
+        ]
+      },
+      {
+        "path": [
+          "verification_policy"
+        ],
+        "value": null,
+        "error": [
+          [
+            "verification_policy"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "verification_policy"
+        ],
+        "value": true,
+        "error": [
+          [
+            "verification_policy"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "verification_policy"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "verification_policy"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "verification_policy"
+        ],
+        "value": {},
+        "error": null
+      },
+      {
+        "path": [
+          "verification_policy"
+        ],
+        "value": "",
+        "error": [
+          [
+            "verification_policy"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "verification_policy"
+        ],
+        "value": [],
+        "error": [
+          [
+            "verification_policy"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "sponsorship_statuses"
+        ],
+        "value": null,
+        "error": [
+          [
+            "sponsorship_statuses"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "sponsorship_statuses"
+        ],
+        "value": true,
+        "error": [
+          [
+            "sponsorship_statuses"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "sponsorship_statuses"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "sponsorship_statuses"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "sponsorship_statuses"
+        ],
+        "value": {},
+        "error": null
+      },
+      {
+        "path": [
+          "sponsorship_statuses"
+        ],
+        "value": "",
+        "error": [
+          [
+            "sponsorship_statuses"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "sponsorship_statuses"
+        ],
+        "value": [],
+        "error": [
+          [
+            "sponsorship_statuses"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "jurisdictions"
+        ],
+        "value": null,
+        "error": [
+          [
+            "jurisdictions"
+          ],
+          "type",
+          "None is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "jurisdictions"
+        ],
+        "value": true,
+        "error": [
+          [
+            "jurisdictions"
+          ],
+          "type",
+          "True is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "jurisdictions"
+        ],
+        "value": 17,
+        "error": [
+          [
+            "jurisdictions"
+          ],
+          "type",
+          "17 is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "jurisdictions"
+        ],
+        "value": {},
+        "error": [
+          [
+            "jurisdictions"
+          ],
+          "minProperties",
+          "{} should be non-empty"
+        ]
+      },
+      {
+        "path": [
+          "jurisdictions"
+        ],
+        "value": "",
+        "error": [
+          [
+            "jurisdictions"
+          ],
+          "type",
+          "'' is not of type 'object'"
+        ]
+      },
+      {
+        "path": [
+          "jurisdictions"
+        ],
+        "value": [],
+        "error": [
+          [
+            "jurisdictions"
+          ],
+          "type",
+          "[] is not of type 'object'"
+        ]
+      }
+    ]
+  }
+}

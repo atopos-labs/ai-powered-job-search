@@ -1,0 +1,7 @@
+usage: funded_discovery.py [-h] [--limit LIMIT]
+
+List recently-funded companies resolved to ATS boards.
+
+options:
+  -h, --help     show this help message and exit
+  --limit LIMIT

@@ -1,0 +1,113 @@
+__pycache__/
+*.py[cod]
+*.tmp
+*.bak
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+pip-wheel-metadata/
+
+# Local secrets and per-machine overrides
+/.codex/config.toml
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local
+*.local.*
+!*.local.example.*
+!*.local.*.example
+secrets.local.json
+openrouter.local.ps1
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+token.json
+tokens.json
+
+# Generated logs, dependencies, and build output
+*.log
+logs/
+node_modules/
+build/
+dist/
+coverage/
+.playwright-mcp/
+
+# OS/editor files and temporary test workspaces
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+/.test-job-repository-*/
+/tmp/
+/private/
+/.private/
+
+# Local skills junction
+.agents/skills
+
+# Keep source catalogs, schemas, sponsor evidence, and test fixtures in version control.
+# Candidate-specific settings and application state stay local.
+# New configuration files are private unless explicitly approved as shared defaults.
+/pipeline/config/*
+!/pipeline/config/*.example.json
+!/pipeline/config/search_policy.json
+!/pipeline/config/remote_search_policy.json
+!/pipeline/config/visa_rules.json
+pipeline/state/
+pipeline/resume/*
+!pipeline/resume/.gitkeep
+
+# Generated job-search output stays local; tests use sanitized fixtures under tests/.
+# Runtime data can contain answers, outreach, cookies, tokens, and candidate facts.
+# Only public source catalogs and sponsor evidence belong in Git.
+/pipeline/data/*
+!/pipeline/data/catalog/
+!/pipeline/data/evidence/
+pipeline/reports/
+# Personal search plans, compensation goals, and historical search logs.
+/pipeline/docs/
+.codex-remote-attachments/
+tests/fixtures/never-created-application-state.json.lock
+
+# Local handoffs and audit captures contain candidate identifiers or live app data.
+/context.md
+/docs/autofill-audit-fixes.md
+/docs/audit_artifacts/
+/docs/job_search_mission_control_spec.md
+
+# Private runtime, local machine settings and copied material
+/.workspace/
+/.demo-workspace/
+/.test-workspaces/
+/.codex/
+/.agents/
+/pipeline/config/
+/pipeline/data/
+/pipeline/state/
+/pipeline/resume/
+/pipeline/reports/
+*.png
+*.jpg
+*.jpeg
+*.pdf
+*.docx
+*.sqlite*
+*.db
+
+/tmp*/
+# Only the visually reviewed fictional-demo screenshot is releasable.
+!/docs/demo.png

@@ -1,0 +1,17 @@
+[
+  {
+    "company": "Example Canada",
+    "legal_employer_name": "Example Canada Inc.",
+    "requisition_id": "CA-EXAMPLE-1",
+    "title": "Senior Backend Engineer",
+    "location": "Toronto, Canada",
+    "exact_apply_url": "https://example.test/careers/CA-EXAMPLE-1",
+    "description_text": "We provide work permit and visa sponsorship for qualified international candidates. Build Java and Golang distributed systems with Kafka, AWS, Kubernetes, microservices, high availability, and latency-sensitive services.",
+    "source_name": "Fixture official ATS",
+    "employer_capability_evidence": {
+      "verified": true,
+      "source_url": "https://example.test/immigration-capability",
+      "source_type": "official_employer_capability"
+    }
+  }
+]

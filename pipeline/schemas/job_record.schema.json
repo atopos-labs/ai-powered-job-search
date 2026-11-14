@@ -1,0 +1,797 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "job_record.schema.json",
+  "title": "Canonical Job Record",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "job_id",
+    "canonical_key",
+    "company",
+    "title",
+    "job_family",
+    "country_code",
+    "exact_apply_url",
+    "link_quality",
+    "posting_status",
+    "last_checked_at",
+    "audit",
+    "eligibility",
+    "sponsorship",
+    "fit",
+    "application_eligible",
+    "decision_history"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "2.0.0"
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "canonical_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "canonical_employer_key": {
+      "type": "string"
+    },
+    "company": {
+      "type": "string",
+      "minLength": 1
+    },
+    "legal_employer_name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "requisition_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "job_family": {
+      "enum": [
+        "SOFTWARE_ENGINEERING",
+        "PLATFORM_RELIABILITY",
+        "DATA_ENGINEERING",
+        "ML_ENGINEERING",
+        "ML_RESEARCH",
+        "NON_ENGINEERING",
+        "UNKNOWN"
+      ]
+    },
+    "country_code": {
+      "type": "string",
+      "pattern": "^[A-Z]{2,6}$"
+    },
+    "location": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "track": {
+      "enum": [
+        "RELOCATION",
+        "GLOBAL_REMOTE"
+      ]
+    },
+    "level": {
+      "enum": [
+        "SDE_I",
+        "SDE_II",
+        "SENIOR",
+        "STAFF",
+        "PRINCIPAL",
+        "LEAD",
+        "MID_OR_JUNIOR",
+        "UNKNOWN"
+      ]
+    },
+    "channel": {
+      "type": "string"
+    },
+    "exact_apply_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "link_quality": {
+      "enum": [
+        "EXACT_REQUISITION",
+        "GENERIC_CAREER_PAGE",
+        "UNKNOWN"
+      ]
+    },
+    "posting_status": {
+      "enum": [
+        "OPEN",
+        "CLOSED",
+        "EXPIRED",
+        "RESTRICTED",
+        "CHECK_FAILED",
+        "UNVERIFIED"
+      ]
+    },
+    "posted_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "last_checked_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "audit": {
+      "type": "object",
+      "required": [
+        "checked_at",
+        "result",
+        "source"
+      ],
+      "properties": {
+        "checked_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "enum": [
+            "OPEN",
+            "CLOSED",
+            "EXPIRED",
+            "RESTRICTED",
+            "CHECK_FAILED",
+            "UNVERIFIED"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "final_url": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    },
+    "eligibility": {
+      "type": "object",
+      "required": [
+        "overall",
+        "role_family",
+        "seniority",
+        "live_requisition",
+        "visa_sponsorship",
+        "work_authorization",
+        "clearance_or_nationality",
+        "candidate_location",
+        "reasons",
+        "evidence",
+        "unresolved_questions"
+      ],
+      "properties": {
+        "overall": {
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "role_family": {
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "seniority": {
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "live_requisition": {
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "visa_sponsorship": {
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "work_authorization": {
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "clearance_or_nationality": {
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "candidate_location": {
+          "enum": [
+            "PASS",
+            "FAIL"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "unresolved_questions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "salary": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "opportunity_type": {
+      "enum": [
+        "EXACT_REQUISITION",
+        "TALENT_NETWORK_OPPORTUNITY",
+        "GENERIC_CAREER_PAGE",
+        "LEAD_ONLY"
+      ]
+    },
+    "company_hq_country": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "legal_employer_country": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "worker_country": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "paying_entity": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "engagement_intermediary": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "geo_eligibility": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "RESIDENCE_CONFIRMED",
+            "INDIA_CONFIRMED",
+            "GLOBAL_CONFIRMED",
+            "GLOBAL_POLICY_CONFIRMED",
+            "APAC_ELIGIBLE",
+            "REGION_RESTRICTED",
+            "UNKNOWN"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "HIGH",
+            "MODERATE",
+            "LOW"
+          ]
+        },
+        "allowed_countries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excluded_countries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowed_regions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "timezone_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "engagement": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "B2B_CONFIRMED",
+            "EOR_CONFIRMED",
+            "DIRECT_EMPLOYMENT_CONFIRMED",
+            "PLATFORM_CONTRACT_CONFIRMED",
+            "ENGAGEMENT_FLEXIBLE",
+            "UNKNOWN"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "HIGH",
+            "MODERATE",
+            "LOW"
+          ]
+        },
+        "invoicing_confirmed": {
+          "type": "boolean"
+        },
+        "payment_currency_confirmed": {
+          "type": "boolean"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "remote_details": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "remote_type": {
+          "enum": [
+            "GLOBAL_REMOTE",
+            "APAC_REMOTE",
+            "OVERSEAS_CONTRACT",
+            "EOR_GLOBAL",
+            "UNKNOWN"
+          ]
+        },
+        "engagement_model": {
+          "enum": [
+            "B2B_CONTRACT",
+            "EOR",
+            "DIRECT_EMPLOYMENT",
+            "AI_EVAL_CONTRACT",
+            "UNKNOWN"
+          ]
+        },
+        "india_eligible": {
+          "type": "boolean"
+        },
+        "company_hq_country": {
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "CONVENTIONAL_ENGINEERING",
+            "AI_EVALUATION_CONTRACT"
+          ]
+        }
+      }
+    },
+    "compensation_details": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rate_interval": {
+          "enum": [
+            "HOURLY",
+            "MONTHLY",
+            "ANNUAL",
+            "UNKNOWN"
+          ]
+        },
+        "stated_rate": {
+          "type": "string"
+        },
+        "min_amount": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max_amount": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "calculated_monthly_gross_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "calculated_monthly_gross_max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "calculated_annual_gross_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "calculated_annual_gross_max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "formatted_compensation": {
+          "type": "string"
+        },
+        "is_very_high_pay": {
+          "type": "boolean"
+        },
+        "is_localized_band": {
+          "type": "boolean"
+        },
+        "evidence_status": {
+          "enum": [
+            "STATED",
+            "UNSTATED",
+            "MODELED"
+          ]
+        },
+        "geographic_scope": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "annualized_2080h": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "annualized_conservative": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "sponsorship": {
+      "type": "object",
+      "required": [
+        "status",
+        "visa_sponsorship",
+        "offshore_hiring",
+        "relocation_assistance",
+        "employer_capability",
+        "evidence",
+        "unresolved_questions"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ROLE_CONFIRMED",
+            "EMPLOYER_CAPABLE",
+            "HISTORICAL_PRECEDENT",
+            "UNKNOWN",
+            "NO_SPONSORSHIP",
+            "NOT_APPLICABLE_REMOTE"
+          ]
+        },
+        "visa_sponsorship": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "CONFIRMED",
+                "DENIED",
+                "UNKNOWN"
+              ]
+            }
+          }
+        },
+        "offshore_hiring": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ACCEPTS",
+                "DENIED",
+                "UNKNOWN"
+              ]
+            }
+          }
+        },
+        "relocation_assistance": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "PROVIDED",
+                "NOT_PROVIDED",
+                "UNKNOWN"
+              ]
+            }
+          }
+        },
+        "employer_capability": {
+          "type": "object",
+          "required": [
+            "status",
+            "legal_employer_verified"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "CONFIRMED",
+                "UNKNOWN"
+              ]
+            },
+            "legal_employer_verified": {
+              "type": "boolean"
+            }
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "source_type",
+              "source_url",
+              "checked_at",
+              "evidence_type",
+              "summary"
+            ],
+            "properties": {
+              "source_type": {
+                "type": "string"
+              },
+              "source_url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "evidence_type": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 1
+              },
+              "excerpt": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "unresolved_questions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "hard_disqualifiers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "fit": {
+      "type": "object",
+      "required": [
+        "score",
+        "components",
+        "matched_claim_ids",
+        "matched_terms"
+      ],
+      "properties": {
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "components": {
+          "type": "object"
+        },
+        "matched_claim_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "matched_terms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "application_eligible": {
+      "type": "boolean"
+    },
+    "decision_history": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object"
+      }
+    },
+    "source": {
+      "type": "object"
+    },
+    "source_report": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "candidate_requirements": {
+      "type": "object",
+      "properties": {
+        "work_authorized": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "requires_sponsorship": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "application_eligible": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "posting_status": {
+            "const": "OPEN"
+          },
+          "link_quality": {
+            "const": "EXACT_REQUISITION"
+          },
+          "eligibility": {
+            "properties": {
+              "overall": {
+                "const": "PASS"
+              }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "candidate_requirements"
+              ],
+              "properties": {
+                "candidate_requirements": {
+                  "required": [
+                    "work_authorized"
+                  ],
+                  "properties": {
+                    "work_authorized": {
+                      "const": true
+                    },
+                    "requires_sponsorship": {
+                      "enum": [
+                        false,
+                        null
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "then": {},
+            "else": {
+              "properties": {
+                "sponsorship": {
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "ROLE_CONFIRMED",
+                        "EMPLOYER_CAPABLE",
+                        "NOT_APPLICABLE_REMOTE"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,200 @@
+{
+  "$schema": "../schemas/visa_rules.schema.json",
+  "version": "2.0.0",
+  "last_updated": "2026-09-19",
+  "verification_policy": {
+    "max_rule_age_days": 30,
+    "official_sources_required": true,
+    "role_level_sponsorship_required_for_confirmed_status": true,
+    "salary_above_threshold_does_not_prove_sponsorship": true,
+    "processing_times_are_service_targets_not_guarantees": true
+  },
+  "sponsorship_statuses": {
+    "ROLE_CONFIRMED": "The exact live requisition explicitly offers sponsorship/relocation, or an authorized recruiter confirms it for this requisition.",
+    "EMPLOYER_CAPABLE": "The legal employer is currently licensed or otherwise eligible to sponsor, but role-level willingness is unconfirmed.",
+    "HISTORICAL_PRECEDENT": "Reliable evidence shows past sponsorship, but current licence and role willingness are not both confirmed.",
+    "UNKNOWN": "Evidence is missing, ambiguous, stale, or does not identify the employing legal entity.",
+    "NO_SPONSORSHIP": "The requisition excludes sponsorship, requires unrestricted local work rights, or otherwise disqualifies the candidate."
+  },
+  "jurisdictions": {
+    "AU": {
+      "country": "Australia",
+      "last_verified_at": "2026-09-19",
+      "primary_visa": "Skills in Demand visa (subclass 482)",
+      "primary_stream": "Core Skills stream",
+      "statutory_occupation_codes": [
+        "ANZSCO 261313 (Software Engineer)",
+        "ANZSCO 261312 (Developer Programmer)"
+      ],
+      "occupation_list": "Core Skills Occupation List (CSOL)",
+      "salary_rules": {
+        "currency": "AUD",
+        "effective_from": "2026-07-01",
+        "core_skills_income_threshold": 79423,
+        "specialist_skills_income_threshold": 146576,
+        "requirement": "Annual Market Salary Rate and the applicable indexed income threshold, whichever is higher"
+      },
+      "experience_rule": "At least 1 year of relevant work experience for the Core Skills stream, subject to the current official requirements.",
+      "pr_pathway": "Employer Nomination Scheme (subclass 186), if all requirements are met; never describe it as automatic.",
+      "official_sources": [
+        "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/skills-in-demand-visa-subclass-482/core-skills-stream",
+        "https://immi.homeaffairs.gov.au/Documents/core-sol.pdf",
+        "https://www.legislation.gov.au/F2026L00874/asmade/2026-06-30/es/original/epub/OEBPS/document_1/document_1.html"
+      ],
+      "disqualified_keywords": [
+        "must hold australian citizenship",
+        "must hold australian permanent residency",
+        "must have unrestricted australian work rights",
+        "no visa sponsorship",
+        "baseline security clearance required",
+        "nv1 clearance required"
+      ],
+      "disqualified_employers": [
+        "Department of Defence",
+        "Australian Government"
+      ]
+    },
+    "UK": {
+      "country": "United Kingdom",
+      "last_verified_at": "2026-09-19",
+      "primary_visa": "Skilled Worker visa",
+      "statutory_occupation_codes": [
+        "SOC 2134 (Programmers and software development professionals)",
+        "SOC 2133 (IT business analysts, architects and systems designers)",
+        "SOC 2139 (Information technology professionals not elsewhere classified)"
+      ],
+      "salary_rules": {
+        "currency": "GBP",
+        "effective_from": "2025-07-22",
+        "general_threshold": 41700,
+        "requirement": "The applicable general threshold or occupation going rate, whichever is higher, unless a documented tradeable-points exception applies"
+      },
+      "sponsor_registry": "Home Office Register of Worker and Temporary Worker licensed sponsors",
+      "pr_pathway": "Settlement may be available after the qualifying residence period if all rules then in force are met.",
+      "official_sources": [
+        "https://www.gov.uk/skilled-worker-visa/your-job",
+        "https://www.gov.uk/government/publications/skilled-worker-visa-eligible-occupations/skilled-worker-visa-eligible-occupations-and-codes",
+        "https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers"
+      ],
+      "disqualified_keywords": [
+        "must have existing right to work in the uk",
+        "must have unrestricted right to work in the uk",
+        "no visa sponsorship",
+        "security check clearance required",
+        "developed vetting required"
+      ],
+      "disqualified_employers": [
+        "GCHQ",
+        "MI5",
+        "MI6"
+      ]
+    },
+    "CA": {
+      "country": "Canada",
+      "last_verified_at": "2026-09-19",
+      "primary_visa": "Employer-specific work permit supported by a Global Talent Stream LMIA or another valid route",
+      "statutory_occupation_codes": [
+        "NOC 21231 (Software engineers and designers)",
+        "NOC 21232 (Software developers and programmers)",
+        "NOC 21230 (Computer systems developers and programmers)"
+      ],
+      "salary_rules": {
+        "currency": "CAD",
+        "effective_from": "2026-09-19",
+        "general_threshold": null,
+        "requirement": "Applicable prevailing wage for the occupation and work location; verify against current Job Bank wage data"
+      },
+      "processing_service_standard": "GTS LMIA: 10 business days; eligible Global Skills Strategy work permit: 2 weeks; both are targets expected to be met 80% of the time.",
+      "pr_pathway": "Potential federal or provincial permanent-residence pathways depend on the candidate's circumstances and rules then in force.",
+      "official_sources": [
+        "https://www.canada.ca/en/employment-social-development/services/foreign-workers/global-talent/requirements.html",
+        "https://www.canada.ca/en/employment-social-development/services/foreign-workers/global-talent.html",
+        "https://www.canada.ca/en/immigration-refugees-citizenship/services/work-canada/special-instructions/global-skills-strategy.html"
+      ],
+      "disqualified_keywords": [
+        "must be a canadian citizen or permanent resident",
+        "must be legally entitled to work in canada without sponsorship",
+        "no lmia support",
+        "no visa sponsorship",
+        "secret clearance required"
+      ],
+      "disqualified_employers": [
+        "Government of Canada",
+        "Canadian Armed Forces",
+        "CSIS"
+      ]
+    },
+    "AE": {
+      "country": "United Arab Emirates",
+      "last_verified_at": "2026-09-19",
+      "primary_visa": "Employer-sponsored UAE work permit and residence visa",
+      "statutory_occupation_codes": [],
+      "salary_rules": {
+        "currency": "AED",
+        "effective_from": "2026-09-19",
+        "general_threshold": null,
+        "requirement": "No single repository-wide salary threshold proves employment-visa eligibility; verify the employing entity and permit route. Golden/Green visa eligibility is separate from ordinary employer sponsorship."
+      },
+      "official_sources": [
+        "https://u.ae/en/information-and-services/jobs/employment-in-the-private-sector/work-permits"
+      ],
+      "disqualified_keywords": [
+        "uae national only",
+        "emiratisation role only"
+      ],
+      "disqualified_employers": []
+    },
+    "SG": {
+      "country": "Singapore",
+      "last_verified_at": "2026-09-19",
+      "primary_visa": "Employment Pass",
+      "statutory_occupation_codes": [
+        "Shortage Occupation List - Software developer",
+        "Shortage Occupation List - other currently listed software roles"
+      ],
+      "salary_rules": {
+        "currency": "SGD",
+        "effective_from": "2026-09-19",
+        "base_monthly_minimum_non_financial_services": 5600,
+        "base_monthly_minimum_financial_services": 6200,
+        "requirement": "The qualifying salary rises with age and sector. Unless exempt, the application must also obtain at least 40 COMPASS points. Use the official Self-Assessment Tool for a role-level decision."
+      },
+      "official_sources": [
+        "https://www.mom.gov.sg/passes-and-permits/employment-pass/eligibility",
+        "https://www.mom.gov.sg/passes-and-permits/employment-pass/key-facts"
+      ],
+      "disqualified_keywords": [
+        "singapore citizens or permanent residents only",
+        "no employment pass sponsorship",
+        "must already have the right to work in singapore"
+      ],
+      "disqualified_employers": []
+    },
+    "DE": {
+      "country": "Germany",
+      "last_verified_at": "2026-09-19",
+      "primary_visa": "EU Blue Card under section 18g of the Residence Act",
+      "statutory_occupation_codes": [
+        "Academic STEM professions",
+        "Information and communications technology service managers"
+      ],
+      "salary_rules": {
+        "currency": "EUR",
+        "effective_from": "2026-01-01",
+        "general_annual_threshold": 50700,
+        "shortage_occupation_annual_threshold": 45934.20,
+        "requirement": "The lower threshold requires an eligible shortage occupation or another documented qualifying category and may require Federal Employment Agency approval."
+      },
+      "pr_pathway": "EU Blue Card holders may qualify for settlement after 27 months with A1 German or 21 months with B1 German, subject to all current requirements.",
+      "official_sources": [
+        "https://www.make-it-in-germany.com/en/visa-residence/types/eu-blue-card"
+      ],
+      "disqualified_keywords": [
+        "nur fur eu-burger",
+        "keine visumsunterstutzung",
+        "verhandlungssichere deutschkenntnisse c1 zwingend erforderlich"
+      ],
+      "disqualified_employers": []
+    }
+  }
+}

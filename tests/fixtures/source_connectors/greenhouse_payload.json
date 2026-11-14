@@ -1,0 +1,32 @@
+{
+  "jobs": [
+    {
+      "id": 4892019002,
+      "title": "Senior Backend Engineer - Core Infrastructure",
+      "updated_at": "2026-10-01T12:00:00Z",
+      "absolute_url": "https://boards.greenhouse.io/monzo/jobs/4892019002",
+      "location": { "name": "London, UK" },
+      "metadata": [
+        { "name": "Visa Sponsorship", "value": "Yes - Skilled Worker Visa" }
+      ]
+    },
+    {
+      "id": 4892019003,
+      "title": "Staff Platform Engineer",
+      "updated_at": "2026-10-02T15:30:00Z",
+      "absolute_url": "https://boards.greenhouse.io/monzo/jobs/4892019003",
+      "location": { "name": "London, UK (Hybrid)" },
+      "metadata": [
+        { "name": "Visa Sponsorship", "value": "Yes" }
+      ]
+    },
+    {
+      "id": 4892019002,
+      "title": "Senior Backend Engineer - Core Infrastructure",
+      "updated_at": "2026-10-01T12:00:00Z",
+      "absolute_url": "https://boards.greenhouse.io/monzo/jobs/4892019002",
+      "location": { "name": "London, UK" },
+      "metadata": []
+    }
+  ]
+}

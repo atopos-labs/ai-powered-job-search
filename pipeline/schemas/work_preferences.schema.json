@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "work_preferences.schema.json",
+  "title": "Work Preferences (AIHawk-style split)",
+  "description": "Search/locations/work-mode preferences extracted from candidate_profile.json. candidate_profile.json remains the fallback source of truth; when both exist they must agree.",
+  "type": "object",
+  "required": [
+    "version",
+    "target_levels",
+    "priority_domains",
+    "priority_languages",
+    "priority_channels",
+    "locations"
+  ],
+  "properties": {
+    "version": {
+      "type": "string"
+    },
+    "last_updated": {
+      "type": "string",
+      "format": "date"
+    },
+    "source": {
+      "type": "string"
+    },
+    "target_levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 0
+    },
+    "primary_levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "secondary_volume_levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "selective_stretch_levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "deprioritized_levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "priority_domains": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "priority_languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "exclude_unless_explicitly_transferable": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "priority_channels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "locations": {
+      "type": "object",
+      "required": [
+        "current_city",
+        "current_country",
+        "citizenship",
+        "willing_to_relocate",
+        "notice_period_days"
+      ],
+      "properties": {
+        "current_city": {
+          "type": "string"
+        },
+        "current_country": {
+          "type": "string"
+        },
+        "citizenship": {
+          "type": "string"
+        },
+        "willing_to_relocate": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "notice_period_days": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "available_after_notice_period": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "willing_to_relocate_immediately": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "willing_to_relocate_after_notice_period": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "work_modes": {
+      "type": "object"
+    },
+    "ats_screening_defaults": {
+      "type": "object"
+    }
+  }
+}

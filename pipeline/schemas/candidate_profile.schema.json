@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "candidate_profile.schema.json",
+  "title": "Candidate Profile",
+  "type": "object",
+  "required": [
+    "version",
+    "last_updated",
+    "candidate"
+  ],
+  "properties": {
+    "version": {
+      "type": "string"
+    },
+    "last_updated": {
+      "type": "string",
+      "format": "date"
+    },
+    "candidate": {
+      "type": "object",
+      "required": [
+        "identity",
+        "employment",
+        "technical_stack",
+        "verified_claims",
+        "search_preferences",
+        "ats_screening_assertions"
+      ],
+      "properties": {
+        "identity": {
+          "type": "object",
+          "required": [
+            "full_name",
+            "email",
+            "phone",
+            "citizenship",
+            "resume_path"
+          ],
+          "properties": {
+            "full_name": {
+              "type": "string"
+            },
+            "first_name": {
+              "type": "string"
+            },
+            "last_name": {
+              "type": "string"
+            },
+            "email": {
+              "type": "string"
+            },
+            "phone": {
+              "type": "string"
+            },
+            "citizenship": {
+              "type": "string"
+            },
+            "address_line1": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            },
+            "postcode": {
+              "type": "string"
+            },
+            "country": {
+              "type": "string"
+            },
+            "dob": {
+              "type": "string"
+            },
+            "gender": {
+              "type": "string"
+            },
+            "resume_path": {
+              "type": "string"
+            },
+            "current_city": {
+              "type": "string"
+            },
+            "current_country": {
+              "type": "string"
+            },
+            "willing_to_relocate": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "employment": {
+          "type": "object",
+          "required": [
+            "current_role",
+            "current_company",
+            "total_years_experience",
+            "career_history"
+          ]
+        },
+        "technical_stack": {
+          "type": "object",
+          "required": [
+            "coding_languages",
+            "cloud_infrastructure",
+            "architecture",
+            "leadership"
+          ]
+        },
+        "verified_claims": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "type": "object",
+            "required": [
+              "claim_id",
+              "company",
+              "achievement",
+              "metrics",
+              "technologies",
+              "allowed_uses",
+              "verification_status"
+            ],
+            "properties": {
+              "claim_id": {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+$"
+              },
+              "company": {
+                "type": "string",
+                "minLength": 1
+              },
+              "achievement": {
+                "type": "string",
+                "minLength": 1
+              },
+              "metrics": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "technologies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "technology_evidence_status": {
+                "enum": [
+                  "verified",
+                  "needs_candidate_confirmation"
+                ]
+              },
+              "allowed_uses": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "resume",
+                    "application",
+                    "outreach",
+                    "interview"
+                  ]
+                }
+              },
+              "verification_status": {
+                "enum": [
+                  "candidate_verified",
+                  "document_verified"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "search_preferences": {
+          "type": "object",
+          "properties": {
+            "desired_roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "target_markets": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "UK",
+                  "CA",
+                  "DE",
+                  "NL",
+                  "IE",
+                  "AU",
+                  "REMOTE"
+                ]
+              }
+            },
+            "work_modes": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "remote",
+                  "hybrid",
+                  "onsite"
+                ]
+              }
+            },
+            "employer_channels": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "compensation": {
+              "type": "object",
+              "properties": {
+                "currency": {
+                  "type": "string"
+                },
+                "minimum": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "maximum": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "ats_screening_assertions": {
+          "type": "object",
+          "properties": {
+            "requires_visa_sponsorship": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "has_domestic_work_authorization_without_sponsorship": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "willing_to_relocate_immediately": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "willing_to_relocate_after_notice_period": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "former_amazon_employee": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "eeo_demographic_preference": {
+              "type": "string"
+            },
+            "sponsorship_notes": {
+              "type": "object"
+            },
+            "salary_expectation": {
+              "type": "object"
+            },
+            "work_auth_answers": {
+              "type": "object"
+            },
+            "eeo_choices": {
+              "type": "object"
+            },
+            "knockout_rules": {
+              "type": "array"
+            },
+            "work_authorization_by_country": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "authorized": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "requires_sponsorship": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

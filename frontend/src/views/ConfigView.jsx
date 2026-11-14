@@ -1,0 +1,859 @@
+import { useCallback, useEffect, useState, useRef } from 'react';
+import { useQueryRequest, useRequestMutation } from '../hooks/useRequests';
+import {
+  Accordion,
+  Alert,
+  Anchor,
+  Paper,
+  ThemeIcon,
+  Badge,
+  Button,
+  Card,
+  Group,
+  Loader,
+  Menu,
+  NumberInput,
+  Select,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Tabs,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+} from '@mantine/core';
+import {
+  Activity,
+  AlertCircle,
+  Check,
+  Download,
+  FileCheck,
+  FileCode2,
+  FileText,
+  FileUp,
+  Save,
+  ShieldCheck,
+  Trash2,
+  UploadCloud,
+  UserRound,
+} from 'lucide-react';
+
+const CONFIG_DOCS = [
+  ['candidate_profile', 'Candidate profile'],
+  ['work_preferences', 'Work preferences'],
+  ['search_policy', 'Relocation search policy'],
+  ['remote_search_policy', 'Remote-work policy'],
+  ['visa_rules', 'Visa rules'],
+];
+
+const COUNTRIES = [
+  { value: 'UK', label: 'United Kingdom' },
+  { value: 'CA', label: 'Canada' },
+  { value: 'DE', label: 'Germany' },
+  { value: 'NL', label: 'Netherlands' },
+  { value: 'IE', label: 'Ireland' },
+  { value: 'AU', label: 'Australia' },
+  { value: 'REMOTE', label: 'Global remote' },
+];
+
+const LEVELS = [
+  { value: 'SDE_I', label: 'SDE 1 · <2 YOE' },
+  { value: 'SDE_II', label: 'SDE 2 · 2–<5 YOE' },
+  { value: 'SENIOR', label: 'Senior Engineer · 5–<8 YOE' },
+  { value: 'STAFF', label: 'Lead / Staff · 8–<12 YOE' },
+  { value: 'PRINCIPAL', label: 'Principal · 12+ YOE' },
+  { value: 'ALL', label: 'All levels' },
+];
+
+const PROFILE_LISTS = [
+  ['coding_languages', 'Languages'],
+  ['frameworks', 'Frameworks & tools'],
+  ['cloud_infrastructure', 'Cloud & infrastructure'],
+  ['architecture', 'Architecture'],
+  ['ai_genai', 'AI / GenAI'],
+  ['leadership', 'Leadership strengths'],
+];
+
+const SEARCH_LISTS = [
+  ['primary_levels', 'Primary levels'],
+  ['secondary_volume_levels', 'Secondary levels'],
+  ['selective_stretch_levels', 'Stretch levels'],
+  ['deprioritized_levels', 'Deprioritized levels'],
+  ['priority_domains', 'Priority domains'],
+  ['priority_languages', 'Priority languages'],
+  ['exclude_unless_explicitly_transferable', 'Exclude unless transferable'],
+  ['priority_channels', 'Preferred channels'],
+];
+
+export default function ConfigView({ onSaved, onDirtyChange, onOpenSourceHealth, onOpenOutcomeFunnel, onOpenPreferenceFeedback }) {
+  const [documents, setDocuments] = useState(null);
+  const [jsonDrafts, setJsonDrafts] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [savedSnapshot, setSavedSnapshot] = useState('');
+  const [extensionPairings, setExtensionPairings] = useState([]);
+  const [extensionPairingCode, setExtensionPairingCode] = useState(null);
+  const [extensionPairingError, setExtensionPairingError] = useState('');
+  const [extensionPairingBusy, setExtensionPairingBusy] = useState(false);
+  const { run, cancel } = useQueryRequest();
+  const { mutate } = useRequestMutation();
+
+  useEffect(() => {
+    void run('Configuration request failed', { url: '/api/configuration' }, {
+      strictJson: true, rawDetail: true, startLoading: false, setLoading, setError,
+      onSuccess: (data) => {
+        const drafts = Object.fromEntries(CONFIG_DOCS.map(([key]) => [key, stringify(data[key])]));
+        setDocuments(data);
+        setJsonDrafts(drafts);
+        setSavedSnapshot(JSON.stringify({ documents: data, drafts }));
+      },
+    });
+    return cancel;
+  }, [run, cancel]);
+
+  const refreshExtensionPairings = useCallback(async () => {
+    try {
+      const response = await fetch('/api/extension/pairings');
+      const body = await response.json().catch(() => []);
+      if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Could not load paired extensions.');
+      setExtensionPairings(Array.isArray(body) ? body : []);
+    } catch (pairingLoadError) {
+      setExtensionPairingError(pairingLoadError.message || 'Could not load paired extensions.');
+    }
+  }, []);
+
+  useEffect(() => { void refreshExtensionPairings(); }, [refreshExtensionPairings]);
+
+  const createExtensionPairingCode = async () => {
+    setExtensionPairingBusy(true);
+    setExtensionPairingError('');
+    try {
+      const response = await fetch('/api/extension/pairing-codes', {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'Mission-Control' },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : body.detail?.message || 'Could not create a pairing code.');
+      setExtensionPairingCode(body);
+    } catch (pairingError) {
+      setExtensionPairingError(pairingError.message || 'Could not create a pairing code.');
+    } finally { setExtensionPairingBusy(false); }
+  };
+
+  const revokeExtensionPairing = async (pairingId) => {
+    setExtensionPairingBusy(true);
+    setExtensionPairingError('');
+    try {
+      const response = await fetch(`/api/extension/pairings/${encodeURIComponent(pairingId)}`, {
+        method: 'DELETE',
+        headers: { 'X-Requested-With': 'Mission-Control' },
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Could not revoke the pairing.');
+      setExtensionPairings((current) => current.filter((item) => item.id !== pairingId));
+      setExtensionPairingCode(null);
+    } catch (pairingError) {
+      setExtensionPairingError(pairingError.message || 'Could not revoke the pairing.');
+    } finally { setExtensionPairingBusy(false); }
+  };
+
+  const updateDocument = (key, value) => {
+    setDocuments((current) => ({ ...current, [key]: value }));
+    setJsonDrafts((current) => ({ ...current, [key]: stringify(value) }));
+    setNotice('');
+  };
+
+  const updateProfile = (path, value) => {
+    if (!documents) return;
+    const next = structuredClone(documents.candidate_profile);
+    let cursor = next;
+    path.slice(0, -1).forEach((part) => {
+      if (!cursor[part] || typeof cursor[part] !== 'object' || Array.isArray(cursor[part])) {
+        cursor[part] = {};
+      }
+      cursor = cursor[part];
+    });
+    cursor[path.at(-1)] = value;
+    updateDocument('candidate_profile', next);
+  };
+
+  const updateSettings = (key, value) => {
+    updateDocument('app_settings', { ...documents.app_settings, [key]: value });
+  };
+
+  const applyJsonDraft = (key) => {
+    try {
+      const parsed = JSON.parse(jsonDrafts[key]);
+      if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+        throw new Error('The document root must be a JSON object.');
+      }
+      updateDocument(key, parsed);
+      setNotice(`${labelFor(key)} JSON applied.`);
+      setError('');
+    } catch (parseError) {
+      setError(`${labelFor(key)}: ${parseError.message}`);
+    }
+  };
+
+  const save = async () => {
+    setError('');
+    setNotice('');
+    let nextDocuments;
+    try {
+      nextDocuments = { ...documents };
+      for (const [key] of CONFIG_DOCS) {
+        const parsed = JSON.parse(jsonDrafts[key]);
+        if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+          throw new Error(`${labelFor(key)} must be a JSON object.`);
+        }
+        nextDocuments[key] = parsed;
+      }
+    } catch (parseError) {
+      setError(`Fix the JSON before saving: ${parseError.message}`);
+      return;
+    }
+
+    await mutate((status) => `Save failed (${status})`, '/api/configuration', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(nextDocuments),
+    }, {
+      strictJson: true, rawDetail: true, setBusy: setSaving, setError,
+      onSuccess: (result) => {
+        const saved = result.configuration;
+        const drafts = Object.fromEntries(CONFIG_DOCS.map(([key]) => [key, stringify(saved[key])]));
+        setDocuments(saved);
+        setJsonDrafts(drafts);
+        setSavedSnapshot(JSON.stringify({ documents: saved, drafts }));
+        onSaved?.(result);
+        setNotice('Profile saved. New searches will use these defaults.');
+      },
+    });
+  };
+
+  const candidate = documents?.candidate_profile?.candidate || {};
+  const identity = candidate.identity || {};
+  const links = candidate.links || {};
+  const employment = candidate.employment || {};
+  const education = candidate.education || {};
+  const stack = candidate.technical_stack || {};
+  const search = candidate.search_preferences || {};
+  const screening = candidate.ats_screening_assertions || {};
+  const settings = documents?.app_settings || {};
+  const currentSnapshot = JSON.stringify({ documents, drafts: jsonDrafts });
+  const hasUnsavedChanges = Boolean(savedSnapshot && currentSnapshot !== savedSnapshot);
+
+  useEffect(() => {
+    onDirtyChange?.(hasUnsavedChanges);
+  }, [hasUnsavedChanges, onDirtyChange]);
+
+  useEffect(() => {
+    const warnBeforeLeave = (event) => {
+      if (!hasUnsavedChanges) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeLeave);
+    return () => window.removeEventListener('beforeunload', warnBeforeLeave);
+  }, [hasUnsavedChanges]);
+
+  if (loading) return <Card withBorder><Text size="sm">Loading local configuration…</Text></Card>;
+  if (!documents) {
+    return <Alert color="red" title="Could not load configuration" icon={<AlertCircle size={16} />}>{error || 'The config API did not return any settings.'}</Alert>;
+  }
+
+  return (
+    <Stack gap="md" className="config-workspace">
+      <Group justify="space-between" align="flex-end" wrap="wrap" className="config-save-bar">
+        <div>
+          <Title order={1} size="h2">Settings {hasUnsavedChanges && <Text component="span" size="xs" c="orange">· Unsaved changes</Text>}</Title>
+          <Text size="sm" c="dimmed" mt={4}>Profile, search defaults and workspace diagnostics.</Text>
+        </div>
+        <Group gap="xs">
+          <Menu position="bottom-end" withinPortal>
+            <Menu.Target><Button variant="default" size="xs" leftSection={<Activity size={14} />}>Diagnostics & feedback</Button></Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item onClick={onOpenSourceHealth}>Source health</Menu.Item>
+              <Menu.Item onClick={onOpenOutcomeFunnel}>Application outcomes</Menu.Item>
+              <Menu.Item onClick={onOpenPreferenceFeedback}>Preference feedback</Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+          <Button size="xs" onClick={save} loading={saving} leftSection={saving ? undefined : <Save size={15} />}>Save changes</Button>
+        </Group>
+      </Group>
+
+      {error && <Alert color="red" title="Not saved" icon={<AlertCircle size={16} />} withCloseButton onClose={() => setError('')}>{error}</Alert>}
+      {notice && <Alert color="blue" title="Saved locally" icon={<Check size={16} />} withCloseButton onClose={() => setNotice('')}>{notice}</Alert>}
+
+      <Alert className="config-privacy-note" color="cyan" title="Candidate-specific settings stay local" icon={<ShieldCheck size={17} />}>
+        Candidate details and search defaults stay on this device. Editing relocation policy or visa rules changes shared workspace settings.
+      </Alert>
+
+      <Card withBorder>
+        <Stack gap="sm">
+          <SectionTitle title="Chrome application preparation" detail="Pair the local extension to start AGY or Codex preparation from a job posting." />
+          <Text size="sm" c="dimmed">Install the unpacked extension from the repository's <code>extension</code> folder. The local backend must be running. Pairing authorizes this browser extension to create and monitor preparation sessions.</Text>
+          <Text size="sm" c="dimmed">Current Chrome tab mode uses Chrome DevTools MCP. In Chrome 144+, enable remote debugging at <code>chrome://inspect/#remote-debugging</code> and approve the agent connection. No companion extension or browser token is required.</Text>
+          {extensionPairingError && <Alert color="red" title="Extension pairing" icon={<AlertCircle size={16} />}>{extensionPairingError}</Alert>}
+          {extensionPairingCode ? (
+            <Alert color="blue" title="Enter this code in the extension popup" icon={<ShieldCheck size={16} />}>
+              <Text size="xl" fw={700} ff="monospace">{extensionPairingCode.code}</Text>
+              <Text size="xs">Expires {new Date(extensionPairingCode.expires_at).toLocaleTimeString()} · one use</Text>
+              <Button mt="xs" size="compact-xs" variant="subtle" onClick={createExtensionPairingCode} loading={extensionPairingBusy}>Generate a new code</Button>
+            </Alert>
+          ) : (
+            <Button size="xs" w="fit-content" onClick={createExtensionPairingCode} loading={extensionPairingBusy}>Generate pairing code</Button>
+          )}
+          {extensionPairings.length > 0 && <Stack gap={6}>
+            <Group justify="space-between">
+              <Text size="sm" fw={600}>Paired extensions</Text>
+              <Button size="compact-xs" variant="subtle" onClick={refreshExtensionPairings}>Refresh</Button>
+            </Group>
+            {extensionPairings.map((pairing) => <Group key={pairing.id} justify="space-between" gap="xs">
+              <Text size="xs">Chrome extension · paired {new Date(pairing.created_at).toLocaleString()}</Text>
+              <Button size="compact-xs" variant="subtle" color="red" onClick={() => revokeExtensionPairing(pairing.id)} loading={extensionPairingBusy}>Revoke</Button>
+            </Group>)}
+          </Stack>}
+        </Stack>
+      </Card>
+
+      <Tabs defaultValue="candidate" keepMounted={false}>
+        <Tabs.List grow>
+          <Tabs.Tab value="candidate" leftSection={<UserRound size={15} />}>Profile & resume</Tabs.Tab>
+          <Tabs.Tab value="scout">Search defaults</Tabs.Tab>
+          <Tabs.Tab value="preferences">Preferences</Tabs.Tab>
+          <Tabs.Tab value="advanced" leftSection={<FileCode2 size={15} />}>Advanced</Tabs.Tab>
+        </Tabs.List>
+
+        <Tabs.Panel value="candidate" pt="md">
+          <Stack gap="md">
+            <Card withBorder>
+              <Stack gap="sm">
+                <SectionTitle title="Personal details" detail="Used to assess location eligibility and personalize application material." />
+                <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
+                  <TextInput label="Full name" value={identity.full_name || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'full_name'], event.currentTarget.value)} />
+                  <TextInput label="First name" description="Used for First Name / Given Name ATS fields." value={identity.first_name || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'first_name'], event.currentTarget.value)} />
+                  <TextInput label="Last name" description="Used for Last Name / Family Name ATS fields." value={identity.last_name || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'last_name'], event.currentTarget.value)} />
+                  <TextInput label="Email" value={identity.email || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'email'], event.currentTarget.value)} />
+                  <TextInput label="Phone" value={identity.phone || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'phone'], event.currentTarget.value)} />
+                  <TextInput label="Current city" value={identity.current_city || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'current_city'], event.currentTarget.value)} />
+                  <TextInput label="Current country" value={identity.current_country || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'current_country'], event.currentTarget.value)} />
+                  <TextInput label="Citizenship" value={identity.citizenship || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'citizenship'], event.currentTarget.value)} />
+                  <TextInput label="Street address" description="Used for Address ATS fields." value={identity.address_line1 || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'address_line1'], event.currentTarget.value)} />
+                  <TextInput label="City" description="Used for City ATS fields." value={identity.city || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'city'], event.currentTarget.value)} />
+                  <TextInput label="Postcode / ZIP" description="Used for Postcode / ZIP ATS fields." value={identity.postcode || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'postcode'], event.currentTarget.value)} />
+                  <TextInput label="Country of residence" description="Used for Country ATS fields." value={identity.country || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'country'], event.currentTarget.value)} />
+                  <TextInput label="Date of birth" description="YYYY-MM-DD. Only filled when the form asks." value={identity.dob || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'dob'], event.currentTarget.value)} />
+                  <TextInput label="Gender" description="Used for Gender ATS fields." value={identity.gender || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'gender'], event.currentTarget.value)} />
+                  <Select label="Willing to relocate" data={[{ value: 'unknown', label: 'Unknown' }, { value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} value={identity.willing_to_relocate === true ? 'yes' : identity.willing_to_relocate === false ? 'no' : 'unknown'} onChange={value => updateProfile(['candidate', 'identity', 'willing_to_relocate'], value === 'yes' ? true : value === 'no' ? false : null)} />
+                </SimpleGrid>
+                <ResumeDropzone
+                  resumePath={identity.resume_path || ''}
+                  onPathChange={(val) => updateProfile(['candidate', 'identity', 'resume_path'], val)}
+                />
+                <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
+                  <TextInput label="LinkedIn" value={links.linkedin || ''} onChange={(event) => updateProfile(['candidate', 'links', 'linkedin'], event.currentTarget.value)} />
+                  <TextInput label="GitHub" value={links.github || ''} onChange={(event) => updateProfile(['candidate', 'links', 'github'], event.currentTarget.value)} />
+                  <TextInput label="Portfolio" value={links.portfolio || ''} onChange={(event) => updateProfile(['candidate', 'links', 'portfolio'], event.currentTarget.value)} />
+                </SimpleGrid>
+              </Stack>
+            </Card>
+
+            <Card withBorder>
+              <Stack gap="sm">
+                <SectionTitle title="Experience & education" detail="These facts influence seniority matching and the candidate summary." />
+                <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
+                  <TextInput label="Current role" value={employment.current_role || ''} onChange={(event) => updateProfile(['candidate', 'employment', 'current_role'], event.currentTarget.value)} />
+                  <TextInput label="Current company" value={employment.current_company || ''} onChange={(event) => updateProfile(['candidate', 'employment', 'current_company'], event.currentTarget.value)} />
+                  <TextInput label="Current location" value={employment.current_location || ''} onChange={(event) => updateProfile(['candidate', 'employment', 'current_location'], event.currentTarget.value)} />
+                  <NumberInput label="Years of experience" min={0} max={80} decimalScale={1} value={employment.total_years_experience ?? 0} onChange={(value) => updateProfile(['candidate', 'employment', 'total_years_experience'], Number(value) || 0)} />
+                  <NumberInput label="Notice period (days)" min={0} max={730} value={employment.notice_period_days ?? 0} onChange={(value) => updateProfile(['candidate', 'employment', 'notice_period_days'], Number(value) || 0)} />
+                  <Textarea label="Target levels" description="One per line" minRows={2} autosize maxRows={4} value={listText(employment.target_levels)} onChange={(event) => updateProfile(['candidate', 'employment', 'target_levels'], splitList(event.currentTarget.value))} />
+                  <TextInput label="Degree" value={education.degree || ''} onChange={(event) => updateProfile(['candidate', 'education', 'degree'], event.currentTarget.value)} />
+                  <TextInput label="Field of study" value={education.field_of_study || ''} onChange={(event) => updateProfile(['candidate', 'education', 'field_of_study'], event.currentTarget.value)} />
+                  <TextInput label="Institution" value={education.institution || ''} onChange={(event) => updateProfile(['candidate', 'education', 'institution'], event.currentTarget.value)} />
+                  <NumberInput label="Graduation year" min={1950} max={2100} value={education.graduation_year ?? ''} onChange={(value) => updateProfile(['candidate', 'education', 'graduation_year'], value === '' ? null : Number(value))} />
+                </SimpleGrid>
+              </Stack>
+            </Card>
+
+            <Accordion variant="separated">
+              <Accordion.Item value="technical-profile">
+                <Accordion.Control>
+                  <Stack gap={2}>
+                    <Text fw={700}>Technical profile</Text>
+                    <Text size="xs" c="dimmed">Skills, search preferences, and application answers</Text>
+                  </Stack>
+                </Accordion.Control>
+                <Accordion.Panel>
+                  <Card withBorder>
+                    <Stack gap="sm">
+                      <SectionTitle title="Skills and matching" detail="One item per line. Detailed evidence and career history remain editable in the full JSON." />
+                      <SimpleGrid cols={{ base: 1, md: 2 }}>
+                        {PROFILE_LISTS.map(([key, label]) => (
+                          <Textarea key={key} label={label} minRows={2} autosize maxRows={6} value={listText(stack[key])} onChange={(event) => updateProfile(['candidate', 'technical_stack', key], splitList(event.currentTarget.value))} />
+                        ))}
+                      </SimpleGrid>
+                      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                        {SEARCH_LISTS.map(([key, label]) => (
+                          <Textarea key={key} label={label} minRows={2} autosize maxRows={5} value={listText(search[key])} onChange={(event) => updateProfile(['candidate', 'search_preferences', key], splitList(event.currentTarget.value))} />
+                        ))}
+                      </SimpleGrid>
+                      <SectionTitle title="Application answers" detail="Defaults used only when an application asks for these details." />
+                      <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
+                        <Select label="Requires visa sponsorship" data={[{ value: 'unknown', label: 'Unknown' }, { value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} value={screening.requires_visa_sponsorship === true ? 'yes' : screening.requires_visa_sponsorship === false ? 'no' : 'unknown'} onChange={value => updateProfile(['candidate', 'ats_screening_assertions', 'requires_visa_sponsorship'], value === 'yes' ? true : value === 'no' ? false : null)} />
+                        <Select label="Has domestic work authorization" data={[{ value: 'unknown', label: 'Unknown' }, { value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} value={screening.has_domestic_work_authorization_without_sponsorship === true ? 'yes' : screening.has_domestic_work_authorization_without_sponsorship === false ? 'no' : 'unknown'} onChange={value => updateProfile(['candidate', 'ats_screening_assertions', 'has_domestic_work_authorization_without_sponsorship'], value === 'yes' ? true : value === 'no' ? false : null)} />
+                                                <TextInput label="Salary expectation" description="Used for Salary / Compensation ATS fields." value={String(screening.salary_expectation?.preferred_display ?? screening.salary_expectation?.target ?? screening.salary_expectation?.amount ?? '')} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'salary_expectation'], { ...(screening.salary_expectation || {}), amount: event.currentTarget.value === '' ? '' : Number(event.currentTarget.value) || event.currentTarget.value, preferred_display: event.currentTarget.value })} />
+                        <TextInput label="EEO gender" description="Used for Gender / EEO ATS fields." value={screening.eeo_choices?.gender ?? screening.eeo_demographic_preference ?? ''} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'eeo_choices'], { ...(screening.eeo_choices || {}), gender: event.currentTarget.value })} />
+                        <TextInput label="EEO race / ethnicity" description="Used for Race / Ethnicity ATS fields." value={screening.eeo_choices?.race_ethnicity ?? ''} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'eeo_choices'], { ...(screening.eeo_choices || {}), race_ethnicity: event.currentTarget.value })} />
+                        <TextInput label="EEO veteran status" description="Used for Veteran Status ATS fields." value={screening.eeo_choices?.veteran_status ?? ''} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'eeo_choices'], { ...(screening.eeo_choices || {}), veteran_status: event.currentTarget.value })} />
+                        <TextInput label="EEO disability status" description="Used for Disability / EEO ATS fields." value={screening.eeo_choices?.disability_status ?? ''} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'eeo_choices'], { ...(screening.eeo_choices || {}), disability_status: event.currentTarget.value })} />
+                      </SimpleGrid>
+                    </Stack>
+                  </Card>
+                </Accordion.Panel>
+              </Accordion.Item>
+            </Accordion>
+
+          </Stack>
+        </Tabs.Panel>
+
+        <Tabs.Panel value="preferences" pt="md">
+          <Stack gap="md">
+            <Card withBorder>
+              <Stack gap="sm">
+                <SectionTitle title="Work preferences" detail="Controls locations, work modes, relocation timing, and ATS screening defaults." />
+                <Text size="sm" c="dimmed">Edit matching skills and search preferences under Profile & resume → Technical profile. The detailed work-preferences document is available in Advanced.</Text>
+              </Stack>
+            </Card>
+          </Stack>
+        </Tabs.Panel>
+
+        <Tabs.Panel value="scout" pt="md">
+          <Card withBorder>
+            <Stack gap="md">
+              <SectionTitle title="Search & auto-fill defaults" detail="Used by Find jobs and application auto-fill unless you change a setting for one run." />
+              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                <Select label="Default market" data={COUNTRIES} value={settings.default_country} onChange={(value) => value && updateSettings('default_country', value)} />
+                <Select label="Default seniority" data={LEVELS} value={settings.default_level} onChange={(value) => value && updateSettings('default_level', value)} />
+                <Select
+                  label="Default discovery engine"
+                  description="CLI engine used during Stage 2 live job discovery."
+                  data={[
+                    { value: 'gemini', label: 'Gemini CLI (gemini-3.8-flash)' },
+                    { value: 'codex', label: 'Codex CLI (gpt-6-luna)' },
+                    { value: 'direct', label: 'Direct ATS only (No AI)' },
+                  ]}
+                  value={settings.default_engine}
+                  onChange={(value) => value && updateSettings('default_engine', value)}
+                />
+                <Select
+                  label="Default Application Auto-fill Engine"
+                  description="Gemini drafts missing answers; Job Search Workspace fills and verifies them in Chrome."
+                  data={[
+                    { value: 'gemini', label: 'Gemini CLI (gemini-3.8-flash)' },
+                    { value: 'codex', label: 'Codex CLI (gpt-6-luna)' },
+                  ]}
+                  value={settings.default_autofill_engine || 'gemini'}
+                  onChange={(value) => value && updateSettings('default_autofill_engine', value)}
+                />
+                <NumberInput label="Max roles per source" description="Collection cap per employer/source, not a total-result cap." min={1} max={100} value={settings.max_per_source} onChange={(value) => updateSettings('max_per_source', Number(value) || 1)} />
+              </SimpleGrid>
+              <Textarea label="Default search guidance" description="Optional; can still be changed for one search." minRows={2} autosize maxRows={5} maxLength={4000} value={settings.default_guidance || ''} onChange={(event) => updateSettings('default_guidance', event.currentTarget.value)} />
+              <SimpleGrid cols={{ base: 1, sm: 3 }}>
+                <Switch label="AI browser discovery" description="Run Stage 2 using the selected CLI and Jev MCP." checked={Boolean(settings.use_jev_browser)} onChange={(event) => updateSettings('use_jev_browser', event.currentTarget.checked)} />
+                <Switch label="Dry run by default" description="Do not save search results unless changed for a run." checked={Boolean(settings.dry_run)} onChange={(event) => updateSettings('dry_run', event.currentTarget.checked)} />
+                <Switch label="Role audit by default" description="Write per-role include/drop decisions to a local audit file." checked={Boolean(settings.audit_rejections)} onChange={(event) => updateSettings('audit_rejections', event.currentTarget.checked)} />
+              </SimpleGrid>
+              <SectionTitle title="Model & CLI" detail="Leave executable paths blank to autodetect the installed command." />
+              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                <TextInput label="Gemini model" value={settings.gemini_model || ''} onChange={(event) => updateSettings('gemini_model', event.currentTarget.value)} />
+                <Select
+                  label="Gemini reasoning effort"
+                  description="Some Gemini models require an explicit, non-empty effort."
+                  data={[
+                    { value: 'low', label: 'Low' },
+                    { value: 'medium', label: 'Medium' },
+                    { value: 'high', label: 'High' },
+                  ]}
+                  value={settings.gemini_effort || 'medium'}
+                  onChange={(value) => value && updateSettings('gemini_effort', value)}
+                />
+                <TextInput label="Codex model" value={settings.codex_model || ''} onChange={(event) => updateSettings('codex_model', event.currentTarget.value)} />
+                <TextInput label="Gemini CLI executable path" placeholder="Auto-detect" value={settings.gemini_cli_path || ''} onChange={(event) => updateSettings('gemini_cli_path', event.currentTarget.value)} />
+                <TextInput label="Codex CLI executable path" placeholder="Auto-detect" value={settings.codex_cli_path || ''} onChange={(event) => updateSettings('codex_cli_path', event.currentTarget.value)} />
+              </SimpleGrid>
+            </Stack>
+          </Card>
+        </Tabs.Panel>
+
+        <Tabs.Panel value="advanced" pt="md">
+          <Stack gap="md">
+            <Accordion variant="separated">
+              <Accordion.Item value="candidate-json">
+                <Accordion.Control>Complete candidate profile JSON</Accordion.Control>
+                <Accordion.Panel><JsonEditor title="Complete candidate profile" description="Edit candidate_profile.json. Keep verified claims evidence-backed." value={jsonDrafts.candidate_profile} onChange={(value) => setJsonDrafts((current) => ({ ...current, candidate_profile: value }))} onApply={() => applyJsonDraft('candidate_profile')} /></Accordion.Panel>
+              </Accordion.Item>
+              <Accordion.Item value="work-preferences-json">
+                <Accordion.Control>Detailed work preferences JSON</Accordion.Control>
+                <Accordion.Panel><JsonEditor title="Complete work preferences" description="Edit work_preferences.json. Arrays are JSON arrays; booleans must be true or false." value={jsonDrafts.work_preferences} onChange={(value) => setJsonDrafts((current) => ({ ...current, work_preferences: value }))} onApply={() => applyJsonDraft('work_preferences')} /></Accordion.Panel>
+              </Accordion.Item>
+            </Accordion>
+            <Alert color="cyan" title="Policies are advanced configuration" icon={<FileCode2 size={16} />}>
+              Policy and rule files change eligibility decisions. Edit only when you understand their effect.
+            </Alert>
+            <Accordion variant="separated" multiple defaultValue={[]}>
+              {[
+                ['search_policy', 'Relocation search policy', 'Sponsor gates, ranking weights, application thresholds, and reporting.'],
+                ['remote_search_policy', 'Remote-work policy', 'Remote geography, engagement, compensation, and eligibility rules.'],
+                ['visa_rules', 'Visa rules', 'Jurisdiction requirements, official sources, and sponsor disqualifiers.'],
+              ].map(([key, title, description]) => (
+                <Accordion.Item key={key} value={key}>
+                  <Accordion.Control>{title}</Accordion.Control>
+                  <Accordion.Panel><JsonEditor title={title} description={description} value={jsonDrafts[key]} onChange={(value) => setJsonDrafts((current) => ({ ...current, [key]: value }))} onApply={() => applyJsonDraft(key)} /></Accordion.Panel>
+                </Accordion.Item>
+              ))}
+            </Accordion>
+          </Stack>
+        </Tabs.Panel>
+      </Tabs>
+    </Stack>
+  );
+}
+
+function SectionTitle({ title, detail }) {
+  return <div><Text fw={750}>{title}</Text><Text size="xs" c="dimmed" mt={3}>{detail}</Text></div>;
+}
+
+function JsonEditor({ title, description, value, onChange, onApply }) {
+  return (
+    <Stack gap="xs">
+      <Group justify="space-between" align="center" wrap="wrap">
+        <div><Text size="sm" fw={700}>{title}</Text><Text size="xs" c="dimmed" mt={2}>{description}</Text></div>
+        <Badge variant="light" color="gray">JSON</Badge>
+      </Group>
+      <Textarea
+        aria-label={`${title} JSON`}
+
+        minRows={14}
+        autosize
+        maxRows={34}
+        value={value || ''}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        ff="monospace"
+        spellCheck={false}
+      />
+      <Group justify="flex-end"><Button size="xs" variant="default" onClick={onApply}>Apply JSON to form</Button></Group>
+    </Stack>
+  );
+}
+
+function stringify(value) {
+  return JSON.stringify(value ?? {}, null, 2);
+}
+
+function labelFor(key) {
+  return CONFIG_DOCS.find(([docKey]) => docKey === key)?.[1] || key.replaceAll('_', ' ');
+}
+
+function listText(value) {
+  return Array.isArray(value) ? value.join('\n') : '';
+}
+
+function splitList(value) {
+  return value.split(/\r?\n|,/).map((item) => item.trim()).filter(Boolean);
+}
+
+function ResumeDropzone({ resumePath, onPathChange }) {
+  const [resumeInfo, setResumeInfo] = useState(null);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [copyingLocal, setCopyingLocal] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [manualInputPath, setManualInputPath] = useState(resumePath || '');
+  const [showCustomPath, setShowCustomPath] = useState(Boolean(resumePath && !resumePath.startsWith('pipeline/resume/')));
+  const inputRef = useRef(null);
+  const dragCounterRef = useRef(0);
+  const { run, cancel } = useQueryRequest();
+  const { mutate } = useRequestMutation();
+
+  // Prevent browser from navigating to the PDF if dropped outside the dropzone
+  useEffect(() => {
+    const handleDragOver = (e) => e.preventDefault();
+    const handleDrop = (e) => e.preventDefault();
+    window.addEventListener('dragover', handleDragOver);
+    window.addEventListener('drop', handleDrop);
+    return () => {
+      window.removeEventListener('dragover', handleDragOver);
+      window.removeEventListener('drop', handleDrop);
+    };
+  }, []);
+
+  useEffect(() => {
+    void run('Could not load resume', { url: '/api/candidate/resume' }, {
+      strictJson: true, ignoreHttpError: true, startLoading: false, setLoading: setInitialLoading,
+      onSuccess: (data) => {
+        if (!data) return;
+        setResumeInfo(data);
+        if (data.exists && !resumePath) {
+          onPathChange(data.path);
+        }
+      },
+    });
+    return cancel;
+  }, [resumePath, onPathChange, run, cancel]);
+
+  const handleUploadFile = async (file) => {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+      setError('Please upload a valid PDF file (.pdf).');
+      return;
+    }
+    setError('');
+    setSuccess('');
+    try {
+      await mutate('Failed to upload and copy resume file.', `/api/candidate/resume?filename=${encodeURIComponent(file.name)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/pdf' },
+        body: file,
+      }, {
+        strictJson: true, rawDetail: true, setBusy: setUploading, setError,
+        onSuccess: (data) => {
+          setResumeInfo(data);
+          onPathChange(data.path || 'pipeline/resume/Resume.pdf');
+          setManualInputPath(data.path || '');
+          setSuccess(`Copied "${file.name}" into application folder (${data.path}, ${data.size_formatted}). Ready for autofill.`);
+        },
+      });
+    } finally {
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  };
+
+  const handleCopyFromLocalPath = async () => {
+    if (!manualInputPath || !manualInputPath.trim()) {
+      setError('Please enter a valid file path first.');
+      return;
+    }
+    setError('');
+    setSuccess('');
+    await mutate('Failed to copy file into application folder.', '/api/candidate/resume/copy-local', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source_path: manualInputPath.trim() }),
+    }, {
+      strictJson: true, rawDetail: true, setBusy: setCopyingLocal, setError,
+      onSuccess: (data) => {
+        setResumeInfo(data);
+        onPathChange(data.path);
+        setManualInputPath(data.path);
+        setSuccess(`Copied "${data.filename}" to application folder (${data.path}).`);
+      },
+    });
+  };
+
+  const handleDelete = async () => {
+    if (!window.confirm('Are you sure you want to remove the local resume file?')) return;
+    setError('');
+    setSuccess('');
+    await mutate('Failed to remove resume.', '/api/candidate/resume', { method: 'DELETE' }, {
+      strictJson: true, rawDetail: true, skipSuccessBody: true, setBusy: setDeleting, setError, onSuccess: () => {
+        setResumeInfo({ exists: false, filename: null, path: null, size_bytes: 0 });
+        onPathChange('');
+        setManualInputPath('');
+        setSuccess('Resume removed from application folder.');
+      },
+    });
+  };
+
+  const hasResume = resumeInfo?.exists || Boolean(resumePath);
+
+  return (
+    <Stack gap="xs" mt="xs">
+      <Group justify="space-between" align="baseline">
+        <div>
+          <Text size="sm" fw={600}>Resume (PDF)</Text>
+          <Text size="xs" c="dimmed">
+            Files dropped from Downloads or other folders are automatically copied into the local application folder: <code>pipeline/resume/</code>
+          </Text>
+        </div>
+        {hasResume && (
+          <Badge color="blue" variant="light" size="sm" leftSection={<FileCheck size={13} />}>
+            Copied to App Folder
+          </Badge>
+        )}
+      </Group>
+
+      {error && <Alert color="red" size="xs" icon={<AlertCircle size={14} />} withCloseButton onClose={() => setError('')}>{error}</Alert>}
+      {success && <Alert color="blue" size="xs" icon={<Check size={14} />} withCloseButton onClose={() => setSuccess('')}>{success}</Alert>}
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".pdf,application/pdf"
+        hidden
+        onChange={(e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleUploadFile(e.target.files[0]);
+          }
+        }}
+      />
+
+      <Paper
+        onDragEnter={(e) => {
+          e.preventDefault();
+          dragCounterRef.current += 1;
+          setIsDragging(true);
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={(e) => {
+          e.preventDefault();
+          dragCounterRef.current -= 1;
+          if (dragCounterRef.current <= 0) {
+            setIsDragging(false);
+            dragCounterRef.current = 0;
+          }
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          dragCounterRef.current = 0;
+          setIsDragging(false);
+          if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            handleUploadFile(e.dataTransfer.files[0]);
+          }
+        }}
+        withBorder p="md" bg={isDragging ? 'var(--mantine-primary-color-light)' : undefined}
+        onClick={(e) => {
+          if (!hasResume && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') {
+            inputRef.current?.click();
+          }
+        }}
+      >
+        {initialLoading ? (
+          <Group justify="center" py="xs" gap="sm">
+            <Loader size="xs" />
+            <Text size="xs" c="dimmed">Checking local resume…</Text>
+          </Group>
+        ) : uploading ? (
+          <Group justify="center" py="xs" gap="sm">
+            <Loader size="sm" />
+            <Text size="sm">Copying file to application folder (pipeline/resume/)...</Text>
+          </Group>
+        ) : isDragging ? (
+          <Stack align="center" gap={4} py="xs">
+            <UploadCloud size={34} color="var(--mantine-color-blue-6)" />
+            <Text size="sm" fw={700} c="blue">
+              Drop resume PDF to copy into application folder (pipeline/resume/)
+            </Text>
+          </Stack>
+        ) : hasResume ? (
+          <Group justify="space-between" wrap="wrap" gap="md">
+            <Group gap="sm" wrap="nowrap">
+              <ThemeIcon size="lg" color="red" variant="light"><FileText size={22} /></ThemeIcon>
+              <div>
+                <Group gap="xs">
+                  <Text fw={650} size="sm">{resumeInfo?.filename || 'Resume.pdf'}</Text>
+                  {resumeInfo?.size_formatted && (
+                    <Badge variant="subtle" size="xs" color="gray">{resumeInfo.size_formatted}</Badge>
+                  )}
+                  <Badge variant="outline" size="xs" color="blue">Saved locally in app</Badge>
+                </Group>
+                <Text size="xs" c="dimmed">
+                  App folder path: <code>{resumeInfo?.path || resumePath || 'pipeline/resume/Resume.pdf'}</code>
+                  {resumeInfo?.updated_at && ` • Updated ${new Date(resumeInfo.updated_at).toLocaleDateString()}`}
+                </Text>
+              </div>
+            </Group>
+
+            <Group gap="xs">
+              <Button
+                size="xs"
+                variant="light"
+                color="blue"
+                component="a"
+                href="/api/candidate/resume/download"
+                target="_blank"
+                rel="noopener noreferrer"
+                leftSection={<Download size={14} />}
+              >
+                Download / Preview
+              </Button>
+              <Button
+                size="xs"
+                variant="default"
+                onClick={() => inputRef.current?.click()}
+                leftSection={<FileUp size={14} />}
+              >
+                Replace
+              </Button>
+              <Button
+                size="xs"
+                variant="subtle"
+                color="red"
+                onClick={handleDelete}
+                loading={deleting}
+                leftSection={<Trash2 size={14} />}
+              >
+                Remove
+              </Button>
+            </Group>
+          </Group>
+        ) : (
+          <Stack align="center" gap={6} py="xs">
+            <UploadCloud size={32} color="var(--mantine-color-blue-6)" />
+            <Text size="sm" fw={600}>
+              Drag and drop your resume PDF from Downloads or any folder, or <Anchor component="span">browse</Anchor>
+            </Text>
+            <Text size="xs" c="dimmed">
+              Automatically copies the file into the application folder: <code>pipeline/resume/</code>
+            </Text>
+          </Stack>
+        )}
+      </Paper>
+
+      <Group justify="space-between" align="center" mt={2}>
+        <Button variant="subtle" size="xs"
+          onClick={() => setShowCustomPath(!showCustomPath)}
+        >
+          {showCustomPath ? '▾ Hide manual file path import' : '▸ Or copy from external folder path (e.g. Downloads)'}
+        </Button>
+      </Group>
+
+      {showCustomPath && (
+        <Group align="flex-end" gap="xs">
+          <TextInput
+            flex={1}
+            size="xs"
+            label="External or custom resume path"
+            placeholder="Absolute path to your resume PDF"
+            value={manualInputPath}
+            onChange={(e) => {
+              setManualInputPath(e.currentTarget.value);
+              onPathChange(e.currentTarget.value);
+            }}
+            description="Enter a file path from Downloads or another directory."
+          />
+          <Button
+            size="xs"
+            variant="light"
+            color="blue"
+            onClick={handleCopyFromLocalPath}
+            loading={copyingLocal}
+            leftSection={<FileUp size={14} />}
+          >
+            Copy to App Folder
+          </Button>
+        </Group>
+      )}
+    </Stack>
+  );
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "search_policy.schema.json",
+  "title": "Search Policy",
+  "type": "object",
+  "required": ["version", "target_mix", "hard_gates", "ranking_weights", "application_thresholds", "reporting"],
+  "properties": {
+    "version": {"type": "string"},
+    "target_mix": {"type": "object"},
+    "hard_gates": {"type": "object"},
+    "ranking_weights": {"type": "object"},
+    "application_thresholds": {"type": "object"},
+    "reporting": {"type": "object"}
+  }
+}

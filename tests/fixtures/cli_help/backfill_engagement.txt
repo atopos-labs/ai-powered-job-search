@@ -1,0 +1,10 @@
+usage: backfill_engagement.py [-h] [--country COUNTRY] [--limit LIMIT]
+                              [--dry-run]
+
+Backfill engagement via Jev (text-bearing records only).
+
+options:
+  -h, --help         show this help message and exit
+  --country COUNTRY
+  --limit LIMIT      Max Jev classifications this run.
+  --dry-run          Report candidates without calling Jev or writing.

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "application_checkpoints.schema.json",
+  "title": "Application Checkpoints",
+  "type": "object",
+  "required": ["version", "description", "applications", "runs", "funnel_metrics"],
+  "properties": {
+  "version": {"const": "2.1.0"},
+    "description": {"type": "string"},
+    "applications": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["job_id", "status", "status_history", "updated_at"],
+        "properties": {
+          "job_id": {"type": "string"},
+          "company": {"type": "string"},
+          "title": {"type": "string"},
+          "country_code": {"type": "string"},
+          "channel": {"type": "string"},
+          "sponsorship_status": {"type": "string"},
+          "last_checked_at": {"type": ["string", "null"], "format": "date-time"},
+          "resume_variant": {"type": ["string", "null"]},
+          "contact_route": {"type": ["string", "null"]},
+          "next_action": {"type": ["string", "null"]},
+          "next_action_due_at": {"type": ["string", "null"], "format": "date"},
+          "apply_url": {"type": ["string", "null"]},
+          "notes": {"oneOf": [{"type": "array", "items": {"type": "object"}}, {"type": ["string", "null"]}]},
+          "rejection_reason": {"type": ["string", "null"]},
+          "status": {"enum": ["DRAFTED", "APPROVED", "SUBMITTED", "SUBMISSION_UNCONFIRMED", "MANUAL_ACTION_REQUIRED", "RECRUITER_RESPONSE", "TECHNICAL_SCREEN", "ONSITE", "OFFER", "REJECTED", "WITHDRAWN", "CLOSED", "SHORTLISTED", "NOT_APPLIED", "DISCOVERED", "BACKLOG", "APPLIED", "INTERVIEWING", "INTERVIEW", "SCREEN", "ARCHIVED"]},
+          "status_history": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["status", "at"]}},
+          "updated_at": {"type": "string", "format": "date-time"}
+        }
+      }
+    },
+    "runs": {"type": "object"},
+    "funnel_metrics": {
+      "type": "object",
+      "required": ["drafted", "approved", "submitted", "recruiter_responses", "technical_screens", "onsites", "offers", "rejected", "withdrawn"]
+    }
+  }
+}

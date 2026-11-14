@@ -1,0 +1,1583 @@
+import { lazy, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActionIcon,
+  Alert,
+  AppShell,
+  Badge,
+  Burger,
+  Button,
+  Checkbox,
+  Container,
+  Group,
+  Kbd,
+  MantineProvider,
+  Modal,
+  NavLink,
+  Stack,
+  Tabs,
+  Text,
+  ThemeIcon,
+  Tooltip,
+  Menu,
+  useMantineColorScheme,
+  localStorageColorSchemeManager,
+} from '@mantine/core';
+import { useDisclosure, useMediaQuery, useSetState } from '@mantine/hooks';
+import { Bookmark, Briefcase, CalendarCheck, Compass, Keyboard, Moon, MoreHorizontal, Plus, RefreshCw, Search, Sparkles, Sun, UserRound } from 'lucide-react';
+const ScoutView = lazy(() => import('./views/ScoutView'));
+const ExploreView = lazy(() => import('./views/ExploreView'));
+const ShortlistView = lazy(() => import('./views/ShortlistView'));
+const ConfigView = lazy(() => import('./views/ConfigView'));
+const TodayView = lazy(() => import('./views/TodayView'));
+import WorkspaceSetup from './components/WorkspaceSetup';
+import JobInspectorDrawer from './components/JobInspectorDrawer';
+import OutreachComposer from './components/OutreachComposer';
+import ApplicationTrackerModal from './components/ApplicationTrackerModal';
+import ManualJobLinkModal from './components/ManualJobLinkModal';
+import CommandPaletteModal from './components/CommandPaletteModal';
+import KeyboardShortcutsModal from './components/KeyboardShortcutsModal';
+import SourceHealthModal from './components/SourceHealthModal';
+import OutcomeFunnelModal from './components/OutcomeFunnelModal';
+import PreferenceFeedbackModal from './components/PreferenceFeedbackModal';
+import { getJobId, hasUsableApplicationUrl, postingCheckIsFresh } from './utils/jobPresentation';
+import { discoveryBatch } from './utils/discoveryPresentation';
+import { patchLoadedJobs } from './utils/jobWorkspace';
+import { buildShortlistQuery } from './utils/shortlistQuery';
+import { useQueryRequest, useRequestMutation, useResourceQuery } from './hooks/useRequests';
+import { parseUrlState, serializeUrlState, PRESETS, DEFAULT_FILTERS, presetFilters } from './utils/shortlistUrlState';
+
+const colorSchemeManager = localStorageColorSchemeManager({ key: 'foreign-job-search-theme-v2' });
+const WORKSPACE_BLUE = ['#eef4ff', '#dce8ff', '#bfd4fa', '#97b8f2', '#739ee9', '#5085df', '#3974d4', '#2e62b8', '#295396', '#254675'];
+const NEUTRAL_GRAY = ['#fafafa', '#f2f2f2', '#e5e5e5', '#d4d4d4', '#b8b8b8', '#969696', '#767676', '#616161', '#404040', '#262626'];
+const SURFACE_EASING = 'cubic-bezier(.16, 1, .3, 1)';
+const DIALOG_TRANSITION = {
+  in: { opacity: 1, transform: 'scale(1)' },
+  out: { opacity: 0, transform: 'scale(.985)' },
+  transitionProperty: 'opacity, transform',
+};
+const DRAWER_TRANSITION = {
+  in: { opacity: 1, transform: 'translateX(0)' },
+  out: { opacity: 0, transform: 'translateX(12px)' },
+  transitionProperty: 'opacity, transform',
+};
+
+const COUNTRY_FALLBACKS = [
+  { code: 'UK', name: 'United Kingdom', visa_type: 'Skilled Worker Visa' },
+  { code: 'CA', name: 'Canada', visa_type: 'Global Talent Stream / LMIA' },
+  { code: 'DE', name: 'Germany', visa_type: 'EU Blue Card' },
+  { code: 'NL', name: 'Netherlands', visa_type: 'Highly Skilled Migrant' },
+  { code: 'IE', name: 'Ireland', visa_type: 'Critical Skills Permit' },
+  { code: 'AU', name: 'Australia', visa_type: 'Skills in Demand visa' },
+  { code: 'REMOTE', name: 'Global Remote', visa_type: 'Remote employment / contract' },
+];
+
+const NAV_ITEMS = [
+  { id: 'today', label: 'Today', icon: CalendarCheck },
+  { id: 'find', label: 'Find jobs', icon: Sparkles },
+  { id: 'jobs', label: 'My jobs', icon: Briefcase },
+  { id: 'settings', label: 'Settings', icon: UserRound },
+];
+
+export default function App() {
+  return <MantineProvider colorSchemeManager={colorSchemeManager} defaultColorScheme="dark" theme={{
+    fontFamily: '"Segoe UI Variable", "Segoe UI", system-ui, sans-serif',
+    headings: { fontFamily: 'inherit', fontWeight: '600' },
+    primaryColor: 'azure',
+    primaryShade: 6,
+    respectReducedMotion: true,
+    components: {
+      Modal: { defaultProps: { transitionProps: { transition: DIALOG_TRANSITION, duration: 220, exitDuration: 140, timingFunction: SURFACE_EASING } } },
+      Drawer: { defaultProps: { transitionProps: { transition: DRAWER_TRANSITION, duration: 240, exitDuration: 160, timingFunction: SURFACE_EASING } } },
+      Accordion: { defaultProps: { transitionDuration: 220 } },
+      Menu: { defaultProps: { transitionProps: { transition: 'fade', duration: 140, exitDuration: 90, timingFunction: SURFACE_EASING } } },
+    },
+    defaultRadius: 'md',
+    radius: { xs: '6px', sm: '8px', md: '10px', lg: '16px', xl: '22px' },
+    colors: {
+      azure: WORKSPACE_BLUE,
+      blue: WORKSPACE_BLUE,
+      indigo: NEUTRAL_GRAY,
+      grape: NEUTRAL_GRAY,
+      cyan: NEUTRAL_GRAY,
+      teal: NEUTRAL_GRAY,
+      green: NEUTRAL_GRAY,
+      gray: NEUTRAL_GRAY,
+      red: NEUTRAL_GRAY,
+      dark: ['#f3f3f3', '#d5d6d7', '#b5b7b9', '#95989b', '#6f7376', '#424547', '#303234', '#232526', '#1b1d1e', '#171819'],
+    },
+  }}><Workspace /></MantineProvider>;
+}
+
+function Workspace() {
+  const initialUrlState = useMemo(() => parseUrlState(window.location.search), []);
+  const urlSyncMountedRef = useRef(false);
+  const restoringUrlRef = useRef(false);
+  const [currentView, setCurrentView] = useState(() => initialUrlState.view === 'find' || ['explore', 'scout'].includes(initialUrlState.view) || (initialUrlState.view === 'jobs' && initialUrlState.tab === 'history') ? 'find' : initialUrlState.view || 'jobs');
+  const contentRef = useRef(null);
+  const previousViewRef = useRef(currentView);
+  useLayoutEffect(() => {
+    if (previousViewRef.current === currentView) return;
+    previousViewRef.current = currentView;
+    if (!contentRef.current?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const animation = contentRef.current.animate([{ opacity: .72 }, { opacity: 1 }], { duration: 180, easing: SURFACE_EASING });
+    return () => animation.cancel();
+  }, [currentView]);
+  const [myJobsTab, setMyJobsTab] = useState(() => initialUrlState.tab === 'history' || ['explore', 'scout'].includes(initialUrlState.view) ? 'history' : 'pipeline');
+  const [settingsDirty, setSettingsDirty] = useState(false);
+  const { colorScheme, toggleColorScheme } = useMantineColorScheme();
+  const isDarkMode = colorScheme === 'dark';
+  const [mobileNavOpened, mobileNav] = useDisclosure(false);
+  const [workspaceRefreshing, setWorkspaceRefreshing] = useState({ countries: false, shortlist: false, queue: false });
+
+  const countriesQuery = useResourceQuery('Countries request failed', '/api/countries', { strictJson: true, statusOnly: true, initialOnlyLoading: true });
+  const countries = Array.isArray(countriesQuery.data?.countries) ? countriesQuery.data.countries : [];
+  const countriesLoading = countriesQuery.loading || workspaceRefreshing.countries;
+  const fetchCountries = countriesQuery.refresh;
+  const [searchOptions, setSearchOptions] = useSetState({
+    country: 'UK', engine: 'direct', guidance: '', level: 'ALL',
+    useJevBrowser: false, dryRun: false, auditDrops: false,
+  });
+  const [appSettings, setAppSettings] = useState(null);
+  const [searchIsRunning, setSearchIsRunning] = useState(false);
+  const [searchLogs, setSearchLogs] = useState([]);
+  const [searchCompletedBatch, setSearchCompletedBatch] = useState(null);
+  const [searchRunStatus, setSearchRunStatus] = useState(null);
+  const [searchProgress, setSearchProgress] = useState(null);
+  const [traceEvents, setTraceEvents] = useState([]);
+  const [agentConfig, setAgentConfig] = useState(null);
+  const [activeRunId, setActiveRunId] = useState(null);
+  const eventSourceRef = useRef(null);
+  const restoredDiscoveryRef = useRef(false);
+
+  const [loadedJobs, setLoadedJobs] = useSetState({
+    batch: [], deduped: [], shortlist: [], total: 0,
+    selected: initialUrlState.jobId ? { job_id: initialUrlState.jobId, _pendingUrlLoad: true } : null,
+    shortlistQueryKey: '',
+  });
+  const { batch: batchJobs, deduped: dedupedJobs, shortlist: shortlistJobs, total: shortlistTotal, selected: selectedJob } = loadedJobs;
+  const setSelectedJob = useCallback((value) => setLoadedJobs((current) => ({
+    selected: typeof value === 'function' ? value(current.selected) : value,
+  })), [setLoadedJobs]);
+  const patchJob = useCallback((jobId, change, options) => {
+    setLoadedJobs((current) => patchLoadedJobs(current, jobId, change, options));
+  }, [setLoadedJobs]);
+
+  const [exploreStep, setExploreStep] = useState('country');
+  const [exploreCountry, setExploreCountry] = useState('UK');
+  const [batchTitle, setBatchTitle] = useState('');
+  const [batchLoading, setBatchLoading] = useState(false);
+  const [dedupedLoading, setDedupedLoading] = useState(false);
+  const [dedupedMeta, setDedupedMeta] = useState(null);
+  const [dedupedFuzzy, setDedupedFuzzy] = useState(false);
+  const [dedupedHireType, setDedupedHireType] = useState('ALL');
+
+  const [shortlistPage, setShortlistPage] = useState(() => initialUrlState.page || 1);
+  const [shortlistFilters, setShortlistFilters] = useState(() => presetFilters(initialUrlState));
+  const [shortlistSearchQuery, setShortlistSearchQuery] = useState(() => initialUrlState.search || '');
+  const updateShortlistFilters = useCallback((patch) => {
+    setShortlistFilters((current) => ({ ...current, ...patch }));
+    setShortlistPage(1);
+  }, []);
+  const [selectedJobIds, setSelectedJobIds] = useState([]);
+  const [bulkUpdating, setBulkUpdating] = useState(false);
+  const [activePreset, setActivePreset] = useState(null);
+  const presetsQuery = useResourceQuery('Could not load presets', '/api/search/presets', { strictJson: true, statusOnly: true });
+  const presets = Array.isArray(presetsQuery.data?.presets) ? presetsQuery.data.presets : PRESETS;
+  const fetchPresets = presetsQuery.refresh;
+  const actionQueueQuery = useResourceQuery('Follow-up queue request failed', '/api/applications/action-queue', { strictJson: true, statusOnly: true, initialOnlyLoading: true });
+  const actionQueue = {
+    items: Array.isArray(actionQueueQuery.data?.items) ? actionQueueQuery.data.items : [],
+    overdue_count: Number(actionQueueQuery.data?.overdue_count || 0),
+    due_today_count: Number(actionQueueQuery.data?.due_today_count || 0),
+    upcoming_count: Number(actionQueueQuery.data?.upcoming_count || 0),
+  };
+  const actionQueueLoading = actionQueueQuery.loading || workspaceRefreshing.queue;
+  const fetchActionQueue = actionQueueQuery.refresh;
+  const preparationSessionsQuery = useResourceQuery('Could not load preparation sessions', '/api/applications/preparation-sessions', { strictJson: true, statusOnly: true });
+  const preparationSessions = Array.isArray(preparationSessionsQuery.data) ? preparationSessionsQuery.data : [];
+  const [manualLinkOpened, setManualLinkOpened] = useState(false);
+  const [manualImportFeedback, setManualImportFeedback] = useState(null);
+  const [refreshingImportedMetadata, setRefreshingImportedMetadata] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState(null);
+  const [statusMutationError, setStatusMutationError] = useState('');
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
+  const [sourceHealthOpened, setSourceHealthOpened] = useState(false);
+  const [outcomeFunnelOpened, setOutcomeFunnelOpened] = useState(false);
+  const [preferenceFeedbackOpened, setPreferenceFeedbackOpened] = useState(false);
+
+  const jobDetailsCacheRef = useRef(new Map());
+  const urlRoleRequestRef = useRef(null);
+  const trackingReturnFocusRef = useRef(null);
+  const [outreachJob, setOutreachJob] = useState(null);
+  const [trackingJob, setTrackingJob] = useState(null);
+  const [pendingAutofill, setPendingAutofill] = useState(null);
+  const [attachResumeConfirmed, setAttachResumeConfirmed] = useState(true);
+  const [postingRecheckLoading, setPostingRecheckLoading] = useState(false);
+  const [autofillLoadingJobIds, setAutofillLoadingJobIds] = useState([]);
+  const autofillLaunchesRef = useRef(new Set());
+  const isDesktop = useMediaQuery('(min-width: 1280px)', true);
+  const isSplitActive = Boolean(isDesktop && currentView === 'jobs');
+  const selectedIndex = selectedJob ? shortlistJobs.findIndex((j) => getJobId(j) === getJobId(selectedJob)) : -1;
+  const hasPrevJob = selectedIndex > 0;
+  const hasNextJob = selectedIndex >= 0 && selectedIndex < shortlistJobs.length - 1;
+  const handlePrevJob = useCallback(() => {
+    if (hasPrevJob) setSelectedJob(shortlistJobs[selectedIndex - 1]);
+  }, [hasPrevJob, selectedIndex, shortlistJobs, setSelectedJob]);
+  const handleNextJob = useCallback(() => {
+    if (hasNextJob) setSelectedJob(shortlistJobs[selectedIndex + 1]);
+  }, [hasNextJob, selectedIndex, shortlistJobs, setSelectedJob]);
+  const closeRoleInspector = useCallback(() => {
+    const titleId = selectedJob ? `pipeline-role-title-${encodeURIComponent(getJobId(selectedJob))}` : null;
+    setSelectedJob(null);
+    urlRoleRequestRef.current = null;
+    if (titleId) window.requestAnimationFrame(() => document.getElementById(titleId)?.focus());
+  }, [selectedJob, setSelectedJob]);
+
+  const { run: runDefaultsRequest, cancel: cancelDefaultsRequest } = useQueryRequest();
+  const { run: runBatchRequest } = useQueryRequest();
+  const { run: runRecoveryRequest, cancel: cancelRecoveryRequest } = useQueryRequest();
+  const { run: runDedupedRequest } = useQueryRequest();
+  const { mutate: runAction } = useRequestMutation();
+
+  const marketOptions = countries.length ? countries : COUNTRY_FALLBACKS;
+  const traceAgent = useMemo(() => agentConfig || (searchOptions.engine === 'direct'
+    ? { cli: 'Direct ATS Engine', model: 'No LLM' }
+    : searchOptions.engine === 'codex'
+      ? { cli: 'Codex CLI', model: appSettings?.codex_model || 'gpt-6-luna' }
+      : { cli: 'Gemini CLI · Antigravity', model: appSettings?.gemini_model || 'gemini-3.8-flash' }), [agentConfig, searchOptions.engine, appSettings]);
+
+  const shortlistQueryFilters = useMemo(() => ({
+    ...shortlistFilters, applicationStatus: shortlistFilters.status, search: shortlistSearchQuery,
+  }), [shortlistFilters, shortlistSearchQuery]);
+  const shortlistParams = buildShortlistQuery({ ...shortlistQueryFilters, offset: (shortlistPage - 1) * 20 }, { limit: 20 });
+  const shortlistQueryKey = shortlistParams.toString();
+  const shortlistQuery = useResourceQuery('Could not load roles.', `/api/jobs?${shortlistParams}`);
+  const shortlistIsCurrent = loadedJobs.shortlistQueryKey === shortlistQueryKey;
+  const fetchShortlistJobs = shortlistQuery.refresh;
+  const shortlistLoading = shortlistQuery.loading || workspaceRefreshing.shortlist;
+  const shortlistError = shortlistQuery.error;
+  useEffect(() => {
+    if (!shortlistQuery.data || shortlistQuery.isPlaceholderData) return;
+    setLoadedJobs({ shortlist: Array.isArray(shortlistQuery.data.jobs) ? shortlistQuery.data.jobs : [],
+      total: Number.isFinite(shortlistQuery.data.total) ? shortlistQuery.data.total : 0,
+      shortlistQueryKey });
+  }, [shortlistQuery.data, shortlistQuery.dataUpdatedAt, shortlistQuery.isPlaceholderData, shortlistQueryKey, setLoadedJobs]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShortlistSearchQuery(shortlistFilters.search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [shortlistFilters.search]);
+
+  const applyDiscoveryDefaults = useCallback((defaults = {}, preserveCountry = false) => {
+    const settings = defaults.settings || {};
+    setAppSettings(settings);
+    setSearchOptions((current) => ({
+      country: preserveCountry ? current.country : settings.default_country || current.country,
+      engine: settings.default_engine || current.engine, level: settings.default_level || current.level,
+      guidance: settings.default_guidance || '', dryRun: Boolean(settings.dry_run),
+      auditDrops: Boolean(settings.audit_rejections), useJevBrowser: settings.use_jev_browser !== false,
+    }));
+  }, [setSearchOptions]);
+
+  useEffect(() => {
+    void runDefaultsRequest('Configuration request failed', { url: '/api/configuration/defaults' }, {
+      strictJson: true, statusOnly: true,
+      onSuccess: (data) => applyDiscoveryDefaults(data, restoredDiscoveryRef.current),
+      onError: (error) => console.error('Failed to load scout defaults:', error),
+    });
+    return cancelDefaultsRequest;
+  }, [runDefaultsRequest, cancelDefaultsRequest, applyDiscoveryDefaults]);
+
+  // Keep the Find jobs history route canonical while accepting legacy links.
+  useEffect(() => {
+    const serialized = serializeUrlState({
+      ...shortlistFilters, search: shortlistSearchQuery,
+      view: currentView === 'find' && myJobsTab === 'history' ? 'find' : currentView,
+      tab: currentView === 'find' && myJobsTab === 'history' ? 'history' : 'pipeline',
+      page: shortlistPage,
+      jobId: getJobId(selectedJob),
+    });
+    const newSearch = serialized ? `?${serialized}` : '';
+    if (window.location.search !== newSearch) {
+      const newUrl = `${window.location.pathname}${newSearch}${window.location.hash}`;
+      const shouldReplace = !urlSyncMountedRef.current || restoringUrlRef.current;
+      window.history[shouldReplace ? 'replaceState' : 'pushState'](null, '', newUrl);
+    }
+    urlSyncMountedRef.current = true;
+    restoringUrlRef.current = false;
+  }, [currentView, myJobsTab, shortlistFilters, shortlistSearchQuery, shortlistPage, selectedJob]);
+
+  // Handle browser back / forward navigation
+  useEffect(() => {
+    const handlePopState = () => {
+      restoringUrlRef.current = true;
+      if (currentView === 'settings' && settingsDirty && !window.confirm('You have unsaved settings. Leave without saving?')) {
+        window.history.go(1);
+        return;
+      }
+      const parsed = parseUrlState(window.location.search);
+      const legacyHistory = ['explore', 'scout'].includes(parsed.view) || (parsed.view === 'jobs' && parsed.tab === 'history');
+      setCurrentView(legacyHistory ? 'find' : parsed.view || 'jobs');
+      setMyJobsTab(legacyHistory || (parsed.view === 'find' && parsed.tab === 'history') ? 'history' : 'pipeline');
+      setShortlistFilters(presetFilters(parsed));
+      setShortlistSearchQuery(parsed.search || '');
+      setShortlistPage(parsed.page || 1);
+      urlRoleRequestRef.current = null;
+      setSelectedJob(parsed.jobId ? { job_id: parsed.jobId, _pendingUrlLoad: true } : null);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [currentView, settingsDirty, setSelectedJob]);
+
+  // Global shortcut: Ctrl+K / Cmd+K / "/" to open Command Palette
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      } else if (event.key === '/' && !isInput) {
+        event.preventDefault();
+        setCommandPaletteOpen(true);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  useEffect(() => () => eventSourceRef.current?.close(), []);
+
+  const loadBatchJobs = useCallback((country, date, label) => {
+    setExploreCountry(country);
+    setBatchTitle(label || date || 'All saved roles');
+    setExploreStep('batch');
+    const params = new URLSearchParams({ country, limit: '5000', status: 'ALL' });
+    if (date && date !== 'all') params.set('date', date);
+    return runBatchRequest('Run request failed', { url: `/api/jobs?${params}` }, {
+      strictJson: true, statusOnly: true, setLoading: setBatchLoading,
+      onSuccess: (data) => {
+        setLoadedJobs({ batch: Array.isArray(data.jobs) ? data.jobs : [] });
+      },
+      onError: (error) => { console.error('Failed to load saved roles:', error); setLoadedJobs({ batch: [] }); },
+    });
+  }, [runBatchRequest, setLoadedJobs]);
+
+  useEffect(() => {
+    void runRecoveryRequest('Discovery recovery request failed', { url: '/api/skills/runs/latest' }, {
+      strictJson: true, statusOnly: true,
+      onSuccess: ({ run }) => {
+        if (!run) return;
+        restoredDiscoveryRef.current = true;
+        const events = Array.isArray(run.events) ? run.events : [];
+        const logs = events
+          .map((event) => String(event?.text || event?.output || '').trim())
+          .filter(Boolean)
+          .slice(-500);
+        const status = String(run.status || 'UNKNOWN').toUpperCase();
+        setSearchRunStatus(status);
+        setSearchLogs(status === 'RUNNING' ? [] : logs);
+        setSearchProgress(run.progress || null);
+        setSearchOptions({ country: run.country || 'UK' });
+        if (status === 'RUNNING') {
+          setActiveRunId(run.run_id);
+          setSearchIsRunning(true);
+          setCurrentView('find');
+          const eventSource = new EventSource(`/api/skills/stream/${encodeURIComponent(run.run_id)}`);
+          eventSourceRef.current = eventSource;
+          eventSource.onopen = () => setSearchLogs((previous) => previous.length
+            ? previous
+            : ['[RECOVERY] Reconnected to the running discovery; saved events are replaying.']);
+          eventSource.onmessage = (event) => {
+            try {
+              const payload = JSON.parse(event.data);
+              if (payload.type === 'progress' && payload.progress) setSearchProgress(payload.progress);
+              const text = String(payload.text || payload.output || '').trim();
+              if (text) setSearchLogs((previous) => [...previous, text].slice(-500));
+              if (payload.type === 'done') {
+                const terminalStatus = String(payload.status || 'COMPLETED').toUpperCase();
+                setSearchRunStatus(terminalStatus);
+                setSearchIsRunning(false);
+                setActiveRunId(null);
+                setSearchCompletedBatch(discoveryBatch({ ...payload, status: terminalStatus }, run));
+                eventSource.close();
+                if (eventSourceRef.current === eventSource) eventSourceRef.current = null;
+              }
+            } catch (error) {
+              console.warn('Could not read recovered scout event:', error);
+            }
+          };
+          eventSource.onerror = () => {
+            // EventSource retries with Last-Event-ID; keep the run ID for Stop.
+          };
+        } else {
+          setActiveRunId(null);
+          setSearchIsRunning(false);
+        }
+        const doneEvent = [...events].reverse().find((event) => event?.type === 'done');
+        const count = Number(run.saved_jobs ?? doneEvent?.saved_jobs ?? doneEvent?.saved_jobs_count ?? 0);
+        const batchKey = run.batch_key || doneEvent?.batch_key;
+        if (Number.isFinite(count) && (batchKey || count > 0)) {
+          setSearchCompletedBatch(discoveryBatch({ ...run, status }, doneEvent));
+        }
+      },
+      onError: (error) => console.warn('Could not restore recent discovery run:', error),
+    });
+    return cancelRecoveryRequest;
+  }, [runRecoveryRequest, cancelRecoveryRequest, setSearchOptions]);
+
+  const handleManualImportComplete = useCallback(async (result) => {
+    await fetchCountries();
+    await loadBatchJobs(
+      result.country_code,
+      result.date,
+      `${result.country_code} · Manual import · ${result.imported_count} jobs`,
+    );
+  }, [fetchCountries, loadBatchJobs]);
+
+  const handleManualLinkImportComplete = useCallback(async (result) => {
+    setMyJobsTab('pipeline');
+    setCurrentView('jobs');
+    const isDuplicate = Boolean(result?.duplicate);
+    const importedStatus = isDuplicate ? 'ALL' : result?.application_status === 'applied' ? 'applied' : 'shortlisted';
+    const country = result?.country_code || 'UK';
+    updateShortlistFilters({ ...DEFAULT_FILTERS, country, status: importedStatus });
+    setShortlistSearchQuery('');
+    fetchShortlistJobs();
+    setManualImportFeedback({ status: isDuplicate ? 'duplicate' : importedStatus, job: null, refreshProposal: result?.refresh_proposal || null });
+    try {
+      if (!result?.job_id) throw new Error('The job was saved, but the response did not include its record ID. Refresh the pipeline to find it.');
+      const detail = await runAction((status) => `Shortlist request failed (${status})`, `/api/jobs/${encodeURIComponent(result.job_id)}?country=${encodeURIComponent(country)}`, undefined, {
+        strictJson: true, statusOnly: true, throwOnError: true,
+      });
+      jobDetailsCacheRef.current.set(result.job_id, detail);
+      setLoadedJobs((current) => ({ shortlist: [detail, ...current.shortlist.filter((item) => getJobId(item) !== result.job_id)].slice(0, 20) }));
+      setSelectedJob(detail);
+      setManualImportFeedback({ status: isDuplicate ? 'duplicate' : importedStatus, job: detail, refreshProposal: result?.refresh_proposal || null });
+    } catch (error) {
+      setManualImportFeedback({ status: isDuplicate ? 'duplicate' : importedStatus, job: null, refreshProposal: result?.refresh_proposal || null, error: `${isDuplicate ? 'The role already exists, but its details could not be opened.' : 'The role was added, but its details could not be opened.'} ${error?.message || ''}`.trim() });
+    }
+    await Promise.all([fetchActionQueue(), fetchCountries()]);
+  }, [fetchActionQueue, fetchCountries, fetchShortlistJobs, runAction, updateShortlistFilters, setSelectedJob, setLoadedJobs]);
+
+  const handleRefreshImportedMetadata = useCallback(async (jobId, proposal) => {
+    if (refreshingImportedMetadata) return;
+    setRefreshingImportedMetadata(true);
+    try {
+      const data = await runAction((status) => `Could not refresh role details (${status})`, `/api/jobs/${encodeURIComponent(jobId)}/metadata/refresh`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(proposal),
+      }, { strictJson: true, rawDetail: true, throwOnError: true });
+      jobDetailsCacheRef.current.set(jobId, data.job);
+      patchJob(jobId, () => data.job);
+      setManualImportFeedback((current) => current?.job && getJobId(current.job) === jobId
+        ? { ...current, job: data.job, refreshProposal: null, metadataRefreshed: true }
+        : current);
+    } catch (error) {
+      setManualImportFeedback((current) => ({ ...current, error: `Details were not changed. ${error?.message || ''}`.trim() }));
+    } finally {
+      setRefreshingImportedMetadata(false);
+    }
+  }, [refreshingImportedMetadata, runAction, patchJob]);
+
+  const handleImportedRoleVerificationSaved = useCallback((verifiedJob) => {
+    const jobId = getJobId(verifiedJob);
+    if (jobId) jobDetailsCacheRef.current.set(jobId, verifiedJob);
+    setSelectedJob(verifiedJob);
+    patchJob(jobId, () => verifiedJob);
+    fetchShortlistJobs();
+    fetchActionQueue();
+  }, [fetchActionQueue, patchJob, setSelectedJob, fetchShortlistJobs]);
+
+  const inspectJob = useCallback(async (job) => {
+    if (!job) return;
+    const jobId = getJobId(job);
+    setSelectedJob(job);
+    if (!jobId || job.description_text) {
+      if (jobId && job?.description_text) jobDetailsCacheRef.current.set(jobId, job);
+      return;
+    }
+    const cachedDetails = jobDetailsCacheRef.current.get(jobId);
+    if (cachedDetails) {
+      setSelectedJob(cachedDetails);
+      return;
+    }
+    try {
+      const country = job.country_code || 'ALL';
+      const details = await runAction((status) => `Could not load role details (${status}).`, `/api/jobs/${encodeURIComponent(jobId)}?country=${encodeURIComponent(country)}`, undefined, {
+        strictJson: true, statusOnly: true, throwOnError: true,
+      });
+      jobDetailsCacheRef.current.set(jobId, details);
+      setSelectedJob((current) => getJobId(current) === jobId ? details : current);
+    } catch (error) {
+      setActionFeedback({ title: 'Role details could not load', message: error?.message || 'Retry by opening this role again.', color: 'red' });
+    }
+  }, [runAction, setSelectedJob]);
+
+  const loadDedupedView = useCallback((country, fuzzy = dedupedFuzzy, hireType = dedupedHireType) => {
+    setExploreCountry(country);
+    setExploreStep('deduped');
+    setLoadedJobs({ deduped: [] });
+    setDedupedMeta(null);
+    const params = new URLSearchParams({ country, include_dropped: 'true', limit: '5000', fuzzy: String(Boolean(fuzzy)) });
+    if (hireType && hireType !== 'ALL') params.set('hire_type', hireType);
+    return runDedupedRequest('Deduplicated view request failed', { url: `/api/deduped?${params}` }, {
+      strictJson: true, statusOnly: true, setLoading: setDedupedLoading,
+      onSuccess: (data) => {
+        setLoadedJobs({ deduped: Array.isArray(data.jobs) ? data.jobs : [] });
+        setDedupedMeta(data);
+      },
+      onError: (error) => console.error('Failed to build deduplicated view:', error),
+    });
+  }, [dedupedFuzzy, dedupedHireType, runDedupedRequest, setLoadedJobs]);
+
+  const handleStatusChange = async (jobId, newStatus, job = null, confirmedSubmission = false, notes = null, appliedAt = null) => {
+    if (!jobId) return false;
+    setStatusMutationError('');
+    const country = job?.country_code || exploreCountry || 'UK';
+    // Apply the change immediately. The status endpoint rewrites the ledger,
+    // registry, and dated job files, so waiting for it leaves the star looking
+    // dead for over a second. Roll back if the write fails.
+    const previous = loadedJobs;
+    patchJob(jobId, { application_status: newStatus });
+    try {
+      await runAction((status) => `Status update failed (${status})`, `/api/jobs/${encodeURIComponent(jobId)}/status?country=${encodeURIComponent(country)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ application_status: newStatus, confirmed_submission: confirmedSubmission, notes: notes || undefined, applied_at: appliedAt || undefined }),
+      }, { strictJson: true, detailFallback: true, throwOnError: true });
+      jobDetailsCacheRef.current.delete(jobId);
+      fetchCountries();
+      fetchShortlistJobs();
+      fetchActionQueue();
+      const stage = String(newStatus || '').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+      setActionFeedback({ title: 'Pipeline updated', message: `${job?.title || 'Role'}${job?.company ? ` at ${job.company}` : ''} is now ${stage}.`, color: 'blue' });
+      return true;
+    } catch (error) {
+      console.error('Failed to update application status:', error);
+      setLoadedJobs((current) => ({ ...previous, total: current.total }));
+      setStatusMutationError(error.message || 'Could not update application status.');
+      return false;
+    }
+  };
+
+  const handleRoleDispositionChange = async (job, roleDisposition) => {
+    const jobId = getJobId(job);
+    if (!jobId || !['ACTIVE', 'EXPIRED', 'INVALID'].includes(roleDisposition)) return false;
+    setStatusMutationError('');
+    const previous = loadedJobs;
+    patchJob(jobId, { role_disposition: roleDisposition }, { shortlistDisposition: shortlistFilters.roleDisposition });
+    try {
+      await runAction((status) => `Role update failed (${status})`, `/api/jobs/${encodeURIComponent(jobId)}/disposition`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role_disposition: roleDisposition }),
+      }, { strictJson: true, detailFallback: true, throwOnError: true });
+      jobDetailsCacheRef.current.delete(jobId);
+      fetchShortlistJobs();
+      const label = roleDisposition === 'ACTIVE' ? 'active again' : roleDisposition.toLowerCase();
+      setActionFeedback({ title: 'Role updated', message: `${job?.title || 'Role'}${job?.company ? ` at ${job.company}` : ''} marked ${label}.`, color: 'blue' });
+      return true;
+    } catch (error) {
+      setLoadedJobs(previous);
+      setStatusMutationError(error.message || 'Could not update the role.');
+      setActionFeedback({ title: 'Role update was not saved', message: error.message || 'Could not update the role. Retry the change.', color: 'red' });
+      return false;
+    }
+  };
+
+  const handleApplyPreset = useCallback((preset) => {
+    setActivePreset(preset.id);
+    const filters = presetFilters(preset.filters);
+    setShortlistFilters((current) => ({ ...filters, roleDisposition: current.roleDisposition }));
+    setShortlistSearchQuery(filters.search);
+    setShortlistPage(1);
+    setSelectedJobIds([]);
+  }, []);
+
+  const handleSavePreset = useCallback(async (presetData) => {
+    await runAction('Could not save preset.', '/api/search/presets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(presetData),
+    }, { rawDetail: true, skipSuccessBody: true, throwOnError: true });
+
+    await fetchPresets();
+  }, [fetchPresets, runAction]);
+
+  const handleCommandPaletteNavigate = useCallback((view, tab, preset) => {
+    const isHistory = view === 'explore' || view === 'scout' || tab === 'history';
+    const targetView = ['explore', 'scout'].includes(view) ? 'find' : view === 'shortlist' ? 'jobs' : view;
+    if (targetView && currentView === 'settings' && settingsDirty && targetView !== 'settings' && !window.confirm('You have unsaved settings. Leave without saving?')) return false;
+    startTransition(() => {
+      if (targetView) setCurrentView(targetView);
+      if (view || tab) setMyJobsTab(isHistory ? 'history' : 'pipeline');
+      if (preset) handleApplyPreset(preset);
+    });
+    return true;
+  }, [currentView, settingsDirty, handleApplyPreset]);
+
+  const handleBulkStatus = useCallback(async (jobIds, targetStatus) => {
+    if (!jobIds || jobIds.length === 0) return;
+    setBulkUpdating(true);
+    setStatusMutationError('');
+    try {
+      const data = await runAction((status) => `Bulk update failed (${status})`, '/api/jobs/bulk-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          job_ids: jobIds,
+          application_status: targetStatus,
+          country: shortlistFilters.country === 'ALL' ? undefined : shortlistFilters.country,
+        }),
+      }, { strictJson: true, rawDetail: true, throwOnError: true });
+      setSelectedJobIds([]);
+      fetchCountries();
+      fetchShortlistJobs();
+      fetchActionQueue();
+      const performedAt = Date.now();
+      const prevStates = data.previous_states || {};
+      setActionFeedback({
+        title: 'Bulk update completed',
+        message: `Updated ${data.updated_count} roles to ${targetStatus === 'shortlisted' ? 'Saved' : 'Archived'}.`,
+        color: 'blue',
+        undo: async () => {
+          if (Date.now() - performedAt > 60000) {
+            setActionFeedback({
+              title: 'Undo expired',
+              message: 'This bulk action was performed over 60 seconds ago and can no longer be undone automatically.',
+              color: 'red',
+            });
+            return;
+          }
+          const groups = {};
+          for (const [id, prev] of Object.entries(prevStates)) {
+            const normalizedPrev = prev === 'saved' ? 'shortlisted' : prev;
+            if (!groups[normalizedPrev]) groups[normalizedPrev] = [];
+            groups[normalizedPrev].push(id);
+          }
+          let hasConflict = false;
+          let conflictMessage = '';
+          for (const [prevStatus, ids] of Object.entries(groups)) {
+            try {
+              await runAction('Conflicting state.', '/api/jobs/bulk-status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  job_ids: ids,
+                  application_status: prevStatus,
+                  country: shortlistFilters.country === 'ALL' ? undefined : shortlistFilters.country,
+                  notes: 'Restored prior status via Undo.',
+                  expected_current_status: targetStatus,
+                }),
+              }, { strictJson: true, rawDetail: true, throwOnError: true });
+            } catch (error) {
+              if (!error.status) throw error;
+              hasConflict = true;
+              conflictMessage = error.detail;
+              break;
+            }
+          }
+          fetchCountries();
+          fetchShortlistJobs();
+          fetchActionQueue();
+          if (hasConflict) {
+            setActionFeedback({
+              title: 'Undo conflict',
+              message: conflictMessage || 'Cannot undo: one or more roles have already moved to a different stage.',
+              color: 'red',
+            });
+          } else {
+            setActionFeedback({
+              title: 'Undone',
+              message: `Undid bulk status change for ${data.updated_count} roles.`,
+              color: 'blue',
+            });
+          }
+        },
+      });
+    } catch (err) {
+      setStatusMutationError(err.message || 'Could not complete bulk update');
+    } finally {
+      setBulkUpdating(false);
+    }
+  }, [fetchActionQueue, fetchCountries, fetchShortlistJobs, shortlistFilters.country, runAction]);
+
+  const updateApplicationTracking = async (job, updates) => {
+    const jobId = getJobId(job);
+    if (!jobId) return false;
+    try {
+      await runAction((status) => `Tracking update failed (${status})`, `/api/applications/${encodeURIComponent(jobId)}/tracking?country=${encodeURIComponent(job?.country_code || 'UK')}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      }, { strictJson: true, rawDetail: true, throwOnError: true });
+      await fetchActionQueue();
+      return true;
+    } catch (error) {
+      setActionFeedback({ title: 'Follow-up was not saved', message: error.message || 'Could not update the follow-up. Retry the change.', color: 'red' });
+      return false;
+    }
+  };
+
+  const handleCompleteAction = async (item) => {
+    const completedAction = String(item?.next_action || '').trim();
+    return updateApplicationTracking(item, {
+      next_action: null,
+      next_action_due_at: null,
+      note: completedAction ? `Completed next action: ${completedAction}` : 'Completed next action.',
+    });
+  };
+
+  const handleSnoozeAction = async (item, days = 7) => {
+    const prevDueAt = item?.next_action_due_at || null;
+    const ok = await updateApplicationTracking(item, {
+      snooze_days: days,
+    });
+    if (ok) {
+      setActionFeedback({
+        title: 'Follow-up snoozed',
+        message: `Snoozed follow-up for ${item?.title || 'role'} by ${days} days.`,
+        color: 'blue',
+        undo: async () => {
+          await updateApplicationTracking(item, {
+            next_action: item?.next_action || 'Follow up',
+            next_action_due_at: prevDueAt,
+            note: 'Undid snooze; restored prior reminder due date.',
+          });
+          setActionFeedback({
+            title: 'Snooze undone',
+            message: 'Restored prior follow-up reminder date.',
+            color: 'blue',
+          });
+        },
+      });
+    }
+    return ok;
+  };
+
+  const handleClosePreparation = async (session) => {
+    const preparationId = session?.session_id;
+    if (!preparationId) return false;
+    try {
+      await runAction((status) => `Could not close preparation session (${status}).`, `/api/applications/preparation-sessions/${encodeURIComponent(preparationId)}/close`, { method: 'POST' }, { strictJson: true, rawDetail: true, throwOnError: true });
+      await preparationSessionsQuery.refresh();
+      setActionFeedback({ title: 'Preparation session closed', message: `Completed review for ${session.title || 'this role'}.`, color: 'blue' });
+      return true;
+    } catch (error) {
+      setActionFeedback({ title: 'Session is still open', message: error.message || 'Close the application window and retry.', color: 'red' });
+      return false;
+    }
+  };
+
+  const handleResolveLaunch = async (session) => {
+    const jobId = getJobId(session);
+    if (!jobId || !window.confirm('First check that no AGY or Codex preparation window is still running for this role. Clear the previous launch lock and allow a new attempt?')) return false;
+    try {
+      await runAction('Could not resolve the previous launch', `/api/applications/${encodeURIComponent(jobId)}/resolve-launch-ownership`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm_no_running_process: true }),
+      }, { strictJson: true, rawDetail: true, throwOnError: true });
+      setActionFeedback({ title: 'Launch checked', message: 'The saved launch lock was cleared when no owned agent process was running. Retry preparation if needed.', color: 'blue' });
+      return true;
+    } catch (error) {
+      setActionFeedback({ title: 'Previous agent may still be running', message: error.message || 'Close the AGY or Codex window and check again.', color: 'red' });
+      return false;
+    }
+  };
+
+  const handleTrackingSaved = async () => {
+    await fetchActionQueue();
+    fetchShortlistJobs();
+  };
+
+  const launchAutofillV2 = async (job, { attachResume = false, engine = 'codex' } = {}) => {
+    const jobId = getJobId(job);
+    if (!jobId || autofillLaunchesRef.current.has(jobId)) return;
+    autofillLaunchesRef.current.add(jobId);
+    setAutofillLoadingJobIds([...autofillLaunchesRef.current]);
+    try {
+      const payload = await runAction(`Could not start ${engine === 'gemini' ? 'AGY' : 'Codex'} auto-fill.`, '/api/applications/autofill-v2/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          job_id: jobId,
+          engine,
+          attach_resume_confirmed: Boolean(attachResume),
+          posting_reviewed: true,
+        }),
+      }, { strictJson: true, throwOnError: true });
+      if (payload.tracker_updated) {
+        patchJob(jobId, { application_status: 'drafted' }, { includeSelected: false });
+      }
+      void preparationSessionsQuery.refresh();
+      fetchCountries();
+      fetchShortlistJobs();
+      fetchActionQueue();
+
+      const warnings = Array.isArray(payload.warnings) && payload.warnings.length
+        ? `\n\nNotes: ${payload.warnings.join(' ')}`
+        : '';
+      const cliName = engine === 'gemini' ? 'AGY' : 'Codex';
+      setActionFeedback({ title: `${cliName} interactive auto-fill started`, message: `${cliName} opened in a separate interactive terminal and is preparing the form for ${payload.title || job?.title || 'this role'} in Chrome. Watch the terminal for progress and respond to any prompts. Review every answer and submit on the employer site, then mark it Applied in Pipeline.${warnings}`, color: 'blue' });
+    } catch (error) {
+      setActionFeedback({ title: 'Auto-fill could not start', message: error.message || 'Retry or review the role details.', color: 'red' });
+    } finally {
+      autofillLaunchesRef.current.delete(jobId);
+      setAutofillLoadingJobIds([...autofillLaunchesRef.current]);
+    }
+  };
+
+  const openAutofill = (job, mode) => {
+    if (!hasUsableApplicationUrl(job)) {
+      setActionFeedback({ title: 'Auto-fill needs an application link', message: 'Add an exact HTTPS requisition URL before preparing this role.', color: 'yellow' });
+      return;
+    }
+    const reasons = [...new Set([...(job?.eligibility?.reasons || []), ...(job?.hard_disqualifiers || [])])];
+    const statusWarning = job?.posting_status && job.posting_status !== 'OPEN' ? `Posting status: ${job.posting_status}.` : '';
+    const eligibilityWarning = job?.application_eligible !== true || statusWarning
+      ? `Suitability checks: ${reasons.length ? reasons.map((reason) => String(reason).replaceAll('_', ' ').toLowerCase()).join('; ') : 'not passed or not verified'}. ${statusWarning} AI preparation will continue; review the employer form carefully before submitting.`
+      : '';
+    setAttachResumeConfirmed(true);
+    setPendingAutofill({ job, mode, error: '', blocked: false, eligibilityWarning });
+  };
+
+  const handleAutofillV2 = (job) => openAutofill(job, appSettings?.default_autofill_engine === 'codex' ? 'gemini' : 'codex');
+  const handleAutofillGemini = (job) => openAutofill(job, appSettings?.default_autofill_engine === 'codex' ? 'codex' : 'gemini');
+  const alternateAutofillLabel = appSettings?.default_autofill_engine === 'codex' ? 'Prepare with Gemini' : 'Prepare with Codex';
+
+  const continueWithPreviousPostingCheck = () => {
+    if (!pendingAutofill || pendingAutofill.blocked) return;
+    const { job, mode } = pendingAutofill;
+    setPendingAutofill(null);
+    if (mode === 'codex') void launchAutofillV2(job, { attachResume: attachResumeConfirmed, engine: 'codex' });
+    else void launchAutofillV2(job, { attachResume: attachResumeConfirmed, engine: 'gemini' });
+  };
+
+  const recheckAndContinueAutofill = async () => {
+    if (!pendingAutofill) return;
+    const job = pendingAutofill.job;
+    const jobId = getJobId(job);
+    if (!jobId) return;
+    setPostingRecheckLoading(true);
+    setPendingAutofill((current) => current ? { ...current, error: '', blocked: false } : current);
+    try {
+      const payload = await runAction((status) => `Posting recheck failed (${status}).`, `/api/jobs/${encodeURIComponent(jobId)}/recheck?country=${encodeURIComponent(job?.country_code || 'UK')}`, { method: 'POST' }, { strictJson: true, rawDetail: true, throwOnError: true });
+      if (payload.result === 'OPEN' && payload.posting_status === 'OPEN') {
+        const refreshedJob = {
+          ...job,
+          last_checked_at: payload.last_checked_at,
+          posting_status: payload.posting_status,
+          application_eligible: payload.application_eligible,
+          audit: { ...(job.audit || {}), checked_at: payload.checked_at, result: payload.result, detail: payload.detail },
+        };
+        patchJob(jobId, refreshedJob, { includeSelected: false });
+        setPendingAutofill(null);
+        await fetchActionQueue();
+        if (pendingAutofill.mode === 'codex') void launchAutofillV2(refreshedJob, { attachResume: attachResumeConfirmed, engine: 'codex' });
+        else void launchAutofillV2(refreshedJob, { attachResume: attachResumeConfirmed, engine: 'gemini' });
+      } else if (payload.result === 'CHECK_FAILED') {
+        setPendingAutofill((current) => current ? { ...current, error: payload.detail || 'The posting could not be verified. You can use the previous eligibility check if you still want to proceed.' } : current);
+      } else {
+        setPendingAutofill((current) => current ? {
+          ...current,
+          error: `The latest check reports ${payload.posting_status || payload.result}. You can still continue preparation from the exact requisition link.`,
+          blocked: false,
+        } : current);
+        patchJob(jobId, { posting_status: payload.posting_status, application_eligible: false }, { includeSelected: false });
+      }
+    } catch (error) {
+      setPendingAutofill((current) => current ? { ...current, error: `${error.message || 'The posting could not be rechecked.'} You can use the previous eligibility check if you still want to proceed.` } : current);
+    } finally {
+      setPostingRecheckLoading(false);
+    }
+  };
+
+  const withJobDetails = async (jobId, action) => {
+    try {
+      const job = await runAction('Could not load role', `/api/jobs/${encodeURIComponent(jobId)}`, undefined, {
+        strictJson: true, ignoreHttpError: true, throwOnError: true,
+      });
+      if (job) action(job);
+    } catch (error) {
+      setActionFeedback({ title: 'Role could not load', message: error.message || 'Retry opening this role.', color: 'red' });
+    }
+  };
+
+  useEffect(() => {
+    const jobId = selectedJob?._pendingUrlLoad ? getJobId(selectedJob) : null;
+    if (!jobId || urlRoleRequestRef.current === jobId) return undefined;
+    urlRoleRequestRef.current = jobId;
+    let active = true;
+    void runAction('Could not load role', `/api/jobs/${encodeURIComponent(jobId)}`, undefined, {
+      strictJson: true, ignoreHttpError: true, throwOnError: true,
+    }).then((job) => {
+      if (active) setSelectedJob(job || null);
+    }).catch((error) => {
+      if (!active) return;
+      urlRoleRequestRef.current = null;
+      setSelectedJob(null);
+      setActionFeedback({ title: 'Role could not load', message: error.message || 'The link may point to a role that no longer exists.', color: 'red' });
+    });
+    return () => {
+      active = false;
+      if (urlRoleRequestRef.current === jobId) urlRoleRequestRef.current = null;
+    };
+  }, [selectedJob, setSelectedJob, runAction]);
+
+  const openTrackingJob = (jobOrId, returnFocusTarget = document.activeElement) => {
+    trackingReturnFocusRef.current = {
+      target: returnFocusTarget?.tagName !== 'BODY' ? returnFocusTarget : null,
+      jobId: typeof jobOrId === 'string' ? jobOrId : getJobId(jobOrId),
+    };
+    if (typeof jobOrId === 'string') withJobDetails(jobOrId, setTrackingJob);
+    else setTrackingJob(jobOrId);
+  };
+
+  const closeTrackingModal = () => {
+    setTrackingJob(null);
+  };
+
+  const restoreTrackingFocus = () => {
+    const returnFocus = trackingReturnFocusRef.current;
+    trackingReturnFocusRef.current = null;
+    window.requestAnimationFrame(() => {
+      if (returnFocus?.target?.isConnected) returnFocus.target.focus();
+      else if (returnFocus?.jobId) document.getElementById(`pipeline-role-title-${encodeURIComponent(returnFocus.jobId)}`)?.focus();
+    });
+  };
+
+  const handleExportShortlist = () => {
+    const params = buildShortlistQuery(shortlistQueryFilters, { limit: 5000 });
+    window.open(`/api/jobs/export?${params}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleExportDeduped = (format) => {
+    const params = new URLSearchParams({ country: exploreCountry, fuzzy: String(dedupedFuzzy) });
+    if (dedupedHireType !== 'ALL') params.set('hire_type', dedupedHireType);
+    const endpoint = format === 'report' ? '/api/deduped/report' : '/api/deduped/export';
+    window.open(`${endpoint}?${params}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const appendTrace = (entry) => {
+    if (!entry) return;
+    setTraceEvents((previous) => {
+      if (entry.dedupeKey && previous.some((item) => item.dedupeKey === entry.dedupeKey)) return previous;
+      return [...previous, {
+        ...entry,
+        id: entry.id || `trace-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        time: entry.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      }].slice(-120);
+    });
+  };
+
+  const handleLaunchDiscovery = async () => {
+    setSearchIsRunning(true);
+    setSearchRunStatus('RUNNING');
+    setSearchLogs([]);
+    setTraceEvents([]);
+    setAgentConfig(null);
+    setSearchCompletedBatch(null);
+    setSearchProgress(null);
+    appendTrace({ source: 'Backend API', title: 'Starting discovery', detail: `${searchOptions.country} · no result-count cap`, state: 'ACTIVE' });
+
+    try {
+      const data = await runAction((status) => `Backend request failed (${status})`, '/api/skills/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          skill: searchOptions.engine === 'direct' ? 'discover_uk_jobs' : 'ai_discovery_agent',
+          engine: searchOptions.engine,
+          use_jev_browser: searchOptions.useJevBrowser,
+          country: searchOptions.country,
+          max_per_source: appSettings?.max_per_source || 50,
+          guidance_prompt: searchOptions.guidance,
+          level: searchOptions.level,
+          dry_run: searchOptions.dryRun,
+          audit_rejections: searchOptions.auditDrops,
+        }),
+      }, { strictJson: true, rawDetail: true, throwOnError: true });
+      if (!data.run_id) throw new Error(data.detail || 'Backend did not return a run ID.');
+
+      setActiveRunId(data.run_id);
+      setSearchRunStatus(data.status || 'RUNNING');
+      const cli = data.agent_cli || (searchOptions.engine === 'direct' ? 'Direct ATS Engine' : searchOptions.engine === 'codex' ? 'Codex CLI' : 'Gemini CLI · Antigravity');
+      const model = data.model || (searchOptions.engine === 'direct' ? 'No LLM' : searchOptions.engine === 'codex' ? appSettings?.codex_model : appSettings?.gemini_model) || (searchOptions.engine === 'codex' ? 'gpt-6-luna' : 'gemini-3.8-flash');
+      setAgentConfig({ cli, model });
+      appendTrace({ source: 'Backend API', title: 'Run accepted', detail: `${data.run_id} · ${data.status || 'RUNNING'}`, state: 'DONE' });
+      appendTrace({ source: cli, title: 'Runtime selected', detail: model, state: 'QUEUED' });
+
+      const eventSource = new EventSource(`/api/skills/stream/${data.run_id}`);
+      eventSourceRef.current = eventSource;
+      let terminal = false;
+      let streamDisconnected = false;
+      const finish = () => {
+        terminal = true;
+        eventSource.close();
+        if (eventSourceRef.current === eventSource) eventSourceRef.current = null;
+        setSearchIsRunning(false);
+        setActiveRunId(null);
+        fetchCountries();
+      };
+
+      eventSource.onopen = () => {
+        if (streamDisconnected) {
+          setSearchLogs((previous) => [...previous, '[STREAM] Live updates reconnected; missed events were replayed.'].slice(-500));
+          streamDisconnected = false;
+        }
+        appendTrace({ source: 'Backend SSE', title: 'Live event stream connected', detail: `/api/skills/stream/${data.run_id}`, state: 'ACTIVE' });
+      };
+      eventSource.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload.type === 'progress' && payload.progress) {
+            setSearchProgress(payload.progress);
+            return;
+          }
+          if (payload.progress && payload.type === 'done') setSearchProgress(payload.progress);
+
+          const text = String(payload.text || '').trim();
+          const hasResultCounts = payload.saved_jobs !== undefined || payload.saved_jobs_count !== undefined || payload.batch_key || payload.summary;
+          const terminalStatus = String(payload.status || '').toUpperCase();
+          const stopped = terminalStatus === 'STOPPED' || terminalStatus === 'INTERRUPTED';
+          const traceEvent = traceFromPayload(payload, cli, model);
+          if (traceEvent && (payload.type !== 'done' || hasResultCounts || stopped)) appendTrace(traceEvent);
+          if (text && !text.startsWith('{"type":')) {
+            setSearchLogs((previous) => {
+              if (previous.at(-1) === text && text.includes('[MISSION_CONTROL] Initializing')) return previous;
+              return [...previous, text].slice(-500);
+            });
+          }
+
+          if (payload.type === 'done') {
+            if (!hasResultCounts && !stopped) return;
+            finish();
+            setSearchRunStatus(terminalStatus || (stopped ? 'STOPPED' : 'COMPLETED'));
+            if (payload.role_audit_file) {
+              const inputs = payload.role_audit_input_roles == null ? 'input roles' : `${payload.role_audit_input_roles} input roles`;
+              const events = payload.role_audit_rows == null ? 'decision events' : `${payload.role_audit_rows} decision events for ${inputs}`;
+              setSearchLogs((previous) => [...previous, `[ROLE_AUDIT] Saved ${events}: ${payload.role_audit_file}`].slice(-500));
+            }
+            const count = Number(payload.saved_jobs ?? payload.saved_jobs_count ?? 0);
+            setSearchCompletedBatch(discoveryBatch({ ...payload, status: terminalStatus }, { country: searchOptions.country, started_at: new Date().toISOString() }));
+            setSearchLogs((previous) => [...previous, stopped
+              ? '[RESULT] Search stopped. Any already-saved roles remain available in Search history.'
+              : payload.summary || (terminalStatus === 'PARTIAL'
+                ? `[RESULT] Discovery partially completed. ${count} eligible roles were retained; review failed stages and source coverage.`
+                : terminalStatus === 'FAILED'
+                  ? '[RESULT] Discovery failed. Review the run log; any previously saved roles remain available in Pipeline.'
+                  : count === 0
+                    ? `[RESULT] Discovery completed with no qualifying roles for ${searchOptions.country}. Review the gates or broaden the brief.`
+                    : `[RESULT] ${count} eligible roles were saved for ${searchOptions.country}.`)].slice(-500));
+          }
+        } catch (error) {
+          console.error('Could not read scout event:', error);
+        }
+      };
+      eventSource.onerror = () => {
+        if (terminal) return;
+        if (!streamDisconnected) {
+          streamDisconnected = true;
+          appendTrace({ source: 'Backend SSE', title: 'Reconnecting to live updates', detail: 'The run remains available and Stop stays enabled while the browser retries.', state: 'QUEUED' });
+          setSearchLogs((previous) => [...previous, '[STREAM] Live updates disconnected. Reconnecting; the run and Stop control remain active.'].slice(-500));
+        }
+      };
+    } catch (error) {
+      setSearchIsRunning(false);
+      setActiveRunId(null);
+      appendTrace({ source: 'Backend API', title: 'Could not start discovery', detail: error.message, state: 'ERROR' });
+      setSearchLogs((previous) => [...previous, `[ERROR] ${error.message}`]);
+    }
+  };
+
+  const handleStopDiscovery = async () => {
+    if (!activeRunId) return;
+    try {
+      await runAction((status) => `Stop request failed (${status})`, `/api/skills/stop/${encodeURIComponent(activeRunId)}`, { method: 'POST' }, {
+        statusOnly: true, skipSuccessBody: true, throwOnError: true,
+      });
+      setSearchLogs((previous) => [...previous, '[ACTION] Stop requested. Waiting for the run to close.'].slice(-500));
+    } catch (error) {
+      setSearchLogs((previous) => [...previous, `[ERROR] ${error.message}`].slice(-500));
+    }
+  };
+
+  const reviewCompletedBatch = () => {
+    if (!searchCompletedBatch) return;
+    loadBatchJobs(searchCompletedBatch.country, searchCompletedBatch.date, `${searchCompletedBatch.country} · Latest scout`);
+    setMyJobsTab('history');
+    setCurrentView('find');
+    setExploreStep('batch');
+  };
+
+  const switchView = (view) => {
+    const targetView = ['explore', 'scout'].includes(view) ? 'find' : view === 'shortlist' ? 'jobs' : view;
+    if (currentView === 'settings' && settingsDirty && targetView !== 'settings' && !window.confirm('You have unsaved settings. Leave without saving?')) return;
+    startTransition(() => {
+      if (view === 'explore' || view === 'scout') {
+        setMyJobsTab('history');
+        setCurrentView('find');
+      } else {
+        setCurrentView(view === 'shortlist' ? 'jobs' : view);
+        if (view === 'find') setMyJobsTab('pipeline');
+      }
+    });
+    mobileNav.close();
+  };
+
+  const refreshWorkspace = () => {
+    setWorkspaceRefreshing({ countries: true, shortlist: true, queue: true });
+    const done = (key) => setWorkspaceRefreshing((current) => ({ ...current, [key]: false }));
+    void fetchCountries().finally(() => done('countries'));
+    void fetchShortlistJobs().finally(() => done('shortlist'));
+    void fetchActionQueue().finally(() => done('queue'));
+    fetchPresets();
+  };
+
+  return (
+    <>
+      <AppShell
+
+        padding="sm"
+        className="workspace-shell"
+        header={{ height: 64 }}
+        navbar={{ width: 248, breakpoint: 'sm', collapsed: { mobile: !mobileNavOpened } }}
+      >
+        <AppShell.Header className="workspace-header">
+          <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+            <Group gap="sm" wrap="nowrap">
+              <Burger opened={mobileNavOpened} onClick={mobileNav.toggle} hiddenFrom="sm" size="sm" aria-label="Toggle navigation" />
+              <ThemeIcon size={30} radius="sm" variant="light" color="blue"><Compass size={17} /></ThemeIcon>
+              <Text fw={600} className="workspace-brand">Job Search Workspace</Text>
+            </Group>
+            <Group gap="xs" wrap="nowrap" justify="flex-end">
+              <Button
+                variant="subtle"
+                className="workspace-search"
+                size="xs"
+                leftSection={<Search size={14} />}
+                rightSection={<Kbd size="xs" visibleFrom="md">Ctrl+K</Kbd>}
+                onClick={() => setCommandPaletteOpen(true)}
+                aria-label="Open command palette and global search"
+              >
+                <Text component="span" size="xs" visibleFrom="md">Search your workspace</Text>
+              </Button>
+              <Tooltip label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
+                <ActionIcon
+                  variant="default"
+                  size="lg"
+                  onClick={toggleColorScheme}
+                  aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+                >
+                  {isDarkMode ? <Sun size={17} /> : <Moon size={17} />}
+                </ActionIcon>
+              </Tooltip>
+              <Menu position="bottom-end" withinPortal>
+                <Menu.Target>
+                  <ActionIcon variant="default" size="lg" aria-label="Workspace tools"><MoreHorizontal size={17} /></ActionIcon>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Item leftSection={<RefreshCw size={16} />} onClick={refreshWorkspace}>Refresh saved data</Menu.Item>
+                  <Menu.Divider />
+                  <Menu.Item leftSection={<Keyboard size={16} />} onClick={() => setShortcutsHelpOpen(true)}>Keyboard shortcuts</Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
+            </Group>
+          </Group>
+        </AppShell.Header>
+
+        <AppShell.Navbar className="app-nav" p="md">
+          <Stack h="100%" gap={4}>
+            <Button className="workspace-new-job" variant="subtle" justify="flex-start" leftSection={<Plus size={18} />} onClick={() => {
+              if (!handleCommandPaletteNavigate('jobs')) return;
+              setManualLinkOpened(true);
+              mobileNav.close();
+            }}>Add a job</Button>
+            <Text className="workspace-nav-label">Workspace</Text>
+            {NAV_ITEMS.filter(({ id }) => id !== 'settings').map(({ id, label, icon: Icon }) => (
+              <NavLink
+                key={id}
+                className="app-nav-link"
+                label={label}
+                aria-label={label}
+                leftSection={<Icon size={18} />}
+                active={currentView === id}
+                aria-current={currentView === id ? 'page' : undefined}
+                component="a"
+                href={id === 'find' ? '?view=find' : id === 'today' ? '?view=today' : '/'}
+                onClick={(event) => { event.preventDefault(); switchView(id); }}
+              />
+            ))}
+            <Text className="workspace-nav-label" mt="lg">Saved views</Text>
+            {presets.slice(0, 5).map((preset) => (
+              <NavLink
+                key={preset.id}
+                className="app-saved-view"
+                label={preset.label}
+                leftSection={<Bookmark size={15} />}
+                active={currentView === 'jobs' && activePreset === preset.id}
+                onClick={() => { if (handleCommandPaletteNavigate('jobs', undefined, preset)) mobileNav.close(); }}
+              />
+            ))}
+            <div className="workspace-nav-footer">
+              <span className="workspace-avatar" aria-hidden="true">P</span>
+              <div><Text size="sm" fw={600}>Your job search</Text><Text size="xs" c="dimmed">Job Search Workspace</Text></div>
+            </div>
+            <NavLink
+              className="app-nav-link"
+              label="Settings"
+              aria-label="Settings"
+              leftSection={<UserRound size={18} />}
+              active={currentView === 'settings'}
+              aria-current={currentView === 'settings' ? 'page' : undefined}
+              component="a"
+              href="?view=settings"
+              onClick={(event) => { event.preventDefault(); switchView('settings'); }}
+            />
+          </Stack>
+        </AppShell.Navbar>
+
+        <AppShell.Main className="app-main">
+          <Container fluid className="workspace-view">
+            <WorkspaceSetup />
+            <div className="workspace-content" ref={contentRef}>
+            <Suspense fallback={<Alert role="status" aria-live="polite" color="gray">Loading this workspace view…</Alert>}>
+            {actionFeedback && (
+              <Alert
+                mb="md"
+                color={actionFeedback.color || 'blue'}
+                title={actionFeedback.title}
+                withCloseButton={!actionFeedback.persistent}
+                onClose={() => setActionFeedback(null)}
+                role="status"
+                aria-live="polite"
+              >
+                <Group justify="space-between" align="center" wrap="wrap">
+                  <Text size="sm" style={{ whiteSpace: 'pre-line' }}>{actionFeedback.message}</Text>
+                  {actionFeedback.undo && (
+                    <Button
+                      size="xs"
+                      variant="light"
+                      color="blue"
+                      onClick={async () => {
+                        const undoFn = actionFeedback.undo;
+                        setActionFeedback(null);
+                        await undoFn();
+                      }}
+                    >
+                      Undo
+                    </Button>
+                  )}
+                  {actionFeedback.retryJob && <Button size="xs" onClick={() => {
+                    const job = actionFeedback.retryJob;
+                    setActionFeedback(null);
+                    void launchAutofillV2(job, { attachResume: attachResumeConfirmed, engine: appSettings?.default_autofill_engine === 'codex' ? 'codex' : 'gemini' });
+                  }}>Retry auto-fill</Button>}
+                </Group>
+              </Alert>
+            )}
+            {currentView === 'today' && (
+              <TodayView
+                onNavigateView={switchView}
+                onInspectJob={(jobId) => withJobDetails(jobId, setSelectedJob)}
+                onTrackJob={(jobId, returnFocusTarget) => openTrackingJob(jobId, returnFocusTarget)}
+                onStartAutofill={(jobId) => withJobDetails(jobId, handleAutofillGemini)}
+                onSnoozeFollowUp={handleSnoozeAction}
+                followUpQueue={actionQueue}
+                followUpQueueLoading={actionQueueLoading}
+                onEditFollowUp={(job, returnFocusTarget) => openTrackingJob(job, returnFocusTarget)}
+                onCompleteFollowUp={handleCompleteAction}
+                onSnoozeQueueItem={handleSnoozeAction}
+                preparationSessions={preparationSessions}
+                onClosePreparation={handleClosePreparation}
+                onResolveLaunch={handleResolveLaunch}
+                onApplyPreset={(presetKey) => {
+                  const p = PRESETS.find((item) => item.id === presetKey);
+                  if (p) handleApplyPreset(p);
+                  switchView('jobs');
+                }}
+              />
+            )}
+            {currentView === 'find' && (
+              <Stack gap="sm">
+                <Group justify="space-between" align="center" wrap="wrap">
+                  <Text fw={700} size="lg" className="find-page-title">Find jobs</Text>
+                  {searchIsRunning && <Badge color="blue" variant="light">Search running</Badge>}
+                </Group>
+                <Tabs value={myJobsTab === 'history' ? 'history' : 'search'} onChange={(value) => setMyJobsTab(value === 'history' ? 'history' : 'pipeline')} keepMounted={false}>
+                  <Tabs.List>
+                    <Tabs.Tab value="search">Search</Tabs.Tab>
+                    <Tabs.Tab value="history">History</Tabs.Tab>
+                  </Tabs.List>
+                  <Tabs.Panel value="search" pt="sm">
+                    <ScoutView
+                      countries={marketOptions}
+                      options={searchOptions}
+                      onOptionsChange={setSearchOptions}
+                      isRunning={searchIsRunning}
+                      runStatus={searchRunStatus}
+                      onLaunch={handleLaunchDiscovery}
+                      onStop={handleStopDiscovery}
+                      logs={searchLogs}
+                      progress={searchProgress}
+                      completedBatch={searchCompletedBatch}
+                      onReview={reviewCompletedBatch}
+                      traceEvents={traceEvents}
+                      traceAgent={traceAgent}
+                    />
+                  </Tabs.Panel>
+                  <Tabs.Panel value="history" pt="sm">
+                    <ExploreView
+                      countries={countries.length ? countries : COUNTRY_FALLBACKS}
+                      loadingCountries={countriesLoading}
+                      step={exploreStep}
+                      setStep={setExploreStep}
+                      country={exploreCountry}
+                      setCountry={setExploreCountry}
+                      setCurrentView={switchView}
+                      setSearchCountry={(country) => setSearchOptions({ country })}
+                      batchTitle={batchTitle}
+                      batchJobs={batchJobs}
+                      batchLoading={batchLoading}
+                      loadBatchJobs={loadBatchJobs}
+                      dedupedJobs={dedupedJobs}
+                      dedupedLoading={dedupedLoading}
+                      dedupedMeta={dedupedMeta}
+                      dedupedFuzzy={dedupedFuzzy}
+                      setDedupedFuzzy={setDedupedFuzzy}
+                      dedupedHireType={dedupedHireType}
+                      setDedupedHireType={setDedupedHireType}
+                      loadDedupedView={loadDedupedView}
+                      onExportDeduped={handleExportDeduped}
+                      onInspect={inspectJob}
+                      onStatusChange={handleStatusChange}
+                      onRoleDispositionChange={handleRoleDispositionChange}
+                      onManualImport={handleManualImportComplete}
+                    />
+                  </Tabs.Panel>
+                </Tabs>
+              </Stack>
+            )}
+            {currentView === 'jobs' && (
+              <Stack gap="md">
+                    <ShortlistView
+                      countries={countries.length ? countries : COUNTRY_FALLBACKS}
+                      jobs={shortlistIsCurrent ? shortlistJobs : []}
+                      total={shortlistIsCurrent ? shortlistTotal : 0}
+                      stageCounts={shortlistQuery.isPlaceholderData ? null : shortlistQuery.data?.stage_counts}
+                      jobsUpdatedAt={shortlistQuery.dataUpdatedAt}
+                      loading={shortlistLoading || (!shortlistIsCurrent && !shortlistError)}
+                      error={shortlistError}
+                      onRetry={fetchShortlistJobs}
+                      importFeedback={manualImportFeedback}
+                      onRefreshImportedMetadata={handleRefreshImportedMetadata}
+                      refreshingImportedMetadata={refreshingImportedMetadata}
+                      onDismissImportFeedback={() => setManualImportFeedback(null)}
+                      statusMutationError={statusMutationError}
+                      clearStatusMutationError={() => setStatusMutationError('')}
+                      page={shortlistPage}
+                      setPage={setShortlistPage}
+                      filters={shortlistFilters}
+                      onFilterChange={updateShortlistFilters}
+                      selectedJobIds={selectedJobIds}
+                      setSelectedJobIds={setSelectedJobIds}
+                      onBulkStatus={handleBulkStatus}
+                      bulkUpdating={bulkUpdating}
+                      onApplyPreset={handleApplyPreset}
+                      activePreset={activePreset}
+                      presets={presets}
+                      onSavePreset={handleSavePreset}
+                      onRefreshPresets={fetchPresets}
+                      onExport={handleExportShortlist}
+                      onInspect={inspectJob}
+                      onStatusChange={handleStatusChange}
+                      onRoleDispositionChange={handleRoleDispositionChange}
+                      onOutreach={setOutreachJob}
+                      onAutofillV2={handleAutofillV2}
+                      onAutofillGemini={handleAutofillGemini}
+                      onPrepareApplication={handleAutofillGemini}
+                      alternateAutofillLabel={alternateAutofillLabel}
+                      autofillLoadingJobIds={autofillLoadingJobIds}
+                      onTrackApplication={openTrackingJob}
+                      onMarkSubmitted={(job) => handleStatusChange(getJobId(job), 'applied', job, true)}
+                      onAddByLink={() => setManualLinkOpened(true)}
+                      onOpenHelpSheet={() => setShortcutsHelpOpen(true)}
+                      splitPane={isSplitActive}
+                      isDesktop={isDesktop}
+                      selectedJob={selectedJob}
+                      onCloseInspector={closeRoleInspector}
+                      onVerificationSaved={handleImportedRoleVerificationSaved}
+                      preparationSessions={preparationSessions}
+                      onClosePreparation={handleClosePreparation}
+                      onResolveLaunch={handleResolveLaunch}
+                      followUpSummary={{ overdue: actionQueue.overdue_count, dueToday: actionQueue.due_today_count, loading: actionQueueLoading }}
+                      onGoToday={() => switchView('today')}
+                    />
+                    <ManualJobLinkModal
+                      opened={manualLinkOpened}
+                      onClose={() => setManualLinkOpened(false)}
+                      countries={countries.length ? countries : COUNTRY_FALLBACKS}
+                      defaultCountry={shortlistFilters.country === 'ALL' ? searchOptions.country : shortlistFilters.country}
+                      onImported={handleManualLinkImportComplete}
+                    />
+              </Stack>
+            )}
+            {currentView === 'settings' && (
+              <ConfigView
+                onDirtyChange={setSettingsDirty}
+                onSaved={(data) => applyDiscoveryDefaults(data.defaults)}
+                onOpenSourceHealth={() => setSourceHealthOpened(true)}
+                onOpenOutcomeFunnel={() => setOutcomeFunnelOpened(true)}
+                onOpenPreferenceFeedback={() => setPreferenceFeedbackOpened(true)}
+              />
+            )}
+            </Suspense>
+            </div>
+          </Container>
+        </AppShell.Main>
+      </AppShell>
+
+      <CommandPaletteModal
+        opened={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        onSelectJob={inspectJob}
+        onNavigate={handleCommandPaletteNavigate}
+      />
+      <KeyboardShortcutsModal
+        opened={shortcutsHelpOpen}
+        onClose={() => setShortcutsHelpOpen(false)}
+      />
+      <SourceHealthModal
+        opened={sourceHealthOpened}
+        onClose={() => setSourceHealthOpened(false)}
+      />
+      <OutcomeFunnelModal
+        opened={outcomeFunnelOpened}
+        onClose={() => setOutcomeFunnelOpened(false)}
+      />
+      <PreferenceFeedbackModal opened={preferenceFeedbackOpened} onClose={() => setPreferenceFeedbackOpened(false)} jobs={shortlistJobs} />
+      {!isSplitActive && (
+        <JobInspectorDrawer
+          key={getJobId(selectedJob) || 'empty-role-file'}
+          job={selectedJob}
+          onClose={closeRoleInspector}
+          onUpdateStatus={handleStatusChange}
+          onPrepare={handleAutofillGemini}
+          onRoleDispositionChange={handleRoleDispositionChange}
+          onOutreach={setOutreachJob}
+          onVerificationSaved={handleImportedRoleVerificationSaved}
+          preparationSessions={preparationSessions}
+          onClosePreparation={handleClosePreparation}
+          onResolveLaunch={handleResolveLaunch}
+          layoutMode="drawer"
+          onPrevJob={handlePrevJob}
+          onNextJob={handleNextJob}
+          hasPrevJob={hasPrevJob}
+          hasNextJob={hasNextJob}
+          jobIndex={selectedIndex >= 0 ? selectedIndex : undefined}
+          totalJobs={shortlistJobs.length}
+        />
+      )}
+      <OutreachComposer job={outreachJob} onClose={() => setOutreachJob(null)} />
+      <ApplicationTrackerModal opened={Boolean(trackingJob)} job={trackingJob} onClose={closeTrackingModal} onFocusReturn={restoreTrackingFocus} onSaved={handleTrackingSaved} />
+      <Modal
+        opened={Boolean(pendingAutofill)}
+        onClose={() => !postingRecheckLoading && setPendingAutofill(null)}
+        centered
+        size="md"
+        title={pendingAutofill?.mode === 'codex' ? 'Prepare application with Codex' : 'Prepare application with Gemini'}
+      >
+        <Stack gap="md">
+          <div>
+            <Text fw={700}>{pendingAutofill?.job?.title || 'This role'}</Text>
+            <Text size="sm" c="dimmed">
+              {pendingAutofill?.job?.company || ''} &bull; {(() => {
+                try {
+                  return new URL(pendingAutofill?.job?.exact_apply_url || pendingAutofill?.job?.apply_url || '').hostname;
+                } catch {
+                  return 'Employer ATS';
+                }
+              })()}
+            </Text>
+          </div>
+          <Text size="xs" c="dimmed">
+            {pendingAutofill?.mode === 'codex'
+              ? 'Codex works through the employer form in Chrome and leaves it open for your review. No application is submitted automatically.'
+              : 'AGY opens as an interactive CLI in its own visible terminal and works through the employer form in Chrome. Watch the terminal for progress and prompts. The form is left open for your review; no application is submitted automatically.'}
+          </Text>
+          {pendingAutofill?.eligibilityWarning && (
+            <Alert color="yellow" title="Suitability warning">
+              <Text size="xs">{pendingAutofill.eligibilityWarning}</Text>
+            </Alert>
+          )}
+          <Checkbox
+            label="Use my configured resume and upload it when supported"
+            description="Selected by default. Turn this off to skip resume upload for this role."
+            checked={attachResumeConfirmed}
+            onChange={(e) => setAttachResumeConfirmed(e.currentTarget.checked)}
+          />
+          {pendingAutofill?.job && !postingCheckIsFresh(pendingAutofill.job) && (
+            <Alert color="yellow" title="Posting check is stale">
+              <Text size="xs">
+                {pendingAutofill.job.last_checked_at || pendingAutofill.job.audit?.checked_at
+                  ? `Last verified ${new Date(pendingAutofill.job.last_checked_at || pendingAutofill.job.audit.checked_at).toLocaleDateString()}.`
+                  : 'No recorded live check for this posting.'}
+                {' '}You can recheck reachability first, or continue directly.
+              </Text>
+            </Alert>
+          )}
+          {pendingAutofill?.error && <Alert color={pendingAutofill.blocked ? 'red' : 'yellow'} title={pendingAutofill.blocked ? 'Preparation blocked' : 'Recheck notice'}>{pendingAutofill.error}</Alert>}
+          <Group justify="flex-end" wrap="wrap">
+            <Button variant="default" onClick={() => setPendingAutofill(null)} disabled={postingRecheckLoading}>Cancel</Button>
+            {pendingAutofill?.job && !postingCheckIsFresh(pendingAutofill.job) && !pendingAutofill?.blocked && (
+              <Button variant="subtle" onClick={recheckAndContinueAutofill} loading={postingRecheckLoading}>Recheck reachability</Button>
+            )}
+            <Button color="blue" onClick={continueWithPreviousPostingCheck} disabled={pendingAutofill?.blocked}>
+              {pendingAutofill?.mode === 'codex' ? 'Launch Codex' : 'Launch interactive AGY'}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </>
+  );
+}
+
+function traceFromPayload(payload, cli, model) {
+  if (!payload || payload.type === 'progress' || payload.type === 'agent') return null;
+  const text = String(payload.text || '').trim();
+  const status = payload.error || payload.state === 'ERROR'
+    ? 'ERROR'
+    : ['ACTIVE', 'DONE'].includes(String(payload.state || '').toUpperCase())
+      ? String(payload.state).toUpperCase()
+      : 'INFO';
+  const makeEvent = (source, title, detail = '', state = status) => ({ source, title, detail, state });
+
+  if (payload.source === 'agent_runtime') return makeEvent(payload.agent_cli || cli, 'Agent process launched', payload.model || model, 'ACTIVE');
+  if (payload.type === 'tool') {
+    const action = String(payload.action || '').toLowerCase();
+    const server = String(payload.server || '');
+    const isBrowser = Boolean(server) || action === 'browser' || action === 'mcp';
+    if (isBrowser) {
+      const isJev = server.toLowerCase().includes('jev') || action === 'browser';
+      let host = '';
+      try { if (payload.url) host = new URL(payload.url).hostname; } catch { /* Ignore malformed tool URLs. */ }
+      return makeEvent(isJev ? 'Jev Browser MCP' : server || 'MCP', payload.sub_tool || payload.tool_name || 'Browser tool', host ? `Host: ${host}` : 'Tool call');
+    }
+    return makeEvent(cli, payload.tool_name || (action ? `${action} tool` : 'Agent tool'), action ? `${action} operation` : 'Agent tool call');
+  }
+  if (payload.type === 'system') {
+    if (text.includes('[AGENT_LAUNCH]')) return makeEvent(payload.agent_cli || cli, 'Agent process launched', payload.model || model, 'ACTIVE');
+    if (text.includes('[AGY_SESSION]')) return makeEvent(cli, 'Gemini session ready', model, 'ACTIVE');
+    if (text.includes('[CODEX_THREAD]')) return makeEvent(cli, 'Codex thread ready', model, 'ACTIVE');
+    if (text.includes('[STAGE 1 COMPLETE]')) return makeEvent('Backend · Python', 'ATS discovery finished', 'Handing off to agent stage', 'DONE');
+    if (text.includes('[STAGE 1]')) return makeEvent('Backend · Python', 'ATS discovery started', 'Deterministic source collection', 'ACTIVE');
+    if (text.includes('[MISSION_CONTROL]')) return makeEvent('Backend', 'Discovery initialized', '', 'DONE');
+    if (text.includes('[PERSISTENCE_VERIFIED]')) return makeEvent('Backend', 'Results saved and verified', payload.saved_jobs_count == null ? '' : `${payload.saved_jobs_count} roles`, 'DONE');
+    if (text.includes('[COMBINED_RERANK]')) return makeEvent('Backend', 'Roles merged and reranked', '', 'DONE');
+    if (text.includes('Stage 2:')) return makeEvent('Backend', 'Agent stage queued', `${cli} · ${model}`, 'QUEUED');
+  }
+  if (payload.type === 'result') return makeEvent(cli, 'Agent stage finished', payload.status || 'Completed', 'DONE');
+  if (payload.type === 'error' || text.includes('[PROCESS_ERROR]')) return makeEvent('Backend', 'Run reported an error', 'See the execution stream for details', 'ERROR');
+  if (payload.type === 'done') return makeEvent('Backend', String(payload.status || '').toUpperCase() === 'STOPPED' ? 'Run stopped' : 'Discovery finished');
+  return null;
+}

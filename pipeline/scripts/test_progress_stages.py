@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Regression tests for the 5-stage progress state machine (backend/main.py).
+
+Locks the fix for the stuck-at-100% bug: Stage-1 FINALIZE lines must never
+seal the agent stage complete, Stage-2 launch must open it, COMBINED_RERANK
+must close it, and 0-total stages must carry a "skipped" note.
+"""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT / "backend"))
+
+from main import (  # noqa: E402
+    _apply_progress_line,
+    _new_progress,
+    _note_agent_activity,
+    _progress_snapshot,
+)
+
+
+class ProgressStageTests(unittest.TestCase):
+    def test_finalize_lines_never_seal_agent(self) -> None:
+        prog = _new_progress()
+        _apply_progress_line(prog, "[PROGRESS] FINALIZE 100% (3/3)")
+        self.assertEqual("complete", prog["stages"]["finalize"]["status"])
+        self.assertNotEqual("complete", prog["stages"]["agent"]["status"])
+
+    def test_stage2_launch_opens_agent(self) -> None:
+        prog = _new_progress()
+        _apply_progress_line(prog, "[PROGRESS] FINALIZE 100% (3/3)")
+        _apply_progress_line(prog, "✅ [STAGE 1 COMPLETE] Baseline jobs extracted (Exit 0). Launching Stage 2: Dynamic Jev Browser MCP Discovery...")
+        self.assertEqual("running", prog["stages"]["agent"]["status"])
+
+    def test_agent_activity_counts_and_rerank_closes(self) -> None:
+        prog = _new_progress()
+        _apply_progress_line(prog, "✨ [AGY_SESSION] Active Conversation ID: abc")
+        _note_agent_activity(prog)
+        _note_agent_activity(prog)
+        self.assertEqual("running", prog["stages"]["agent"]["status"])
+        self.assertEqual(2, prog["stages"]["agent"]["done"])
+        _apply_progress_line(prog, "📊 [COMBINED_RERANK] Merged and reranked all 60 discovered jobs.")
+        self.assertEqual("complete", prog["stages"]["agent"]["status"])
+
+    def test_zero_total_stage_carries_skipped_note(self) -> None:
+        prog = _new_progress()
+        _apply_progress_line(prog, "[PLAN] AUDIT total=0")
+        _apply_progress_line(prog, "[PROGRESS] STAGE1_AUDIT 100% (0/0)")
+        audit = prog["stages"]["audit"]
+        self.assertEqual("complete", audit["status"])
+        self.assertEqual("skipped (0 new)", audit.get("note"))
+        snap = _progress_snapshot(prog)
+        audit_snap = next(s for s in snap["stages"] if s["key"] == "audit")
+        self.assertEqual("skipped (0 new)", audit_snap.get("note"))
+
+    def test_overall_below_100_while_agent_runs(self) -> None:
+        prog = _new_progress()
+        for line in ("[PROGRESS] COLLECT 100% (35/35)",
+                     "[PROGRESS] STAGE1_GATES 100% (1257/1257)",
+                     "[PROGRESS] STAGE1_AUDIT 100% (0/0)",
+                     "[PROGRESS] FINALIZE 100% (3/3)",
+                     "✅ [STAGE 1 COMPLETE] done. Launching Stage 2: go"):
+            _apply_progress_line(prog, line)
+        _note_agent_activity(prog)
+        snap = _progress_snapshot(prog)
+        self.assertEqual("running", next(s for s in snap["stages"] if s["key"] == "agent")["status"])
+        self.assertLess(snap["overall"]["pct"], 100)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

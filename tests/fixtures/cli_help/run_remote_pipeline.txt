@@ -1,0 +1,17 @@
+usage: run_remote_pipeline.py [-h] [--thread-id THREAD_ID] [--date DATE]
+                              [--level {ALL,SDE_I,SDE_II,SENIOR,STAFF,PRINCIPAL}]
+                              [--dry-run] [--audit-rejections]
+                              [--audit-id AUDIT_ID]
+
+Run complete global remote job discovery and webapp update.
+
+options:
+  -h, --help            show this help message and exit
+  --thread-id THREAD_ID
+                        Hacker News item id
+  --date DATE           Date YYYY-MM-DD
+  --level {ALL,SDE_I,SDE_II,SENIOR,STAFF,PRINCIPAL}
+                        Target YOE band
+  --dry-run             Audit and score without writing reports or data
+  --audit-rejections    Write a JSONL decision row for every discovered role
+  --audit-id AUDIT_ID   Unique ID used to name the role-decision audit file

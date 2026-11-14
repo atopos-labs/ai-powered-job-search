@@ -1,0 +1,10 @@
+usage: send_remote_report_email.py [-h] [--recipient RECIPIENT]
+                                   [--password PASSWORD]
+
+Send global remote report email.
+
+options:
+  -h, --help            show this help message and exit
+  --recipient RECIPIENT
+                        Recipient email
+  --password PASSWORD   Gmail App Password

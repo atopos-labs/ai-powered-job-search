@@ -1,0 +1,7 @@
+usage: quarantine_legacy_remote_records.py [-h] [--apply]
+
+Quarantine legacy global-remote records pending evidence revalidation.
+
+options:
+  -h, --help  show this help message and exit
+  --apply     Persist quarantine changes. Default is a dry run.

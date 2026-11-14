@@ -1,0 +1,11 @@
+usage: parse_crowd_table.py [-h] --input INPUT --out OUT [--country COUNTRY]
+                            [--source-name SOURCE_NAME]
+
+Parse Company|Role|Location|Link|Date markdown table into leads.
+
+options:
+  -h, --help            show this help message and exit
+  --input INPUT         Markdown file (or - for stdin).
+  --out OUT             Output leads JSON path.
+  --country COUNTRY
+  --source-name SOURCE_NAME

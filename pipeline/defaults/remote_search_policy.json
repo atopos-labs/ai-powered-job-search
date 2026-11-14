@@ -1,0 +1,87 @@
+{
+  "$schema": "../schemas/search_policy.schema.json",
+  "version": "2.0.0",
+  "last_updated": "2026-09-28",
+  "track": "GLOBAL_REMOTE",
+  "compensation_rules": {
+    "very_high_pay_threshold_annual_usd": 180000,
+    "very_high_pay_threshold_hourly_usd": 100,
+    "standard_weekly_hours": 40,
+    "standard_annual_weeks": 52,
+    "standard_annual_hours": 2080,
+    "allowed_currencies": [
+      "USD",
+      "EUR",
+      "GBP",
+      "SGD",
+      "CAD",
+      "AUD",
+      "CHF",
+      "INR"
+    ],
+    "strict_reject_currencies": []
+  },
+  "hard_gates": {
+    "require_non_india_hq": false,
+    "require_foreign_employer": false,
+    "reject_india_based_roles": false,
+    "reject_indian_subsidiaries": false,
+    "reject_indian_payroll": false,
+    "require_india_eligible_remote": false,
+    "require_foreign_currency": false,
+    "reject_inr_salary": false,
+    "reject_us_only_domestic": false,
+    "reject_hybrid_or_in_person": true,
+    "reject_relocation_required": true,
+    "reject_visa_sponsorship_needed": false,
+    "exact_requisition_url_required": true,
+    "live_requisition_required": true
+  },
+  "ranking_weights": {
+    "role_and_domain_fit": 30,
+    "geographic_and_engagement_confidence": 25,
+    "compensation_confidence_and_value": 20,
+    "seniority_fit": 10,
+    "channel_advantage": 5,
+    "freshness": 10
+  },
+  "application_thresholds": {
+    "minimum_fit_score": 50,
+    "eligible_geo_statuses": [
+      "GLOBAL_CONFIRMED",
+      "GLOBAL_POLICY_CONFIRMED",
+      "RESIDENCE_CONFIRMED"
+    ],
+    "company_shortlist_cap_percent": 20
+  },
+  "engagement_focus": {
+    "prefer_contract": false,
+    "note": "Confirm location, authorization, engagement and compensation for each exact role."
+  },
+  "seniority_mix": {
+    "SDE_I": 20,
+    "SDE_II": 20,
+    "SENIOR": 20,
+    "STAFF": 20,
+    "PRINCIPAL": 20
+  },
+  "mandatory_sources": [],
+  "supported_sources": [
+    "Hacker News Who Is Hiring",
+    "YC Work at a Startup",
+    "We Work Remotely",
+    "Himalayas",
+    "Jobicy",
+    "Braintrust",
+    "Toptal",
+    "Contra",
+    "Lemon.io",
+    "Remote.com",
+    "A.Team",
+    "Braintrust",
+    "Toptal",
+    "Arc.dev",
+    "Contra",
+    "Direct Ashby/Greenhouse/Lever"
+  ]
+}

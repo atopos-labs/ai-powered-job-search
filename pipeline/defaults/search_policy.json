@@ -1,0 +1,60 @@
+{
+  "$schema": "../schemas/search_policy.schema.json",
+  "version": "1.0.0",
+  "last_updated": "2026-09-19",
+  "target_mix": {
+    "SDE_I": 20,
+    "SDE_II": 20,
+    "SENIOR": 20,
+    "Staff": 20,
+    "Principal": 20
+  },
+  "priority_channels": [
+    "Direct Application"
+  ],
+  "hard_gates": {
+    "exact_requisition_url_required": true,
+    "live_requisition_required": true,
+    "maximum_last_checked_age_hours": 72,
+    "candidate_location_eligible": true,
+    "reject_explicit_no_sponsorship": true,
+    "reject_existing_work_rights_requirement": true,
+    "reject_security_clearance_requirement": true,
+    "reject_generic_career_pages": true,
+    "sponsorship_required_only_when_configured": true
+  },
+  "ranking_weights": {
+    "role_and_domain_fit": 30,
+    "sponsorship_evidence": 25,
+    "seniority_fit": 15,
+    "candidate_channel_advantage": 10,
+    "compensation_confidence": 10,
+    "freshness": 10
+  },
+  "application_thresholds": {
+    "minimum_fit_score": 70,
+    "allowed_sponsorship_statuses": [
+      "ROLE_CONFIRMED",
+      "EMPLOYER_CAPABLE"
+    ],
+    "role_confirmed_preferred": true,
+    "draft_first": true,
+    "explicit_submission_approval_required": true
+  },
+  "excluded_by_default": [
+    "Roles without an exact requisition"
+  ],
+  "reporting": {
+    "headline_metrics": [
+      "exact_live_roles",
+      "role_confirmed_sponsorship",
+      "employer_capable_sponsorship",
+      "applications_submitted",
+      "recruiter_responses",
+      "technical_screens",
+      "onsites",
+      "offers"
+    ],
+    "never_use_raw_roles_found_as_primary_kpi": true
+  }
+}

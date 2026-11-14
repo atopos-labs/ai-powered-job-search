@@ -1,0 +1,188 @@
+param([ValidateSet("dev", "stable")][string]$Mode)
+
+# Job Search Workspace - PowerShell Launcher
+$ErrorActionPreference = "Stop"
+
+if (-not $Mode) { $Mode = if ($env:APP_MODE) { $env:APP_MODE } else { "dev" } }
+if ($Mode -notin @("dev", "stable")) {
+    Write-Host "[ERROR] APP_MODE must be 'dev' or 'stable'." -ForegroundColor Red
+    exit 1
+}
+if ($Mode -eq "dev" -and -not $env:WATCHFILES_FORCE_POLLING) { $env:WATCHFILES_FORCE_POLLING = "true" }
+
+$Port = if ($env:PORT) { $env:PORT } else { "8050" }
+$FrontendPort = if ($env:FRONTEND_PORT) { $env:FRONTEND_PORT } else { "5173" }
+$UiPort = if ($Mode -eq "stable") { $Port } else { $FrontendPort }
+
+Write-Host "=======================================================" -ForegroundColor Cyan
+Write-Host "    * JOB SEARCH WORKSPACE - DESKTOP APP" -ForegroundColor White
+Write-Host "       Antigravity + Codex Engine (Local First)" -ForegroundColor Magenta
+Write-Host "=======================================================" -ForegroundColor Cyan
+Write-Host ""
+
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $ScriptDir
+
+# Do not silently take over ports owned by other apps.
+$PortsToCheck = if ($Mode -eq "stable") { @([int]$Port) } else { @([int]$Port, [int]$FrontendPort) }
+foreach ($CheckPort in $PortsToCheck) {
+    $ExistingListener = Get-NetTCPConnection -LocalPort $CheckPort -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($ExistingListener) {
+        $PortOwner = Get-Process -Id $ExistingListener.OwningProcess -ErrorAction SilentlyContinue
+        $OwnerName = if ($PortOwner) { $PortOwner.ProcessName } else { "unknown process" }
+        Write-Host "[ERROR] Port $CheckPort is already in use by $OwnerName (PID $($ExistingListener.OwningProcess))." -ForegroundColor Red
+        Write-Host "Run .\kill_app.bat first, or choose free PORT and FRONTEND_PORT values." -ForegroundColor Yellow
+        exit 1
+    }
+}
+
+# 1. Verify the bootstrap Python runtime
+try {
+    $pythonVersion = python --version 2>&1
+    Write-Host "[1/3] Python detected: $pythonVersion" -ForegroundColor Green
+} catch {
+    Write-Host "[ERROR] Python is not found in PATH! Please install Python 3.10+." -ForegroundColor Red
+    exit 1
+}
+python -c "import sys; raise SystemExit(0 if (3, 11) <= sys.version_info[:2] < (3, 15) else 1)"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "[ERROR] Job Search Workspace requires Python 3.11 through 3.14. Install one and retry." -ForegroundColor Red
+    exit 1
+}
+
+$NodeCommand = Get-Command node -ErrorAction SilentlyContinue
+if (-not $NodeCommand) {
+    Write-Host "[ERROR] Node.js is not found in PATH. Install Node.js 20.19+ or 22.12+." -ForegroundColor Red
+    exit 1
+}
+$NpmCommand = Get-Command npm.cmd -ErrorAction SilentlyContinue
+if (-not $NpmCommand) {
+    Write-Host "[ERROR] npm is not found in PATH. Reinstall Node.js with npm included." -ForegroundColor Red
+    exit 1
+}
+& $NodeCommand.Source -e "const [major,minor]=process.versions.node.split('.').map(Number);process.exit((major===20&&minor>=19)||(major>=22&&(major!==22||minor>=12))?0:1)"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "[ERROR] Job Search Workspace requires Node.js 20.19+ or 22.12+. Update Node.js and retry." -ForegroundColor Red
+    exit 1
+}
+$NpmVersionText = & $NpmCommand.Source --version
+if ($LASTEXITCODE -ne 0 -or [version]$NpmVersionText -lt [version]'10.0.0') {
+    Write-Host "[ERROR] Job Search Workspace requires npm 10 or later. Update npm and retry." -ForegroundColor Red
+    exit 1
+}
+
+# 2. Create or reuse the project environment, then install its exact lock.
+$VenvPython = Join-Path $ScriptDir ".venv\Scripts\python.exe"
+if (-not (Test-Path $VenvPython)) {
+    Write-Host "Creating project Python environment..." -ForegroundColor Yellow
+    python -m venv (Join-Path $ScriptDir ".venv")
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $VenvPython)) {
+        Write-Host "[ERROR] Could not create .venv. No servers were started." -ForegroundColor Red
+        exit 1
+    }
+}
+& $VenvPython -c "import sys; raise SystemExit(0 if (3, 11) <= sys.version_info[:2] < (3, 15) else 1)"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "[ERROR] The project .venv uses an unsupported Python version. Delete .venv and relaunch with Python 3.11 through 3.14 installed." -ForegroundColor Red
+    exit 1
+}
+Write-Host "[2/3] Installing pinned Python backend dependencies..." -ForegroundColor Cyan
+$LockPath = Join-Path $ScriptDir "backend\requirements.lock.txt"
+& $VenvPython -m pip install --disable-pip-version-check -r $LockPath
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "[ERROR] Pinned backend dependency installation failed. No servers were started." -ForegroundColor Red
+    exit 1
+}
+& $VenvPython -c "import fastapi, uvicorn, pydantic, websockets; from fastapi.sse import EventSourceResponse" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "[ERROR] Locked backend dependencies are unavailable after installation. No servers were started." -ForegroundColor Red
+    exit 1
+}
+
+if (-not (Test-Path (Join-Path $ScriptDir "frontend\node_modules\vite\package.json"))) {
+    Write-Host "Installing frontend dependencies..." -ForegroundColor Yellow
+    & $NpmCommand.Source --prefix frontend ci
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[ERROR] Frontend dependencies could not be installed." -ForegroundColor Red
+        exit 1
+    }
+}
+if (-not (Test-Path (Join-Path $ScriptDir "frontend\node_modules\vite\package.json"))) {
+    Write-Host "[ERROR] Vite is still unavailable after dependency installation. No servers were started." -ForegroundColor Red
+    exit 1
+}
+
+# 3. Start both services with local logs, then wait for HTTP readiness.
+$FrontendProcess = $null
+$BackendProcess = $null
+if ($Mode -eq "stable") {
+    Write-Host "[3/3] Building the production frontend..." -ForegroundColor Yellow
+    & $NpmCommand.Source --prefix frontend run build
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[ERROR] Frontend build failed. No server was started." -ForegroundColor Red
+        exit 1
+    }
+} else {
+    Write-Host "[3/3] Starting frontend hot reload on http://localhost:$UiPort..." -ForegroundColor Yellow
+}
+$LogDirectory = Join-Path $ScriptDir "logs"
+New-Item -ItemType Directory -Path $LogDirectory -Force | Out-Null
+$FrontendLog = Join-Path $LogDirectory "frontend.log"
+$FrontendErrorLog = Join-Path $LogDirectory "frontend-error.log"
+$BackendLog = Join-Path $LogDirectory "backend.log"
+$BackendErrorLog = Join-Path $LogDirectory "backend-error.log"
+if ($Mode -eq "dev") {
+    $ViteCli = Join-Path $ScriptDir "frontend\node_modules\vite\bin\vite.js"
+    $ViteArgs = @(('"' + $ViteCli + '"'), "--host", "127.0.0.1", "--port", [string]$FrontendPort, "--strictPort")
+    try {
+        $FrontendProcess = Start-Process -FilePath $NodeCommand.Source -ArgumentList $ViteArgs -WorkingDirectory (Join-Path $ScriptDir "frontend") -WindowStyle Hidden -PassThru -RedirectStandardOutput $FrontendLog -RedirectStandardError $FrontendErrorLog
+    } catch {
+        Write-Host "[ERROR] Frontend process could not start: $($_.Exception.Message)" -ForegroundColor Red
+        exit 1
+    }
+}
+
+$BackendWatchDir = Join-Path $ScriptDir "backend"
+$PipelineWatchDir = Join-Path $ScriptDir "pipeline\scripts"
+$BackendArgs = @("-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", [string]$Port, "--app-dir", ('"' + $ScriptDir + '"'))
+if ($Mode -eq "dev") {
+    $BackendArgs = @("-m", "backend.dev_server", "--host", "127.0.0.1", "--port", [string]$Port, "--app-dir", ('"' + $ScriptDir + '"'), "--reload-dir", ('"' + $BackendWatchDir + '"'), "--reload-dir", ('"' + $PipelineWatchDir + '"'))
+}
+try {
+    $BackendProcess = Start-Process -FilePath $VenvPython -ArgumentList $BackendArgs -WorkingDirectory $ScriptDir -WindowStyle Hidden -PassThru -RedirectStandardOutput $BackendLog -RedirectStandardError $BackendErrorLog
+} catch {
+    Write-Host "[ERROR] Backend process could not start: $($_.Exception.Message)" -ForegroundColor Red
+    if ($FrontendProcess) { & taskkill.exe /F /T /PID $FrontendProcess.Id 2>$null | Out-Null }
+    exit 1
+}
+Write-Host "[3/3] Waiting for Job Search Workspace services..." -ForegroundColor Yellow
+$Ready = $false
+$ReadinessClock = [System.Diagnostics.Stopwatch]::StartNew()
+while ($ReadinessClock.Elapsed.TotalSeconds -lt 45) {
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/api/health" -TimeoutSec 1 | Out-Null
+        Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$UiPort/" -TimeoutSec 1 | Out-Null
+        $Ready = $true
+        break
+    } catch {
+        if ($BackendProcess.HasExited -or ($FrontendProcess -and $FrontendProcess.HasExited)) { break }
+        Start-Sleep -Milliseconds 400
+    }
+}
+
+if (-not $Ready) {
+    Write-Host "[ERROR] Job Search Workspace did not become ready. Recent startup output:" -ForegroundColor Red
+    Get-Content -Tail 30 $BackendLog, $BackendErrorLog, $FrontendLog, $FrontendErrorLog -ErrorAction SilentlyContinue
+    foreach ($ProcessId in @($BackendProcess.Id, $(if ($FrontendProcess) { $FrontendProcess.Id }))) {
+        if (-not $ProcessId) { continue }
+        & taskkill.exe /F /T /PID $ProcessId 2>$null | Out-Null
+    }
+    exit 1
+}
+
+Write-Host "[OK] Job Search Workspace services are ready." -ForegroundColor Green
+Write-Host "Mode: $Mode" -ForegroundColor Gray
+Write-Host "UI:  http://localhost:$UiPort" -ForegroundColor Yellow
+Write-Host "API: http://localhost:$Port" -ForegroundColor Yellow
+Write-Host "Run .\kill_app.bat to stop both servers." -ForegroundColor Gray
+Start-Process "http://localhost:$UiPort"

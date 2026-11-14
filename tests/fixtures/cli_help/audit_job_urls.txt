@@ -1,0 +1,11 @@
+usage: audit_job_urls.py [-h] [--job-file JOB_FILE] [--apply] [--include-held]
+
+Audit exact requisitions without treating network failures as closures.
+
+options:
+  -h, --help           show this help message and exit
+  --job-file JOB_FILE  Path to a canonical job JSON file. Defaults to latest
+                       UK file.
+  --apply, --fix       Persist audit results after review.
+  --include-held       Audit held records in addition to records currently
+                       eligible.

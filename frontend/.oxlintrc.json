@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "oxc"],
+  "env": { "browser": true },
+  "overrides": [
+    { "files": ["vite.config.js", "orval.config.mjs", "scripts/*.mjs"], "env": { "node": true, "browser": false } },
+    { "files": ["src/**/*.test.js"], "env": { "node": true }, "rules": { "react/globals": "off" } }
+  ],
+  "rules": {
+    "no-undef": "error",
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  }
+}

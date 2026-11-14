@@ -1,0 +1,181 @@
+"""Current-tab operation ownership and idempotency checks."""
+
+import asyncio
+import uuid
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+
+import job_pipeline as pipeline_api
+from backend.schemas import ChromeExtensionPreparationRequest
+from backend.services.chrome_extension import ChromeExtensionService
+
+
+class FakeTask:
+    def add_done_callback(self, _callback):
+        pass
+
+
+class FakeAutofill:
+    def __init__(self):
+        self.live_jobs = set()
+
+    def has_live_launch(self, job_id):
+        return job_id in self.live_jobs
+
+    @staticmethod
+    def _resolve_engine(engine):
+        return (engine or "gemini", "fixture", {})
+
+
+def request(*, client_request_id=None, tab_id=7, window_id=3, engine="gemini"):
+    return ChromeExtensionPreparationRequest(
+        client_request_id=client_request_id or str(uuid.uuid4()),
+        country_code="UK",
+        url="https://jobs.example.test/role/1",
+        reviewed_apply_url="https://jobs.example.test/role/1/apply",
+        company="Fixture Ltd",
+        title="Staff Engineer",
+        description="A sufficiently long reviewed fixture role description.",
+        engine=engine,
+        browser_mode="current_tab",
+        chrome_profile_key="18e0b31d-2a0f-4a67-8e46-7c798cb7264f",
+        chrome_tab_id=tab_id,
+        chrome_window_id=window_id,
+        page_title="Staff Engineer at Fixture Ltd",
+        metadata_reviewed=True,
+    )
+
+
+def make_service(tmp_path, autofill):
+    return ChromeExtensionService(
+        tmp_path,
+        pipeline_api,
+        "fixture-extension-id",
+        manual_import=object(),
+        autofill=autofill,
+        job_lookup=lambda _job_id: {},
+        launch_application=lambda *_args, **_kwargs: None,
+    )
+
+
+def accept_without_running_task(service, pairing_id, payload):
+    def discard_coroutine(coroutine):
+        coroutine.close()
+        return FakeTask()
+
+    with patch("backend.services.chrome_extension.asyncio.create_task", side_effect=discard_coroutine):
+        return service.accept_operation(pairing_id, payload)
+
+
+def test_current_tab_operation_is_idempotent_and_reserves_its_tab(tmp_path):
+    service = make_service(tmp_path, FakeAutofill())
+    first_request = request()
+    first, created = accept_without_running_task(service, "pairing-a", first_request)
+    assert created is True
+
+    repeated, created = accept_without_running_task(service, "pairing-a", first_request)
+    assert created is False
+    assert repeated["operation_id"] == first["operation_id"]
+
+    with pytest.raises(ValueError, match="already reserved"):
+        accept_without_running_task(service, "pairing-a", request())
+
+    different_tab, created = accept_without_running_task(
+        service, "pairing-a", request(tab_id=8),
+    )
+    assert created is True
+    assert different_tab["operation_id"] != first["operation_id"]
+
+
+def test_launched_current_tab_stays_reserved_while_agy_process_is_live(tmp_path):
+    autofill = FakeAutofill()
+    service = make_service(tmp_path, autofill)
+    operation, _created = accept_without_running_task(service, "pairing-a", request())
+    service._update_operation(
+        operation["operation_id"], state="LAUNCHED", job_id="fixture-job",
+    )
+    autofill.live_jobs.add("fixture-job")
+
+    with pytest.raises(ValueError, match="owned by a running AGY session"):
+        accept_without_running_task(service, "pairing-a", request())
+
+
+def test_operation_reports_resolved_default_engine(tmp_path):
+    service = make_service(tmp_path, FakeAutofill())
+    operation, _created = accept_without_running_task(
+        service, "pairing-a", request(engine=None),
+    )
+    assert operation["engine"] == "gemini"
+
+
+@pytest.mark.parametrize("browser_mode", ["managed", "current_tab"])
+def test_reviewed_request_imports_once_and_reaches_shared_launcher(tmp_path, monkeypatch, browser_mode):
+    from backend import main
+    from backend.repositories.job_repository import JobRepository
+    from backend.schemas import ApplicationAutofillV2Response
+    from backend.services.application_autofill import ApplicationAutofillService
+    from backend.services.manual_job_import import ManualJobImportService
+
+    repository = JobRepository(tmp_path, pipeline_api)
+    configuration = SimpleNamespace(load=lambda: {
+        "app_settings": {"gemini_model": "fixture-model"}, "candidate_profile": {},
+    })
+    autofill = ApplicationAutofillService(tmp_path, configuration)
+    importer = ManualJobImportService(repository, pipeline_api, None, lambda _job: {
+        "company": "Fixture Ltd", "title": "Staff Engineer",
+        "description": "Reviewed fixture description for an exact requisition.",
+        "final_url": "https://jobs.example.test/role/1/apply",
+        "company_inferred": False,
+    })
+    launches = []
+
+    async def launch_agent(job, attach_resume_confirmed=False, **options):
+        autofill._validate_target(job)
+        launches.append((job, attach_resume_confirmed, options))
+        return ApplicationAutofillV2Response(
+            job_id=job["job_id"], company=job["company"], title=job["title"],
+            apply_url=job["exact_apply_url"], model="fixture-model", terminal_pid=123,
+            preparation_session_id="fixture-session",
+        )
+
+    monkeypatch.setattr(main, "job_repository", repository)
+    monkeypatch.setattr(main, "application_autofill_service", autofill)
+    monkeypatch.setattr(autofill, "launch_gemini_interactive", launch_agent)
+
+    def lookup(job_id):
+        return next(record for record in repository.registry()["records"].values()
+                    if record["job_id"] == job_id)
+
+    service = ChromeExtensionService(
+        tmp_path, pipeline_api, "fixture-extension-id", importer, autofill,
+        lookup, main._launch_application_for_job,
+    )
+    payload = request().model_copy(update={"browser_mode": browser_mode})
+
+    async def scenario():
+        accepted, created = service.accept_operation("pairing-a", payload)
+        assert created
+        await service._tasks[accepted["operation_id"]]
+        result = service.operation_response(accepted["operation_id"], {"pairing_id": "pairing-a"})
+        assert result["state"] == "LAUNCHED", result
+        assert result["tracker_updated"] is True
+        assert result["browser_mode"] == browser_mode
+        assert repository.checkpoints()["applications"][result["job_id"]]["status"] == "DRAFTED"
+
+        repeated, created = service.accept_operation("pairing-a", payload)
+        assert not created
+        assert repeated["operation_id"] == accepted["operation_id"]
+        assert len(launches) == 1
+        assert len(repository.registry()["records"]) == 1
+
+    asyncio.run(scenario())
+    _job, attach_resume, options = launches[0]
+    assert attach_resume is False
+    if browser_mode == "current_tab":
+        assert options["browser_mode"] == "current_tab"
+        assert options["target_url"] == payload.url
+        assert options["target_page_title"] == payload.page_title
+    else:
+        assert options == {}

@@ -1,0 +1,162 @@
+{
+  "validate_workspace": {
+    "valid": {
+      "Status": "PASS",
+      "Claims": "1",
+      "Jurisdictions": "6",
+      "Skills": 0,
+      "ApplicationStateVersion": "2.1.0",
+      "RankingWeightTotal": "100",
+      "TargetMixTotal": "100"
+    },
+    "profile_version": {
+      "exit": 1,
+      "message": "candidate_profile.json must use version 2.0.0."
+    },
+    "claims": {
+      "exit": 1,
+      "message": "Candidate verified claims are empty."
+    },
+    "claim_company": {
+      "exit": 1,
+      "message": "Claim fixture is missing company attribution."
+    },
+    "claim_status": {
+      "exit": 1,
+      "message": "Claim fixture has an invalid verification status."
+    },
+    "claim_technology": {
+      "exit": 1,
+      "message": "Claim fixture has no technology attribution and is not marked for candidate confirmation."
+    },
+    "notice": {
+      "exit": 1,
+      "message": "work_preferences notice period drifted."
+    },
+    "prefs": {
+      "exit": 1,
+      "message": "work_preferences target_levels drifted from candidate_profile."
+    },
+    "target_mix": {
+      "exit": 1,
+      "message": "Target mix must total 100; found 80."
+    },
+    "weights": {
+      "exit": 1,
+      "message": "Ranking weights must total 100; found 90."
+    },
+    "exact_url_gate": {
+      "exit": 1,
+      "message": "Exact requisition URLs must remain a hard gate."
+    },
+    "approval_gate": {
+      "exit": 1,
+      "message": "Explicit submission approval must remain required."
+    },
+    "official_source": {
+      "exit": 1,
+      "message": "Jurisdiction UK has a non-HTTPS official source: http://example.test"
+    },
+    "uk_threshold": {
+      "exit": 1,
+      "message": "UK general salary threshold is not the configured 2026 value."
+    },
+    "de_threshold": {
+      "exit": 1,
+      "message": "Germany 2026 general EU Blue Card threshold is incorrect."
+    },
+    "soc": {
+      "exit": 1,
+      "message": "UK software-development mapping must use SOC 2134."
+    },
+    "state_version": {
+      "exit": 1,
+      "message": "Application state must use version 2.1.0 with cumulative status history."
+    },
+    "state_metric": {
+      "exit": 1,
+      "message": "Application state is missing funnel metric offers."
+    }
+  },
+  "validate_job_records": {
+    "valid": {
+      "Status": "PASS",
+      "Records": "1",
+      "Eligible": "1",
+      "RejectedOrHeld": "0",
+      "EligibleByCountry": "UK:1"
+    },
+    "schema": {
+      "exit": 1,
+      "message": "Job fixture-job must use schema_version 2.0.0."
+    },
+    "url": {
+      "exit": 1,
+      "message": "Job fixture-job has an invalid apply URL."
+    },
+    "posting": {
+      "exit": 1,
+      "message": "Eligible job fixture-job is not OPEN."
+    },
+    "quality": {
+      "exit": 1,
+      "message": "Eligible job fixture-job is not an exact requisition."
+    },
+    "family": {
+      "exit": 1,
+      "message": "Eligible job fixture-job is not an engineering target family."
+    },
+    "level": {
+      "exit": 1,
+      "message": "Eligible job fixture-job has a non-target seniority classification."
+    },
+    "requisition": {
+      "exit": 1,
+      "message": "Eligible job fixture-job has no stable requisition_id."
+    },
+    "description": {
+      "exit": 1,
+      "message": "Eligible job fixture-job has no exact posting description."
+    },
+    "hard": {
+      "exit": 1,
+      "message": "Eligible job fixture-job has a hard disqualifier."
+    },
+    "timestamp": {
+      "exit": 1,
+      "message": "Eligible job fixture-job has an invalid last_checked_at timestamp."
+    },
+    "audit": {
+      "exit": 1,
+      "message": "Eligible job fixture-job does not have an OPEN audit result."
+    },
+    "gate": {
+      "exit": 1,
+      "message": "Eligible job fixture-job fails eligibility gate visa_sponsorship."
+    },
+    "sponsorship": {
+      "exit": 1,
+      "message": "Eligible job fixture-job has ineligible sponsorship status UNKNOWN."
+    },
+    "capability": {
+      "exit": 1,
+      "message": "Eligible job fixture-job lacks verified legal-employer sponsor capability."
+    },
+    "visa": {
+      "exit": 1,
+      "message": "ROLE_CONFIRMED job fixture-job lacks confirmed visa sponsorship."
+    },
+    "evidence": {
+      "exit": 1,
+      "message": "Eligible job fixture-job lacks official legal-employer capability evidence."
+    },
+    "components": {
+      "exit": 1,
+      "message": "Job fixture-job is missing fit component"
+    },
+    "score": {
+      "exit": 1,
+      "message": "Job fixture-job has a fit score outside 0-100."
+    }
+  }
+}

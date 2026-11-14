@@ -1,0 +1,12 @@
+usage: maintain_job_state.py [-h] (--backup [DIRECTORY] | --check |
+                             --restore SNAPSHOT) [--report FILE]
+
+Back up, restore, or audit local registry and application state.
+
+options:
+  -h, --help            show this help message and exit
+  --backup [DIRECTORY]  Create a local state backup
+  --check               Write a read-only reconciliation report
+  --restore SNAPSHOT    Restore a verified snapshot after creating a safety
+                        backup
+  --report FILE         Report output path for --check (defaults to stdout)

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "verified_leads.schema.json",
+  "title": "Exact Posting Lead Import",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["company", "title", "exact_apply_url", "description_text"],
+    "properties": {
+      "company": {"type": "string", "minLength": 1},
+      "legal_employer_name": {"type": ["string", "null"]},
+      "requisition_id": {"type": ["string", "null"]},
+      "title": {"type": "string", "minLength": 1},
+      "location": {"type": ["string", "null"]},
+      "exact_apply_url": {"type": "string", "format": "uri"},
+      "description_text": {"type": "string", "minLength": 1},
+      "posted_at": {"type": ["string", "null"], "format": "date"},
+      "salary": {"type": ["object", "null"]},
+      "source_name": {"type": "string"},
+      "employer_capability_evidence": {
+        "type": "object",
+        "properties": {
+          "verified": {"type": "boolean"},
+          "source_url": {"type": "string", "format": "uri"},
+          "source_type": {"type": "string"}
+        }
+      }
+    }
+  }
+}
