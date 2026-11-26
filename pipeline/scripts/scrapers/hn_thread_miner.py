@@ -22,7 +22,7 @@ from typing import Any
 HN_ALGOLIA_ITEM_URL = "https://hn.algolia.com/api/v1/items/{item_id}"
 HN_ALGOLIA_SEARCH_URL = "https://hn.algolia.com/api/v1/search_by_date?query=Ask%20HN%3A%20Who%20is%20hiring%3F&tags=story&hitsPerPage=10"
 HN_FIREBASE_ITEM_URL = "https://hacker-news.firebaseio.com/v0/item/{item_id}.json"
-USER_AGENT = "ForeignJobSearch/2.0 (+evidence-driven remote research)"
+USER_AGENT = "JobSearch/2.0 (+evidence-driven remote research)"
 
 
 def fetch_hn_thread(item_id: str | int = 49522897) -> dict[str, Any] | None:

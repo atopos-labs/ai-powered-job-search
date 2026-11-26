@@ -77,7 +77,7 @@ def role_audit_path(country_code: str, audit_id: Optional[str] = None) -> Path:
     safe_id = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in (audit_id or ""))
     safe_id = safe_id.strip("._-") or uuid.uuid4().hex[:10]
     country = "".join(ch for ch in (country_code or "UNK").upper() if ch.isalnum()) or "UNK"
-    return runtime_pipeline() / "data" / "audits" / f"{country}_{safe_id}_role_decisions.jsonl"
+    return runtime_pipeline() / "searches" / "audits" / f"{country}_{safe_id}_role_decisions.jsonl"
 
 
 def initialize_role_audit(path: Path) -> None:

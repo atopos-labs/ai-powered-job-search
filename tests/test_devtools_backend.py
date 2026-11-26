@@ -62,4 +62,4 @@ def test_stale_profile_selection_is_rejected_before_operation_creation(tmp_path)
     )
     with pytest.raises(ValueError, match="Reload the extension"):
         service(tmp_path).accept_operation("fixture-pairing", request)
-    assert not (tmp_path / "state/chrome_extension_operations.json").exists()
+    assert not (tmp_path / "applications/chrome_extension_operations.json").exists()

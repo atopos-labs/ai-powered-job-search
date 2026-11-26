@@ -58,7 +58,7 @@ class SearchDiffService:
         self.root = root
         self.job_repository = job_repository
         self.roles_loader = roles_loader
-        self.cursors_file = root / "state" / "search_review_cursors.json"
+        self.cursors_file = root / "searches" / "search_review_cursors.json"
 
     def _read_cursors(self) -> Dict[str, Dict[str, Any]]:
         cursors = read_collection(self.cursors_file, "cursors", dict, "search review cursors")

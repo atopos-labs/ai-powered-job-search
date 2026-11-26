@@ -38,7 +38,7 @@ class DiscoveryRunStateTests(IsolatedTestCase):
             "run_metrics": {"request_limit_per_source": 50, "saved_count": 3},
             "secret": "must not persist",
         })
-        event_file = self.pipeline_root / "state" / "discovery_runs" / "run-1.jsonl"
+        event_file = self.pipeline_root / "searches" / "history" / "run-1.jsonl"
         with event_file.open("a", encoding="utf-8") as handle:
             handle.write('{"torn":')
 
@@ -47,11 +47,11 @@ class DiscoveryRunStateTests(IsolatedTestCase):
         self.assertEqual(restored[0]["status"], "RUNNING")
         self.assertEqual([event["_sse_id"] for event in restored[0]["events"]], [1, 2])
         self.assertEqual(restored[0]["run_metrics"], {"request_limit_per_source": 50, "saved_count": 3})
-        metadata_file = self.pipeline_root / "state" / "discovery_runs" / "run-1.json"
+        metadata_file = self.pipeline_root / "searches" / "history" / "run-1.json"
         self.assertNotIn("secret", json.loads(metadata_file.read_text(encoding="utf-8")))
 
     def test_startup_marks_stale_active_run_interrupted_and_persists_terminal_event(self):
-        batch_path = self.pipeline_root / "data" / "jobs" / "uk_jobs_2026-10-09_run1.json"
+        batch_path = self.pipeline_root / "jobs" / "uk_jobs_2026-10-09_run1.json"
         batch_path.parent.mkdir(parents=True, exist_ok=True)
         batch_bytes = b'[{"job_id":"saved-role"}]\n'
         batch_path.write_bytes(batch_bytes)

@@ -8,7 +8,7 @@ catalogs were included. No software licence was invented.
 | Assumption | Replacement |
 | --- | --- |
 | Private config/resume exists on first run | `workspace_runtime.py` initializes blank valid local state; `WorkspaceSetup.jsx` offers optional setup |
-| Source folder is also the user's state folder | Dedicated `.workspace` or `JOB_SEARCH_DATA_ROOT`; all active pipeline state paths use the runtime root |
+| Source folder is also the user's state folder | Dedicated `workspace/` or `JOB_SEARCH_DATA_ROOT`; all active pipeline state paths use the runtime root |
 | Senior candidate with a fixed employer advantage | Neutral seniority defaults; configured target levels and explicit `employer_channels` |
 | Every search needs sponsorship | Country-specific authorization and sponsorship context in construction and re-audit paths |
 | Missing boolean means no; missing notice means zero | Nullable preferences and screening defaults; unsupported facts remain unknown |
@@ -66,3 +66,19 @@ Release verification (15 November 2026):
 Detailed test output, review diffs and temporary browser tools stay in ignored local
 test directories. Automated privacy scanning is evidence, not a guarantee against
 every possible form of sensitive data; a public release needs a separate review.
+
+## Folder layout upgrade
+
+The runtime now uses the flat layout documented in [FOLDER_STRUCTURE.md](FOLDER_STRUCTURE.md).
+Launch/setup/privacy helpers moved into `scripts/`; three top-level batch entry
+points start the app, start the demo and stop owned servers. Existing runtime
+files are copied into the new layout with SHA-256 verified private backups.
+No `legacy-private` directory is created.
+
+Layout-upgrade verification: the complete Python suite reports **889 passed,
+1 failed, 2 skipped**, plus 172 passing subtests. The remaining failure is the
+unchanged Windows Job Object integration limitation recorded above. Frontend
+checks report **32 passed**; lint and production build succeed with the existing
+React warnings. Migration tests cover hash-verified backups, unchanged source
+files, destination conflicts, automatic upgrade, pending transactions and refusal
+to start an interrupted migration. Fresh users still receive blank local state.

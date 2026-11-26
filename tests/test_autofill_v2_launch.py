@@ -280,7 +280,7 @@ class PreflightCacheTests(unittest.IsolatedAsyncioTestCase):
     async def test_the_cache_lives_outside_version_control(self):
         path = self.service._preflight_cache_path()
         self.assertEqual(path.name, af.PREFLIGHT_CACHE_FILENAME)
-        self.assertEqual(path.parent.name, "state")
+        self.assertEqual(path.parent.name, "applications")
 
 
 class FormCompletionPromptTests(unittest.TestCase):
@@ -377,7 +377,7 @@ class CodexV2PromptTests(unittest.TestCase):
         self.prompt = self.service._codex_v2_prompt(
             "https://jobs.example.test/roles/123",
             self.service.pipeline_root / "config" / "candidate_profile.json",
-            self.service.pipeline_root / "resume" / "Resume.pdf",
+            self.service.pipeline_root / "resumes" / "Resume.pdf",
         )
 
     def test_every_safety_rule_survives(self):

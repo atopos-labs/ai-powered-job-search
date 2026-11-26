@@ -1,6 +1,6 @@
 param(
     [string]$WorkspaceRoot = (Split-Path -Parent $PSScriptRoot),
-    [string]$JobFile = 'data\jobs\active_jobs_2026-09-19.json'
+    [string]$JobFile = 'jobs\active_jobs_2026-09-19.json'
 )
 
 $ErrorActionPreference = 'Stop'

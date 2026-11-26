@@ -38,12 +38,12 @@ class ApplicationPreparationSessionTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.tempdir = tempfile.TemporaryDirectory()
         self.pipeline_root = Path(self.tempdir.name)
-        (self.pipeline_root / "state").mkdir(parents=True, exist_ok=True)
+        (self.pipeline_root / "applications").mkdir(parents=True, exist_ok=True)
         (self.pipeline_root / "config").mkdir(parents=True, exist_ok=True)
-        (self.pipeline_root / "data" / "audits").mkdir(parents=True, exist_ok=True)
-        (self.pipeline_root / "resume").mkdir(parents=True, exist_ok=True)
+        (self.pipeline_root / "searches" / "audits").mkdir(parents=True, exist_ok=True)
+        (self.pipeline_root / "resumes").mkdir(parents=True, exist_ok=True)
 
-        self.resume_file = self.pipeline_root / "resume" / "Resume.pdf"
+        self.resume_file = self.pipeline_root / "resumes" / "Resume.pdf"
         self.resume_file.write_bytes(b"%PDF-1.4 Fake resume content for testing purposes only")
 
         self.store = ApplicationPreparationStateStore(self.pipeline_root, pipeline_api)
@@ -118,7 +118,7 @@ class ApplicationPreparationSessionTests(unittest.IsolatedAsyncioTestCase):
         self.store.update(session_id, "REVIEW_REQUIRED")
 
         # Read the raw ledger file directly from disk
-        ledger_path = self.pipeline_root / "state" / "application_preparation_sessions.json"
+        ledger_path = self.pipeline_root / "applications" / "application_preparation_sessions.json"
         raw_text = ledger_path.read_text(encoding="utf-8")
         raw_json = json.loads(raw_text)
 

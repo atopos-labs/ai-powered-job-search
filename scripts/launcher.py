@@ -11,7 +11,7 @@ from pathlib import Path
 import shutil
 import sys
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipeline/scripts"))
 
 
@@ -20,7 +20,7 @@ def seed_demo(pipeline: Path) -> None:
     from backend.schemas import ManualJobImportRequest
     from backend.services.manual_job_import import ManualJobImportService
     import job_pipeline as api
-    marker = pipeline.parent / "fictional-demo.json"
+    marker = pipeline / "fictional-demo.json"
     if marker.exists():
         if json.loads(marker.read_text()) != {"fictional": True, "version": 1}:
             raise RuntimeError("Demo marker is invalid; refusing to overwrite state.")
@@ -70,8 +70,8 @@ def seed_demo(pipeline: Path) -> None:
 
 
 def reset_demo() -> None:
-    target = (ROOT / ".demo-workspace").resolve()
-    if target != ROOT / ".demo-workspace" or not target.is_relative_to(ROOT):
+    target = (ROOT / "demo-workspace").resolve()
+    if target != ROOT / "demo-workspace" or not target.is_relative_to(ROOT):
         raise RuntimeError("Unsafe demo directory; refusing cleanup.")
     if not target.exists():
         return
@@ -95,7 +95,7 @@ def main() -> None:
         print("Dedicated fictional demo removed.")
         return
     if args.demo:
-        demo_root = ROOT / ".demo-workspace"
+        demo_root = ROOT / "demo-workspace"
         if demo_root.resolve() != demo_root or any(
             item.is_symlink() or item.is_junction() for item in [demo_root, *demo_root.rglob("*")]
         ):
@@ -109,7 +109,7 @@ def main() -> None:
     pipeline = initialize_workspace()
     if args.demo:
         seed_demo(pipeline)
-    print("Job Search Workspace" + (" · Fictional offline demo; external actions disabled." if args.demo else " · Local workspace."))
+    print("Job Search" + (" · Fictional offline demo; external actions disabled." if args.demo else " · Local workspace."))
     if args.init:
         return
     if not (ROOT / "frontend/dist/index.html").exists():

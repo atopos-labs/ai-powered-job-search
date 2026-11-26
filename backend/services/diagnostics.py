@@ -191,7 +191,7 @@ def create_diagnostic_bundle(
 
     # 3. Recent sanitized audit records
     recent_audits = []
-    audits_dir = pipeline_root / "data" / "audits"
+    audits_dir = pipeline_root / "searches" / "audits"
     if audits_dir.is_dir():
         for audit_file in sorted(audits_dir.glob("*.jsonl"), reverse=True)[:3]:
             try:
@@ -205,7 +205,7 @@ def create_diagnostic_bundle(
 
     # 4. Preparation sessions summary
     recent_sessions = []
-    prep_path = pipeline_root / "state" / "application_preparation_sessions.json"
+    prep_path = pipeline_root / "applications" / "application_preparation_sessions.json"
     if prep_path.is_file():
         try:
             prep_data = json.loads(prep_path.read_text(encoding="utf-8"))
@@ -235,7 +235,7 @@ def prune_diagnostic_artifacts(
 ) -> dict[str, int]:
     """Clean up local audit files, stderr captures, and screenshot artifacts older than max_age_days."""
     pipeline_root = Path(pipeline_root)
-    audits_dir = pipeline_root / "data" / "audits"
+    audits_dir = pipeline_root / "searches" / "audits"
     if not audits_dir.is_dir():
         return {"pruned_files": 0, "freed_bytes": 0}
 

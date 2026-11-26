@@ -13,9 +13,9 @@ class StateMaintenanceTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.base = Path(self.temporary.name)
         self.pipeline = self.base / "pipeline"
-        self.registry_path = self.pipeline / "data" / "registry" / "jobs.json"
-        self.ledger_path = self.pipeline / "state" / "application_checkpoints.json"
-        self.batch_path = self.pipeline / "data" / "jobs" / "uk_jobs_2026-10-09.json"
+        self.registry_path = self.pipeline / "jobs" / "registry" / "jobs.json"
+        self.ledger_path = self.pipeline / "applications" / "application_checkpoints.json"
+        self.batch_path = self.pipeline / "jobs" / "uk_jobs_2026-10-09.json"
         self.record = {"job_id": "job-1", "canonical_key": "company|role|london"}
         self._write_state()
 
@@ -35,7 +35,7 @@ class StateMaintenanceTests(unittest.TestCase):
         create_backup(self.pipeline, snapshot)
         self.registry_path.write_text(json.dumps({"records": {}}), encoding="utf-8")
         self.ledger_path.write_text(json.dumps({"applications": {"orphan-job": {"status": "SUBMITTED", "history": [{"status": "SUBMITTED"}]}}}), encoding="utf-8")
-        extra_batch = self.pipeline / "data" / "jobs" / "uk_jobs_2026-10-10.json"
+        extra_batch = self.pipeline / "jobs" / "uk_jobs_2026-10-10.json"
         extra_batch.write_text(json.dumps([{"job_id": "later-job"}]), encoding="utf-8")
 
         result = restore_backup(self.pipeline, snapshot, self.base / "safety-backup")
@@ -45,8 +45,8 @@ class StateMaintenanceTests(unittest.TestCase):
         self.assertEqual(history, [{"status": "SHORTLISTED"}])
         self.assertEqual(json.loads(self.batch_path.read_text(encoding="utf-8"))[0]["job_id"], "job-1")
         self.assertFalse(extra_batch.exists())
-        self.assertIn("data/jobs/uk_jobs_2026-10-10.json", [item["path"] for item in json.loads((self.base / "safety-backup" / "manifest.json").read_text())["files"]])
-        self.assertEqual(result["removed_from_live_state"], ["data/jobs/uk_jobs_2026-10-10.json"])
+        self.assertIn("jobs/uk_jobs_2026-10-10.json", [item["path"] for item in json.loads((self.base / "safety-backup" / "manifest.json").read_text())["files"]])
+        self.assertEqual(result["removed_from_live_state"], ["jobs/uk_jobs_2026-10-10.json"])
 
     def test_reconciliation_identifies_role_mismatch_without_modification(self):
         registry = json.loads(self.registry_path.read_text(encoding="utf-8"))
@@ -70,7 +70,7 @@ class StateMaintenanceTests(unittest.TestCase):
         create_backup(self.pipeline, snapshot)
         self.registry_path.write_text(json.dumps({"records": {"live": {"job_id": "live"}}}), encoding="utf-8")
         original = self.registry_path.read_bytes()
-        (snapshot / "data" / "registry" / "jobs.json").write_text("{}", encoding="utf-8")
+        (snapshot / "jobs" / "registry" / "jobs.json").write_text("{}", encoding="utf-8")
 
         with self.assertRaises(ValueError):
             restore_backup(self.pipeline, snapshot, self.base / "unused-safety-backup")

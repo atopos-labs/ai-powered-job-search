@@ -229,7 +229,7 @@ class ConfigurationService:
     def __init__(self, pipeline_root: Path):
         self.pipeline_root = Path(pipeline_root)
         self.config_dir = self.pipeline_root / "config"
-        self.schema_dir = self.pipeline_root / "schemas"
+        self.schema_dir = Path(__file__).resolve().parents[2] / "pipeline" / "schemas"
         self.settings_path = self.config_dir / "mission_control_settings.json"
         self.secrets_path = self.config_dir / "secrets.local.json"
 

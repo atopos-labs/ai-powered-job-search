@@ -456,7 +456,7 @@ for (const id of ['pipeline-link', 'settings-link']) $(id).addEventListener('cli
     await chrome.tabs.create({url: $(id).href, active: true});
     window.close();
   } catch (error) {
-    feedback(`Could not open Job Search Workspace: ${error.message}`);
+    feedback(`Could not open Job Search: ${error.message}`);
   }
 });
 

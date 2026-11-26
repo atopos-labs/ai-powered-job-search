@@ -107,7 +107,7 @@ class JsonFileTransactionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             first = root / "data" / "one.json"
-            second = root / "state" / "two.json"
+            second = root / "applications" / "two.json"
             write_json(first, {"value": "before-one"})
             write_json(second, {"value": "before-two"})
             original_write = job_pipeline.write_json
@@ -130,12 +130,12 @@ class JsonFileTransactionTests(unittest.TestCase):
                     )
             self.assertEqual(read_json(first)["value"], "after-one")
             self.assertEqual(read_json(second)["value"], "before-two")
-            self.assertEqual(len(list((root / "state" / "transactions").glob("*.pending.json"))), 1)
+            self.assertEqual(len(list((root / ".internal" / "transactions").glob("*.pending.json"))), 1)
 
             self.assertEqual(job_pipeline.recover_json_transactions(root), 1)
             self.assertEqual(read_json(first)["value"], "after-one")
             self.assertEqual(read_json(second)["value"], "after-two")
-            self.assertEqual(list((root / "state" / "transactions").glob("*.pending.json")), [])
+            self.assertEqual(list((root / ".internal" / "transactions").glob("*.pending.json")), [])
 
 
 if __name__ == "__main__":

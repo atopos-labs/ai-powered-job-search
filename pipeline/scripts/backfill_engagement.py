@@ -52,7 +52,7 @@ def _command(
 ) -> int:
 
     slug = country.lower()
-    jobs_dir = runtime_pipeline() / "data" / "jobs"
+    jobs_dir = runtime_pipeline() / "jobs"
     files = sorted(jobs_dir.glob(f"{slug}_jobs_*.json"))
     if not files:
         print(f"[BACKFILL] No batch files for {country}.")

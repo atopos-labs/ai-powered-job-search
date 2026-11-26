@@ -169,7 +169,7 @@ def _build_imported_role_audit(record: Dict[str, Any], metadata: Dict[str, Any])
     profile = load_candidate_profile(PIPELINE_ROOT / "config")
     policy = read_json(PIPELINE_ROOT / "config" / "search_policy.json")
     visa_rules = read_json(PIPELINE_ROOT / "config" / "visa_rules.json")
-    sponsor_names, sponsor_source = load_uk_sponsors(PIPELINE_ROOT / "data" / "evidence")
+    sponsor_names, sponsor_source = load_uk_sponsors(PIPELINE_ROOT / "jobs" / "evidence")
     company = str(metadata.get("company") or record.get("company") or "").strip()
     legal_candidate = str(record.get("legal_employer_name") or (company if not metadata.get("company_inferred") else "") or "").strip()
     legal_verified = bool(legal_candidate and normalize_entity_name(legal_candidate) in sponsor_names)
@@ -248,7 +248,7 @@ imported_role_verification_service = ImportedRoleVerificationService(
 )
 
 app = FastAPI(
-    title="Job Search Workspace API",
+    title="Job Search API",
     description="Single-user local job search and application tracking",
     version="1.0.0",
 )
@@ -579,7 +579,7 @@ def get_country_batches(country_code: str) -> Dict[str, Any]:
         "REMOTE": {
             "name": "Global Remote",
             "flag": "🌐",
-            "visa_type": "Foreign Contractor / Overseas EOR",
+            "visa_type": "Contractor / EOR",
             "description": "Remote roles evaluated against your configured residence and authorization.",
         },
     }
@@ -630,8 +630,8 @@ def get_country_batches(country_code: str) -> Dict[str, Any]:
 
             prompt_used = f"High-scale backend distributed systems with {country_code.upper()} visa sponsorship"
             manifest_candidates = [
-                PIPELINE_ROOT / "data" / "runs" / f"{country_slug}_{batch_key}_discovery.json",
-                PIPELINE_ROOT / "data" / "runs" / f"{country_slug}_{date_str}_discovery.json",
+                PIPELINE_ROOT / "searches" / "runs" / f"{country_slug}_{batch_key}_discovery.json",
+                PIPELINE_ROOT / "searches" / "runs" / f"{country_slug}_{date_str}_discovery.json",
             ]
             for run_manifest in manifest_candidates:
                 if run_manifest.exists():
@@ -684,7 +684,7 @@ def get_country_batches(country_code: str) -> Dict[str, Any]:
             d["display_label"] = f"{d['display_label']} (Run 1)"
 
     if not dates_dict:
-        registry = load_registry(PIPELINE_ROOT / "data" / "registry" / "jobs.json")
+        registry = load_registry(PIPELINE_ROOT / "jobs" / "registry" / "jobs.json")
         recs = registry_records(registry, country_code)
         if country_code.upper() != "REMOTE":
             recs = _scope_records_by_country(recs, country_code)
@@ -769,7 +769,7 @@ def health_check() -> Dict[str, str]:
 def workspace_information() -> Dict[str, Any]:
     profile = configuration_service.load()["candidate_profile"]
     completed = profile.get("candidate", {}).get("search_preferences", {}).get("setup_completed") is True
-    return {"product": "Job Search Workspace", "demo": is_demo(), "setup_required": not completed,
+    return {"product": "Job Search", "demo": is_demo(), "setup_required": not completed,
             "local_first": True, "automatic_submission": False}
 
 
@@ -841,9 +841,9 @@ def _resolve_candidate_resume() -> tuple[Path | None, bool]:
 
     Returns (path, is_default_location).
     Checks candidate_profile identity.resume_path if set and valid,
-    then falls back to pipeline/resume/Resume.pdf or any recent .pdf in pipeline/resume/.
+    then falls back to resumes/Resume.pdf or any recent .pdf in resumes/.
     """
-    resume_dir = (PIPELINE_ROOT / "resume").resolve()
+    resume_dir = (PIPELINE_ROOT / "resumes").resolve()
     try:
         docs = configuration_service.load()
         cand = docs.get("candidate_profile", {}).get("candidate", {})
@@ -852,7 +852,8 @@ def _resolve_candidate_resume() -> tuple[Path | None, bool]:
             p = Path(custom_path_str)
             if not p.is_absolute():
                 if p.parts and p.parts[0] == "pipeline":
-                    p = (ROOT / p).resolve()
+                    from pipeline.scripts.workspace_migration import mapped_relative
+                    p = (PIPELINE_ROOT / mapped_relative(p.as_posix().removeprefix("pipeline/"))).resolve()
                 else:
                     p = (PIPELINE_ROOT / p).resolve()
             if p.is_file() and p.suffix.lower() == ".pdf":
@@ -917,7 +918,7 @@ def _save_resume_pdf(data: bytes, filename: Optional[str], *, source_label: Opti
         )
         raise HTTPException(status_code=400, detail=detail)
 
-    resume_dir = PIPELINE_ROOT / "resume"
+    resume_dir = PIPELINE_ROOT / "resumes"
     resume_dir.mkdir(parents=True, exist_ok=True)
 
     clean_name = re.sub(r"[^\w\-.]", "_", Path(filename).name) if filename else "Resume.pdf"
@@ -939,7 +940,7 @@ def _save_resume_pdf(data: bytes, filename: Optional[str], *, source_label: Opti
         docs = configuration_service.load()
         cand = docs.setdefault("candidate_profile", {}).setdefault("candidate", {})
         ident = cand.setdefault("identity", {})
-        ident["resume_path"] = f"pipeline/resume/{clean_name}"
+        ident["resume_path"] = f"resumes/{clean_name}"
         configuration_service.save(docs)
     except Exception as exc:
         logging.warning("Could not persist resume_path to candidate_profile.json: %s", exc)
@@ -949,24 +950,24 @@ def _save_resume_pdf(data: bytes, filename: Optional[str], *, source_label: Opti
     return {
         "exists": True,
         "filename": clean_name,
-        "path": f"pipeline/resume/{clean_name}",
+        "path": f"resumes/{clean_name}",
         "absolute_path": str(named_target),
-        "destination_folder": "pipeline/resume/",
+        "destination_folder": "resumes/",
         "size_bytes": stat.st_size,
         "size_formatted": _format_file_size(stat.st_size),
         "updated_at": mtime,
         "is_default": True,
         "message": (
-            f"Resume copied to application folder: pipeline/resume/{clean_name}"
+            f"Resume copied to application folder: resumes/{clean_name}"
             if source_label is None else
-            f"Copied from {source_label} to application folder: pipeline/resume/{clean_name}"
+            f"Copied from {source_label} to application folder: resumes/{clean_name}"
         ),
     }
 
 
 @dashboard_router.post("/candidate/resume")
 async def upload_candidate_resume(request: Request, filename: Optional[str] = Query(None)) -> Dict[str, Any]:
-    """Upload/drag-and-drop a candidate resume PDF. Copies it to pipeline/resume/ in the app workspace."""
+    """Upload/drag-and-drop a candidate resume PDF. Copies it to resumes/ in the app workspace."""
     content_type = request.headers.get("content-type", "").lower()
 
     if "application/json" in content_type:
@@ -992,7 +993,7 @@ async def upload_candidate_resume(request: Request, filename: Optional[str] = Qu
 
 @dashboard_router.post("/candidate/resume/copy-local")
 async def copy_local_candidate_resume(request: Request) -> Dict[str, Any]:
-    """Copy an external resume PDF from another folder (e.g. Downloads) into pipeline/resume/ inside the application."""
+    """Copy an external resume PDF from another folder (e.g. Downloads) into resumes/ inside the application."""
     try:
         payload = await request.json()
     except Exception:
@@ -1033,7 +1034,7 @@ def download_candidate_resume() -> FileResponse:
 @dashboard_router.delete("/candidate/resume")
 def delete_candidate_resume() -> Dict[str, Any]:
     """Delete uploaded resume files from pipeline/resume and reset candidate resume_path."""
-    resume_dir = PIPELINE_ROOT / "resume"
+    resume_dir = PIPELINE_ROOT / "resumes"
     if resume_dir.exists():
         for f in resume_dir.glob("*.pdf"):
             try:
@@ -1880,7 +1881,7 @@ def get_deduped_view(
     """On-demand deduplicated view across ALL dated batches for a country.
 
     Newest record wins per canonical_key. No files are written; computed live
-    from pipeline/data/jobs/{slug}_jobs_*.json via job_pipeline.build_deduped_view.
+    from jobs/{slug}_jobs_*.json via job_pipeline.build_deduped_view.
     Delta labels: NEW, CARRIED, RESCORED, REOPENED, REPOSTED, CLOSED, DROPPED_FROM_LATEST.
 
     With fuzzy=true, a Jev pair-verdict pass additionally collapses reposts
@@ -2084,13 +2085,13 @@ def get_job(job_id: str, country: Optional[str] = None) -> Dict[str, Any]:
     raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found")
 
 
-@with_json_locks(lambda *args, **kwargs: [PIPELINE_ROOT / "data" / "registry" / "jobs.json"])
+@with_json_locks(lambda *args, **kwargs: [PIPELINE_ROOT / "jobs" / "registry" / "jobs.json"])
 def _persist_rechecked_job(job: Dict[str, Any], original_checked_at: Optional[str]) -> None:
     job_id = str(job.get("job_id") or "")
     country_slug = str(job.get("country_code") or "UK").lower()
     persisted_fields = ("audit", "last_checked_at", "posting_status", "application_eligible", "hard_disqualifiers", "decision_history")
     update = {field: job[field] for field in persisted_fields if field in job}
-    jobs_dir = PIPELINE_ROOT / "data" / "jobs"
+    jobs_dir = PIPELINE_ROOT / "jobs"
     selected_file: Optional[Path] = None
     selected_records: Optional[list[dict[str, Any]]] = None
     fallback: tuple[Path, list[dict[str, Any]]] | None = None
@@ -2126,7 +2127,7 @@ def _persist_rechecked_job(job: Dict[str, Any], original_checked_at: Optional[st
         except Exception:
             logging.getLogger(__name__).warning("Could not persist posting recheck to %s.", selected_file.name)
 
-    registry_path = PIPELINE_ROOT / "data" / "registry" / "jobs.json"
+    registry_path = PIPELINE_ROOT / "jobs" / "registry" / "jobs.json"
     if registry_path.exists():
         try:
             registry = load_registry(registry_path)
@@ -2776,10 +2777,10 @@ def get_application_tracking(job_id: str, country: Optional[str] = None) -> Dict
 
 @jobs_router.patch("/applications/{job_id}/events/correction")
 @with_json_locks(lambda *args, **kwargs: [
-    PIPELINE_ROOT / "state" / "transactions" / "transaction-gate",
+    PIPELINE_ROOT / ".internal" / "transactions" / "transaction-gate",
     job_repository.checkpoints_path,
-    PIPELINE_ROOT / "data" / "registry" / "jobs.json",
-    *(PIPELINE_ROOT / "data" / "jobs").glob("*.json"),
+    PIPELINE_ROOT / "jobs" / "registry" / "jobs.json",
+    *(PIPELINE_ROOT / "jobs").glob("*.json"),
 ])
 def correct_application_event(
     job_id: str, req: CorrectApplicationEventRequest, country: Optional[str] = None,
@@ -2861,7 +2862,7 @@ def correct_application_event(
     checkpoints["funnel_metrics"] = _compute_funnel_metrics(applications)
 
     updates: dict[Path, Any] = {checkpoints_path: checkpoints}
-    registry_path = PIPELINE_ROOT / "data" / "registry" / "jobs.json"
+    registry_path = PIPELINE_ROOT / "jobs" / "registry" / "jobs.json"
     if registry_path.exists():
         registry = load_registry(registry_path)
         for record in registry.get("records", {}).values():
@@ -2883,7 +2884,7 @@ def correct_application_event(
                 updates[registry_path] = registry
                 break
 
-    jobs_dir = PIPELINE_ROOT / "data" / "jobs"
+    jobs_dir = PIPELINE_ROOT / "jobs"
     for batch_path in jobs_dir.glob("*.json") if jobs_dir.exists() else []:
         try:
             records = read_json(batch_path)
@@ -2917,7 +2918,7 @@ def correct_application_event(
 
 @jobs_router.post("/applications/{job_id}/responses")
 @with_json_locks(lambda *args, **kwargs: [
-    PIPELINE_ROOT / "state" / "transactions" / "transaction-gate",
+    PIPELINE_ROOT / ".internal" / "transactions" / "transaction-gate",
     job_repository.checkpoints_path,
 ])
 def record_recruiter_response(job_id: str, req: RecordRecruiterResponseRequest) -> Dict[str, Any]:
@@ -2968,7 +2969,7 @@ def record_recruiter_response(job_id: str, req: RecordRecruiterResponseRequest) 
 
 @jobs_router.patch("/applications/{job_id}/responses/{event_id}/correction")
 @with_json_locks(lambda *args, **kwargs: [
-    PIPELINE_ROOT / "state" / "transactions" / "transaction-gate",
+    PIPELINE_ROOT / ".internal" / "transactions" / "transaction-gate",
     job_repository.checkpoints_path,
 ])
 def correct_recruiter_response(
@@ -3173,10 +3174,10 @@ def update_job_disposition(job_id: str, req: UpdateRoleDispositionRequest) -> Di
 
 @jobs_router.patch("/jobs/{job_id}/status")
 @with_json_locks(lambda *args, **kwargs: [
-    PIPELINE_ROOT / "state" / "transactions" / "transaction-gate",
+    PIPELINE_ROOT / ".internal" / "transactions" / "transaction-gate",
     job_repository.checkpoints_path,
-    PIPELINE_ROOT / "data" / "registry" / "jobs.json",
-    *(PIPELINE_ROOT / "data" / "jobs").glob("*.json"),
+    PIPELINE_ROOT / "jobs" / "registry" / "jobs.json",
+    *(PIPELINE_ROOT / "jobs").glob("*.json"),
 ])
 def update_job_status(job_id: str, req: UpdateStatusRequest, country: str = "UK") -> Dict[str, Any]:
     checkpoints_path = job_repository.checkpoints_path
@@ -3281,7 +3282,7 @@ def update_job_status(job_id: str, req: UpdateStatusRequest, country: str = "UK"
     # Prepare the canonical ledger, registry and matching dated snapshots as
     # one recoverable transaction. A startup/retry replays its durable journal.
     transaction_updates: dict[Path, Any] = {checkpoints_path: checkpoints}
-    registry_path = PIPELINE_ROOT / "data" / "registry" / "jobs.json"
+    registry_path = PIPELINE_ROOT / "jobs" / "registry" / "jobs.json"
     if registry_path.exists():
         registry = load_registry(registry_path)
         for rec in registry.get("records", {}).values():
@@ -3301,8 +3302,8 @@ def update_job_status(job_id: str, req: UpdateStatusRequest, country: str = "UK"
                 transaction_updates[registry_path] = registry
                 break
 
-    # 2. Update dated job files in pipeline/data/jobs/
-    jobs_dir = PIPELINE_ROOT / "data" / "jobs"
+    # 2. Update dated job files in jobs/
+    jobs_dir = PIPELINE_ROOT / "jobs"
     if jobs_dir.exists():
         for job_file in jobs_dir.glob("*.json"):
             try:
@@ -4135,7 +4136,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
     run_browser_discovery = req.skill != "audit_job_urls" and req.use_jev_browser and engine_name != "direct"
     audit_id = f"{run_id}-{uuid.uuid4().hex[:8]}" if req.audit_rejections and not req.dry_run and req.skill != "audit_job_urls" else None
     role_audit_file = (
-        str(PIPELINE_ROOT / "data" / "audits" / f"{country_code}_{audit_id}_role_decisions.jsonl")
+        str(PIPELINE_ROOT / "searches" / "audits" / f"{country_code}_{audit_id}_role_decisions.jsonl")
         if audit_id else None
     )
 
@@ -4630,7 +4631,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                         logger.exception("Could not clean completed AGY session %s", conversation_id)
 
         try:
-            before_paths = set((PIPELINE_ROOT / "data/jobs").glob(f"{country_slug}_jobs_*.json"))
+            before_paths = set((PIPELINE_ROOT / "jobs").glob(f"{country_slug}_jobs_*.json"))
             code1, _ = await run_process(cmd_stage1)
             RUNS[run_id]["stage_outcomes"]["stage1"] = {
                 "status": "COMPLETED" if code1 == 0 else "PARTIAL" if code1 == 3 else "FAILED", "exit_code": code1,
@@ -4642,7 +4643,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 RUNS[run_id].update(outcome, completed_at=iso_now(), exit_code=code1)
                 publish({"type": "done", "text": f"[PROCESS_TERMINATED] Exit code: {code1}", "exit_code": code1, **outcome})
                 return
-            fresh = set((PIPELINE_ROOT / "data/jobs").glob(f"{country_slug}_jobs_*.json")) - before_paths
+            fresh = set((PIPELINE_ROOT / "jobs").glob(f"{country_slug}_jobs_*.json")) - before_paths
             target = max(fresh, key=lambda path: path.stat().st_mtime) if fresh else None
             records = discovery_results.read_batch(target, pipeline_api) if target is not None else []
             if target is not None and not req.dry_run:
@@ -4688,7 +4689,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             if RUNS[run_id].get("status") == "STOPPED":
                 return
             if target is None and evaluated and not req.dry_run:
-                target = pipeline_api.resolve_run_paths(PIPELINE_ROOT / "data/jobs", country_slug, today_str)["jobs_path"]
+                target = pipeline_api.resolve_run_paths(PIPELINE_ROOT / "jobs", country_slug, today_str)["jobs_path"]
             inspected_count = len(records)
             report_warnings = []
             ranked, saved_jobs_count = await asyncio.to_thread(
@@ -4796,7 +4797,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             RUNS[run_id]["saved_jobs"] = saved_jobs_count
             RUNS[run_id]["batch_key"] = batch_key
             RUNS[run_id]["exit_code"] = code
-            manifest_path = PIPELINE_ROOT / "data" / "runs" / f"{country_slug}_{batch_key}_discovery.json"
+            manifest_path = PIPELINE_ROOT / "searches" / "runs" / f"{country_slug}_{batch_key}_discovery.json"
             manifest_data = {
                 "run_id": run_id,
                 "country": country_code,

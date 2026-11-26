@@ -21,7 +21,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from typing import Any
 
-USER_AGENT = "ForeignJobSearch/2.0 (+evidence-driven remote research)"
+USER_AGENT = "JobSearch/2.0 (+evidence-driven remote research)"
 
 
 def _strip_tags(value: str | None) -> str:

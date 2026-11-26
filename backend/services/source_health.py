@@ -72,7 +72,7 @@ class SourceHealthService:
     def __init__(self, root: Path, job_repository: Any = None) -> None:
         self.root = root
         self.job_repository = job_repository
-        self.events_file = root / "state" / "source_health_events.json"
+        self.events_file = root / "searches" / "source_health_events.json"
 
     def _read_events(self) -> List[Dict[str, Any]]:
         return read_collection(self.events_file, "events", list, "source health events")

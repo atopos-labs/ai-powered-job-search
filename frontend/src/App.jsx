@@ -1148,7 +1148,7 @@ function Workspace() {
             <Group gap="sm" wrap="nowrap">
               <Burger opened={mobileNavOpened} onClick={mobileNav.toggle} hiddenFrom="sm" size="sm" aria-label="Toggle navigation" />
               <ThemeIcon size={30} radius="sm" variant="light" color="blue"><Compass size={17} /></ThemeIcon>
-              <Text fw={600} className="workspace-brand">Job Search Workspace</Text>
+              <Text fw={600} className="workspace-brand">Job Search</Text>
             </Group>
             <Group gap="xs" wrap="nowrap" justify="flex-end">
               <Button
@@ -1221,7 +1221,7 @@ function Workspace() {
             ))}
             <div className="workspace-nav-footer">
               <span className="workspace-avatar" aria-hidden="true">P</span>
-              <div><Text size="sm" fw={600}>Your job search</Text><Text size="xs" c="dimmed">Job Search Workspace</Text></div>
+              <div><Text size="sm" fw={600}>Your job search</Text><Text size="xs" c="dimmed">Job Search</Text></div>
             </div>
             <NavLink
               className="app-nav-link"

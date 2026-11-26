@@ -61,8 +61,8 @@ class ChromeExtensionService:
         self.autofill = autofill
         self.job_lookup = job_lookup
         self.launch_application = launch_application
-        self.pairings_path = self.pipeline_root / "state" / "chrome_extension_pairings.json"
-        self.operations_path = self.pipeline_root / "state" / "chrome_extension_operations.json"
+        self.pairings_path = self.pipeline_root / "applications" / "chrome_extension_pairings.json"
+        self.operations_path = self.pipeline_root / "applications" / "chrome_extension_operations.json"
         self._lock = threading.RLock()
         self._tasks: dict[str, asyncio.Task[Any]] = {}
         self._pair_attempts: dict[str, tuple[float, int]] = {}

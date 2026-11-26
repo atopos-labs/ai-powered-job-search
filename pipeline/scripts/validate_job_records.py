@@ -139,7 +139,7 @@ def validate_file(workspace_root: Path, job_file: str) -> dict:
             "EligibleByCountry": ", ".join(f"{name}:{count}" for name, count in (countries[key] for key in sorted(countries)))}
 
 
-def _command(workspace_root: str = typer.Option(str(ROOT)), job_file: str = typer.Option("data/jobs/active_jobs_2026-09-19.json")) -> int:
+def _command(workspace_root: str = typer.Option(str(ROOT)), job_file: str = typer.Option("jobs/active_jobs_2026-09-19.json")) -> int:
     return run(lambda: validate_file(Path(workspace_root), job_file))
 
 

@@ -70,7 +70,7 @@ def _command(
         md_file = Path(manifest["run_paths"]["report_path"])
     else:
         run_paths = jp.resolve_run_paths(
-            jobs_dir=runtime_pipeline() / "data" / "jobs",
+            jobs_dir=runtime_pipeline() / "jobs",
             country_slug="remote",
             date_str=today,
             reports_dir=REPORTS_DIR,

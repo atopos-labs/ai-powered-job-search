@@ -24,7 +24,7 @@ _METADATA_FIELDS = (
 
 class DiscoveryRunStateStore:
     def __init__(self, pipeline_root: Path) -> None:
-        self.root = pipeline_root / "state" / "discovery_runs"
+        self.root = pipeline_root / "searches" / "history"
 
     def _paths(self, run_id: str) -> tuple[Path, Path]:
         if not _RUN_ID.fullmatch(run_id):

@@ -32,8 +32,8 @@ class LocalDiagnosticsTests(IsolatedTestCase):
         super().setUp()
         self.pipeline_root = self.root
         (self.pipeline_root / "config").mkdir(parents=True, exist_ok=True)
-        (self.pipeline_root / "data" / "audits").mkdir(parents=True, exist_ok=True)
-        (self.pipeline_root / "state").mkdir(parents=True, exist_ok=True)
+        (self.pipeline_root / "searches" / "audits").mkdir(parents=True, exist_ok=True)
+        (self.pipeline_root / "applications").mkdir(parents=True, exist_ok=True)
 
     def test_readable_error_classes_and_correlation_ids(self) -> None:
         cid = "test-corr-1234"
@@ -99,7 +99,7 @@ class LocalDiagnosticsTests(IsolatedTestCase):
 
     def test_opt_in_diagnostic_bundle_generation(self) -> None:
         # Create a mock audit record
-        audits_file = self.pipeline_root / "data" / "audits" / "failures.jsonl"
+        audits_file = self.pipeline_root / "searches" / "audits" / "failures.jsonl"
         audits_file.write_text(json.dumps({"diagnostic_id": "d1", "code": "timeout"}) + "\n", encoding="utf-8")
 
         # Create a mock config file and a secrets file
@@ -116,7 +116,7 @@ class LocalDiagnosticsTests(IsolatedTestCase):
         self.assertEqual(1, len(bundle["recent_audits"]))
 
     def test_prune_diagnostic_artifacts_cleans_only_expired_files(self) -> None:
-        audits_dir = self.pipeline_root / "data" / "audits"
+        audits_dir = self.pipeline_root / "searches" / "audits"
 
         old_file = audits_dir / "old_audit.jsonl"
         old_file.write_text("old record", encoding="utf-8")

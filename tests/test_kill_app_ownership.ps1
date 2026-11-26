@@ -73,7 +73,7 @@ try {
     if (-not $PowerShellCommand) { $PowerShellCommand = Get-Command pwsh.exe -ErrorAction Stop }
     $PowerShell = $PowerShellCommand.Source
     $stopProcess = Start-Process -FilePath $PowerShell -ArgumentList @(
-        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ('"' + (Join-Path $Root "kill_app.ps1") + '"')
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ('"' + (Join-Path $Root "scripts/windows/kill_app.ps1") + '"')
     ) -Wait -PassThru -NoNewWindow
     if ($stopProcess.ExitCode -ne 0) { throw "The ownership-scoped stop script returned an error." }
 

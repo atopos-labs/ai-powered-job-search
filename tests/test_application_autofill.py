@@ -50,10 +50,10 @@ class ApplicationAutofillTests(unittest.IsolatedAsyncioTestCase):
     def test_mark_submitted_requires_confirmation_and_preserves_draft_history(self):
         with tempfile.TemporaryDirectory() as td:
             safe_root = Path(td)
-            (safe_root / "state").mkdir(parents=True, exist_ok=True)
+            (safe_root / "applications").mkdir(parents=True, exist_ok=True)
 
             class InMemoryRepository:
-                checkpoints_path = safe_root / "state" / "application_checkpoints.json"
+                checkpoints_path = safe_root / "applications" / "application_checkpoints.json"
 
                 def __init__(self):
                     self.state = {

@@ -31,7 +31,7 @@ def validate_workspace(root: Path) -> dict:
     prefs = load_work_preferences(root / "config", profile)
     visa = effective_read(root / "config/visa_rules.json")
     policy = effective_read(root / "config/search_policy.json")
-    state_path = root / "state/application_checkpoints.json"
+    state_path = root / "applications/application_checkpoints.json"
     state = read_json(state_path) if state_path.exists() else {"version": "2.1.0", "applications": {}}
     candidate = get(profile, "candidate")
     require(str(profile.get("version", "")).split(".")[0] in {"2", "3"}, "Unsupported candidate profile version; expected version 2 or 3.")

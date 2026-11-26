@@ -47,7 +47,7 @@ from contextlib import contextmanager
 from collections.abc import Callable, Iterator
 
 
-USER_AGENT = "ForeignJobSearch/2.0 (+local evidence-driven job research)"
+USER_AGENT = "JobSearch/2.0 (+local evidence-driven job research)"
 UTC = dt.timezone.utc
 VALID_POSTING_STATUSES = {"OPEN", "CLOSED", "EXPIRED", "RESTRICTED", "CHECK_FAILED", "UNVERIFIED"}
 VALID_SPONSORSHIP_STATUSES = {
@@ -172,7 +172,7 @@ def with_json_locks(paths: Callable[..., Iterable[Path]]):
 
 def recover_json_transactions(pipeline_root: Path) -> int:
     """Replay durable pending JSON transactions before serving local state."""
-    journal_dir = pipeline_root / "state" / "transactions"
+    journal_dir = pipeline_root / ".internal" / "transactions"
     journal_dir.mkdir(parents=True, exist_ok=True)
     gate = journal_dir / "transaction-gate"
     with json_file_lock(gate):
@@ -206,7 +206,7 @@ def _recover_json_transactions_locked(pipeline_root: Path, journal_dir: Path) ->
 
 def commit_json_transaction_locked(pipeline_root: Path, updates: dict[Path, Any]) -> Path:
     """Write a durable replay journal and apply updates while caller holds locks."""
-    journal_dir = pipeline_root / "state" / "transactions"
+    journal_dir = pipeline_root / ".internal" / "transactions"
     journal_dir.mkdir(parents=True, exist_ok=True)
     root = pipeline_root.resolve()
     normalized = {Path(path).resolve(): value for path, value in updates.items()}
@@ -241,7 +241,7 @@ def transact_json_files(
     the journal is committed. A failed write leaves the journal for startup or
     the next transaction to replay idempotently.
     """
-    journal_dir = pipeline_root / "state" / "transactions"
+    journal_dir = pipeline_root / ".internal" / "transactions"
     journal_dir.mkdir(parents=True, exist_ok=True)
     gate = journal_dir / "transaction-gate"
     with json_file_lock(gate):
@@ -314,7 +314,7 @@ _JEV_MISC_CACHE: dict[str, str] = {}
 # Disk-persisted Jev verdicts: repeat runs reuse verdicts for 48h instead of
 # re-paying for identical titles+descriptions. Disabled with JEV_DISK_CACHE=0.
 from workspace_runtime import runtime_pipeline
-_JEV_DISK_PATH = runtime_pipeline() / "state" / "jev_cache.json"
+_JEV_DISK_PATH = runtime_pipeline() / "searches" / "cache" / "jev_cache.json"
 _JEV_DISK_TTL_SECONDS = 48 * 3600
 _JEV_DISK_MAX_PER_KIND = 2000
 _jev_disk_loaded = False

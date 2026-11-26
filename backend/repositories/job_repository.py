@@ -18,9 +18,9 @@ class JobRepository:
     def __init__(self, pipeline_root: Path, pipeline_api: Any) -> None:
         self.pipeline_root = pipeline_root
         self.pipeline_api = pipeline_api
-        self.jobs_dir = pipeline_root / "data" / "jobs"
-        self.registry_path = pipeline_root / "data" / "registry" / "jobs.json"
-        self.checkpoints_path = pipeline_root / "state" / "application_checkpoints.json"
+        self.jobs_dir = pipeline_root / "jobs"
+        self.registry_path = pipeline_root / "jobs" / "registry" / "jobs.json"
+        self.checkpoints_path = pipeline_root / "applications" / "application_checkpoints.json"
 
     def latest_records(self, country: str = "UK", date: str | None = None) -> list[dict[str, Any]]:
         """Load the most relevant dated batch, falling back to the canonical registry."""

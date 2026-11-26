@@ -16,7 +16,7 @@ class PipelineWorkspace:
         self.repository = JobRepository(root, self.api)
         if prepare:
             for path in (self.repository.registry_path.parent, self.repository.checkpoints_path.parent,
-                         self.repository.jobs_dir, root / "config", root / "state/transactions"):
+                         self.repository.jobs_dir, root / "config", root / ".internal/transactions"):
                 path.mkdir(parents=True, exist_ok=True)
 
     def write(self, relative_path, value):

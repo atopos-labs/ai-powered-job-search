@@ -114,7 +114,7 @@ class StatusContractTests(unittest.TestCase):
             self.assertIsNotNone(repository.checkpoints()["applications"][job_id]["saved_at"])
             self.assertEqual(main.read_json(repository.registry_path)["records"][record["canonical_key"]]["application_status"], "SHORTLISTED")
             self.assertEqual(main.read_json(batch_path)[0]["application_status"], "SHORTLISTED")
-            self.assertEqual(list((pipeline_root / "state" / "transactions").glob("*.pending.json")), [])
+            self.assertEqual(list((pipeline_root / ".internal" / "transactions").glob("*.pending.json")), [])
 
     def test_confirmed_external_submission_can_be_tracked_after_posting_closes(self):
         with tempfile.TemporaryDirectory() as directory:

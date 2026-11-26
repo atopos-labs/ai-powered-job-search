@@ -31,8 +31,8 @@ from remote_pipeline import normalize_posted_at
 
 
 ROOT = SCRIPT_DIR.parent.parent
-JOBS_DIR = runtime_pipeline() / "data" / "jobs"
-REGISTRY_PATH = runtime_pipeline() / "data" / "registry" / "jobs.json"
+JOBS_DIR = runtime_pipeline() / "jobs"
+REGISTRY_PATH = runtime_pipeline() / "jobs" / "registry" / "jobs.json"
 REPORTS_DIR = runtime_pipeline() / "reports" / "remote"
 
 

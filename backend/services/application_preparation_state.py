@@ -23,7 +23,7 @@ class ApplicationPreparationStateStore:
     def __init__(self, pipeline_root: Path, pipeline_api: Any, *, recover_on_init: bool = True) -> None:
         self.pipeline_root = Path(pipeline_root)
         self.pipeline_api = pipeline_api
-        self.path = self.pipeline_root / "state" / "application_preparation_sessions.json"
+        self.path = self.pipeline_root / "applications" / "application_preparation_sessions.json"
         if recover_on_init:
             self.recover_interrupted()
 

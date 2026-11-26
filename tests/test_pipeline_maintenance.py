@@ -47,7 +47,7 @@ def workspace(root):
         "drafted", "approved", "submitted", "recruiter_responses", "technical_screens", "onsites", "offers", "rejected", "withdrawn")}}
     for name, value in (("candidate_profile", profile), ("work_preferences", prefs), ("search_policy", policy), ("visa_rules", visa)):
         write(root / "config" / f"{name}.json", value)
-    write(root / "state/application_checkpoints.json", state)
+    write(root / "applications/application_checkpoints.json", state)
     for relative in (
         "scripts/job_pipeline.py", "scripts/candidate_config.py", "scripts/resume_similarity.py", "scripts/parse_crowd_table.py",
         "scripts/discover_country_jobs.py", "scripts/ingest_verified_leads.py", "scripts/audit_job_urls.py",
@@ -109,8 +109,8 @@ WORKSPACE_CHANGES = {
     "uk_threshold": ("config/visa_rules.json", "jurisdictions.UK.salary_rules.general_threshold", 0),
     "de_threshold": ("config/visa_rules.json", "jurisdictions.DE.salary_rules.general_annual_threshold", 0),
     "soc": ("config/visa_rules.json", "jurisdictions.UK.statutory_occupation_codes", ["SOC 1"]),
-    "state_version": ("state/application_checkpoints.json", "version", "old"),
-    "state_metric": ("state/application_checkpoints.json", "funnel_metrics.offers", None),
+    "state_version": ("applications/application_checkpoints.json", "version", "old"),
+    "state_metric": ("applications/application_checkpoints.json", "funnel_metrics.offers", None),
 }
 
 
@@ -153,7 +153,7 @@ def report_state():
 @pytest.mark.parametrize("name", ["validate_workspace", "validate_job_records"])
 def test_valid_maintenance_cli(name, tmp_path):
     _, _, policy, _, _ = workspace(tmp_path)
-    write(tmp_path / "data/jobs/active_jobs_2026-09-19.json", [job(policy)])
+    write(tmp_path / "jobs/active_jobs_2026-09-19.json", [job(policy)])
     result = command(name, tmp_path)
     assert result.returncode == 0, result.stderr
     expected = json.loads((FIXTURES / "maintenance_contracts.json").read_text())[name]["valid"]
@@ -188,7 +188,7 @@ def test_workspace_validation_preserves_failure_checks(label, tmp_path):
 
 
 def test_funnel_report_matches_original_history_rates_breakdowns_and_lower_median(tmp_path):
-    write(tmp_path / "state/application_checkpoints.json", report_state())
+    write(tmp_path / "applications/application_checkpoints.json", report_state())
     path = tmp_path / "out/report.md"
     result = command("generate_funnel_report", tmp_path, "--output-path", str(path))
     assert result.returncode == 0, result.stderr
@@ -216,7 +216,7 @@ def test_powershell_shims_work_outside_checkout_with_relative_paths(shell, name,
         pytest.skip(f"{shell} unavailable")
     root = tmp_path / "workspace with spaces"
     _, _, policy, _, _ = workspace(root)
-    write(root / "data/jobs/active_jobs_2026-09-19.json", [job(policy)])
+    write(root / "jobs/active_jobs_2026-09-19.json", [job(policy)])
     args = [executable, "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
             str(PIPELINE / "scripts" / f"{name}.ps1"), "-WorkspaceRoot", root.name]
     if name == "generate_funnel_report":
@@ -293,7 +293,7 @@ def test_funnel_empty_sample_large_sample_and_invalid_response_dates():
 
 def test_backend_refresh_uses_python_and_generates_report_in_isolated_workspace(tmp_path, monkeypatch):
     from backend import main
-    write(tmp_path / "state/application_checkpoints.json", report_state())
+    write(tmp_path / "applications/application_checkpoints.json", report_state())
     monkeypatch.setattr(main, "PIPELINE_ROOT", tmp_path)
     main._run_funnel_report()
     report = (tmp_path / "reports/_operations/application_funnel.md").read_text(encoding="utf-8-sig")

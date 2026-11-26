@@ -22,7 +22,7 @@ class CandidateResumeApiTests(IsolatedTestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.client = TestClient(main.app)
-        self.resume_dir = main.PIPELINE_ROOT / "resume"
+        self.resume_dir = main.PIPELINE_ROOT / "resumes"
         self.resume_path = self.resume_dir / "Resume.pdf"
 
     def test_resume_lifecycle(self):
@@ -46,8 +46,8 @@ class CandidateResumeApiTests(IsolatedTestCase):
         data = upload_resp.json()
         self.assertTrue(data["exists"])
         self.assertEqual(data["filename"], "MyCV.pdf")
-        self.assertEqual(data["path"], "pipeline/resume/MyCV.pdf")
-        self.assertEqual(data["message"], "Resume copied to application folder: pipeline/resume/MyCV.pdf")
+        self.assertEqual(data["path"], "resumes/MyCV.pdf")
+        self.assertEqual(data["message"], "Resume copied to application folder: resumes/MyCV.pdf")
         self.assertEqual(self.profile["candidate_profile"]["candidate"]["identity"]["resume_path"], data["path"])
         self.assertTrue((self.resume_dir / "MyCV.pdf").exists())
         self.assertTrue((self.resume_dir / "Resume.pdf").exists())
@@ -79,8 +79,8 @@ class CandidateResumeApiTests(IsolatedTestCase):
             copy_data = copy_resp.json()
             self.assertTrue(copy_data["exists"])
             self.assertEqual(copy_data["filename"], "Downloads_Resume.pdf")
-            self.assertEqual(copy_data["path"], "pipeline/resume/Downloads_Resume.pdf")
-            self.assertEqual(copy_data["message"], "Copied from Downloads_Resume.pdf to application folder: pipeline/resume/Downloads_Resume.pdf")
+            self.assertEqual(copy_data["path"], "resumes/Downloads_Resume.pdf")
+            self.assertEqual(copy_data["message"], "Copied from Downloads_Resume.pdf to application folder: resumes/Downloads_Resume.pdf")
             self.assertTrue((self.resume_dir / "Downloads_Resume.pdf").exists())
 
         # 6. Delete resume removes files from app folder
@@ -118,7 +118,7 @@ class CandidateResumeApiTests(IsolatedTestCase):
                 self.assertEqual(pdf, (self.resume_dir / expected).read_bytes())
                 self.assertEqual(pdf, self.resume_path.read_bytes())
                 self.assertEqual(len(pdf), data["size_bytes"])
-                self.assertEqual("pipeline/resume/", data["destination_folder"])
+                self.assertEqual("resumes/", data["destination_folder"])
                 self.assertTrue(data["is_default"])
 
     def test_write_errors_preserve_route_specific_messages(self):

@@ -452,7 +452,7 @@ export default function ConfigView({ onSaved, onDirtyChange, onOpenSourceHealth,
                 />
                 <Select
                   label="Default Application Auto-fill Engine"
-                  description="Gemini drafts missing answers; Job Search Workspace fills and verifies them in Chrome."
+                  description="Gemini drafts missing answers; Job Search fills and verifies them in Chrome."
                   data={[
                     { value: 'gemini', label: 'Gemini CLI (gemini-3.8-flash)' },
                     { value: 'codex', label: 'Codex CLI (gpt-6-luna)' },
@@ -577,7 +577,7 @@ function ResumeDropzone({ resumePath, onPathChange }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [manualInputPath, setManualInputPath] = useState(resumePath || '');
-  const [showCustomPath, setShowCustomPath] = useState(Boolean(resumePath && !resumePath.startsWith('pipeline/resume/')));
+  const [showCustomPath, setShowCustomPath] = useState(Boolean(resumePath && !resumePath.startsWith('workspace/resumes/')));
   const inputRef = useRef(null);
   const dragCounterRef = useRef(0);
   const { run, cancel } = useQueryRequest();
@@ -626,7 +626,7 @@ function ResumeDropzone({ resumePath, onPathChange }) {
         strictJson: true, rawDetail: true, setBusy: setUploading, setError,
         onSuccess: (data) => {
           setResumeInfo(data);
-          onPathChange(data.path || 'pipeline/resume/Resume.pdf');
+          onPathChange(data.path || 'workspace/resumes/Resume.pdf');
           setManualInputPath(data.path || '');
           setSuccess(`Copied "${file.name}" into application folder (${data.path}, ${data.size_formatted}). Ready for autofill.`);
         },
@@ -680,7 +680,7 @@ function ResumeDropzone({ resumePath, onPathChange }) {
         <div>
           <Text size="sm" fw={600}>Resume (PDF)</Text>
           <Text size="xs" c="dimmed">
-            Files dropped from Downloads or other folders are automatically copied into the local application folder: <code>pipeline/resume/</code>
+            Files dropped from Downloads or other folders are automatically copied into the local application folder: <code>workspace/resumes/</code>
           </Text>
         </div>
         {hasResume && (
@@ -746,13 +746,13 @@ function ResumeDropzone({ resumePath, onPathChange }) {
         ) : uploading ? (
           <Group justify="center" py="xs" gap="sm">
             <Loader size="sm" />
-            <Text size="sm">Copying file to application folder (pipeline/resume/)...</Text>
+            <Text size="sm">Copying file to application folder (workspace/resumes/)...</Text>
           </Group>
         ) : isDragging ? (
           <Stack align="center" gap={4} py="xs">
             <UploadCloud size={34} color="var(--mantine-color-blue-6)" />
             <Text size="sm" fw={700} c="blue">
-              Drop resume PDF to copy into application folder (pipeline/resume/)
+              Drop resume PDF to copy into application folder (workspace/resumes/)
             </Text>
           </Stack>
         ) : hasResume ? (
@@ -768,7 +768,7 @@ function ResumeDropzone({ resumePath, onPathChange }) {
                   <Badge variant="outline" size="xs" color="blue">Saved locally in app</Badge>
                 </Group>
                 <Text size="xs" c="dimmed">
-                  App folder path: <code>{resumeInfo?.path || resumePath || 'pipeline/resume/Resume.pdf'}</code>
+                  App folder path: <code>{resumeInfo?.path || resumePath || 'workspace/resumes/Resume.pdf'}</code>
                   {resumeInfo?.updated_at && ` • Updated ${new Date(resumeInfo.updated_at).toLocaleDateString()}`}
                 </Text>
               </div>
@@ -814,7 +814,7 @@ function ResumeDropzone({ resumePath, onPathChange }) {
               Drag and drop your resume PDF from Downloads or any folder, or <Anchor component="span">browse</Anchor>
             </Text>
             <Text size="xs" c="dimmed">
-              Automatically copies the file into the application folder: <code>pipeline/resume/</code>
+              Automatically copies the file into the application folder: <code>workspace/resumes/</code>
             </Text>
           </Stack>
         )}

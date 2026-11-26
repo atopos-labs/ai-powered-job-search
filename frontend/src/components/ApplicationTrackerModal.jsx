@@ -258,7 +258,7 @@ export default function ApplicationTrackerModal({ opened, job, onClose, onFocusR
               type="date"
               value={appliedAt}
               onChange={(event) => setField('appliedAt', event.currentTarget.value)}
-              description="Record actual date when you submitted this application outside Job Search Workspace."
+              description="Record actual date when you submitted this application outside Job Search."
             />
 
             <Divider label="Recruiter responses" labelPosition="left" />

@@ -92,7 +92,7 @@ def render_report(state: dict, *, now: dt.datetime | None = None) -> str:
 
 def generate_report(workspace_root: Path, output_path: Path | None = None) -> str:
     destination = output_path or workspace_root / "reports/_operations/application_funnel.md"
-    report = render_report(read_json(workspace_root / "state/application_checkpoints.json"))
+    report = render_report(read_json(workspace_root / "applications/application_checkpoints.json"))
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(report, encoding="utf-8-sig")
     return f"Generated {destination}"

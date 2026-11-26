@@ -46,10 +46,10 @@ if hasattr(sys.stdout, "reconfigure"):
 
 ROOT = SCRIPT_DIR.parent.parent
 CONFIG_DIR = runtime_pipeline() / "config"
-DATA_DIR = runtime_pipeline() / "data"
+DATA_DIR = runtime_pipeline()
 JOBS_DIR = DATA_DIR / "jobs"
-RUNS_DIR = DATA_DIR / "runs"
-REGISTRY_PATH = DATA_DIR / "registry" / "jobs.json"
+RUNS_DIR = DATA_DIR / "searches" / "runs"
+REGISTRY_PATH = DATA_DIR / "jobs" / "registry" / "jobs.json"
 
 
 def load_registry() -> dict[str, Any]:

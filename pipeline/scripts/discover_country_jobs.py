@@ -539,7 +539,7 @@ def run_discovery(
     sponsor_lookup: set[str] = set()
     sponsor_source: Optional[str] = None
     if country_code == "UK":
-        sponsor_lookup, sponsor_source = load_uk_sponsors(PIPELINE_ROOT / "data" / "evidence")
+        sponsor_lookup, sponsor_source = load_uk_sponsors(PIPELINE_ROOT / "jobs" / "evidence")
         if not sponsor_lookup:
             print("⚠ No UK sponsor-register snapshot found; UK employer capability will remain unverified.", flush=True)
 
@@ -743,7 +743,7 @@ def run_discovery(
     from ingest import verify_liveness
     _known_keys: set = set()
     try:
-        _known_keys = set(load_registry(PIPELINE_ROOT / "data" / "registry" / "jobs.json").get("records", {}).keys())
+        _known_keys = set(load_registry(PIPELINE_ROOT / "jobs" / "registry" / "jobs.json").get("records", {}).keys())
     except Exception:
         _known_keys = set()
     _fresh = [r for r in eligible_records if r.get("canonical_key") not in _known_keys][:40]
@@ -801,8 +801,8 @@ def run_discovery(
         }
 
     # Persist files with coordinated multi-run isolation
-    jobs_dir = PIPELINE_ROOT / "data" / "jobs"
-    runs_dir = PIPELINE_ROOT / "data" / "runs"
+    jobs_dir = PIPELINE_ROOT / "jobs"
+    runs_dir = PIPELINE_ROOT / "searches" / "runs"
     reports_dir = PIPELINE_ROOT / "reports" / country_slug
     run_paths = resolve_run_paths(
         jobs_dir=jobs_dir,
@@ -818,7 +818,7 @@ def run_discovery(
     date_run_str = run_paths["date_run_str"]
 
     # Merge registry, run batch and manifest through one replayable commit.
-    registry_path = PIPELINE_ROOT / "data" / "registry" / "jobs.json"
+    registry_path = PIPELINE_ROOT / "jobs" / "registry" / "jobs.json"
 
     # Write run manifest
     manifest_data = build_manifest(

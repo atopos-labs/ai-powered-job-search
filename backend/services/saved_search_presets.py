@@ -147,7 +147,7 @@ def _slugify(text: str) -> str:
 
 class SavedSearchPresetsService:
     def __init__(self, root: Path) -> None:
-        self.state_file = root / "state" / "saved_search_presets.json"
+        self.state_file = root / "searches" / "saved_search_presets.json"
 
     def _read_custom_presets(self) -> List[Dict[str, Any]]:
         return read_collection(self.state_file, "presets", list, "saved search presets")

@@ -153,7 +153,7 @@ $summary = @(
     '',
     'All imported records are `LEGACY_UNVERIFIED` with sponsorship status `UNKNOWN`. URL shape alone does not prove that a requisition is live. Each role must be recrawled and verified before ranking or application.',
     '',
-    'Canonical legacy data: `data/jobs/legacy_leads.json`'
+    'Canonical legacy data: `jobs/legacy_leads.json`'
 )
 $summary | Set-Content -LiteralPath $SummaryPath -Encoding UTF8
 

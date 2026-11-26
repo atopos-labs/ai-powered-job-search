@@ -53,9 +53,9 @@ def _command(
     leads = read_json(Path(leads_file))
     if not isinstance(leads, list):
         cli_error("--leads-file must contain a JSON array")
-    registry_path = runtime_pipeline() / "data" / "registry" / "jobs.json"
+    registry_path = runtime_pipeline() / "jobs" / "registry" / "jobs.json"
     registry = load_registry(registry_path)
-    uk_sponsors, uk_sponsor_source = load_uk_sponsors(runtime_pipeline() / "data" / "evidence")
+    uk_sponsors, uk_sponsor_source = load_uk_sponsors(runtime_pipeline() / "jobs" / "evidence")
     rejected_input = 0
     inspected = 0
     new_records = []
@@ -98,8 +98,8 @@ def _command(
         "source_coverage": [{"name": "Verified lead import", "url": str(Path(leads_file).resolve()), "type": "exact_official_postings", "status": "SEARCHED", "forwarded": inspected, "notes": f"{rejected_input} input leads held for missing mandatory data."}],
     }
     if not dry_run:
-        batch_path = runtime_pipeline() / "data" / "jobs" / f"{country.lower()}_jobs_{today}_revalidated.json"
-        manifest_path = runtime_pipeline() / "data" / "runs" / f"{country.lower()}_{today}_ingest.json"
+        batch_path = runtime_pipeline() / "jobs" / f"{country.lower()}_jobs_{today}_revalidated.json"
+        manifest_path = runtime_pipeline() / "searches" / "runs" / f"{country.lower()}_{today}_ingest.json"
 
         def merge_ingested_files(state: dict[Path, Any]) -> dict[Path, Any]:
             nonlocal output_records

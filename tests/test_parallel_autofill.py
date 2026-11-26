@@ -53,7 +53,7 @@ def launches(tmp_path, monkeypatch):
         method = service.launch_gemini_interactive if engine == "gemini" else service.launch_codex_v2
         return await method(job)
 
-    return service, spawned, launch, service.pipeline_root / "state/autofill_agy"
+    return service, spawned, launch, service.pipeline_root / "applications/autofill_agy"
 
 
 def agy_servers(root):
@@ -110,7 +110,7 @@ def test_different_jobs_start_concurrently_with_distinct_browsers(launches, monk
     assert len(set(homes)) == engines.count("gemini")
     shared = config_path.parents[2] / ".gemini/config/mcp_config.json"
     assert json.loads(shared.read_text())["mcpServers"] == {"unrelated": {"command": "do-not-launch"}}
-    assert all(Path(profile).is_relative_to(service.pipeline_root / "data/autofill_browser_profiles") for profile in profiles)
+    assert all(Path(profile).is_relative_to(service.pipeline_root / "browser-profiles/autofill") for profile in profiles)
 
 
 def test_same_job_is_blocked_during_startup_and_while_running(launches, monkeypatch):
@@ -145,7 +145,7 @@ def test_same_job_is_blocked_during_startup_and_while_running(launches, monkeypa
 @pytest.mark.parametrize("confirmed", [False, True])
 def test_both_launchers_only_authorize_resume_path_after_opt_in(launches, monkeypatch, engine, confirmed):
     service, spawned, _launch, _config_root = launches
-    resume = service.pipeline_root / "resume/fixture.pdf"
+    resume = service.pipeline_root / "resumes/fixture.pdf"
     resume.parent.mkdir(parents=True)
     resume.write_bytes(b"%PDF-1.4 disposable test resume")
     monkeypatch.setattr(service, "_resume_path", lambda: resume)

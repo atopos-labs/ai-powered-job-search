@@ -13,7 +13,7 @@ from backend.repositories.job_repository import JobRepository
 from backend.schemas import ManualJobImportRequest, UpdateStatusRequest, UpdateApplicationTrackingRequest, GenerateOutreachRequest
 import job_pipeline as api
 from workspace_runtime import blank_profile, initialize_workspace
-from workspace import seed_demo
+from scripts.launcher import seed_demo
 
 
 def test_blank_first_run_is_valid_and_restart_preserves_settings(tmp_path):
@@ -98,14 +98,14 @@ def test_demo_seed_is_unverified_idempotent_and_separate(tmp_path):
     demo = initialize_workspace(tmp_path / "demo/pipeline")
     before = (real / "config/candidate_profile.json").read_bytes()
     seed_demo(demo)
-    registry = api.read_json(demo / "data/registry/jobs.json")
+    registry = api.read_json(demo / "jobs/registry/jobs.json")
     assert len(registry["records"]) == 5
     assert all(not x["application_eligible"] and x["posting_status"] == "UNVERIFIED" for x in registry["records"].values())
-    state_before = (demo / "state/application_checkpoints.json").read_bytes()
+    state_before = (demo / "applications/application_checkpoints.json").read_bytes()
     seed_demo(demo)
-    assert (demo / "state/application_checkpoints.json").read_bytes() == state_before
+    assert (demo / "applications/application_checkpoints.json").read_bytes() == state_before
     assert (real / "config/candidate_profile.json").read_bytes() == before
-    assert not (real / "data/registry/jobs.json").exists()
+    assert not (real / "jobs/registry/jobs.json").exists()
 
 
 def test_demo_blocks_external_actions_and_untrusted_origins(monkeypatch):

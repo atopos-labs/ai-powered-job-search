@@ -12,10 +12,10 @@ SOURCE_ROOT = SOURCE_PIPELINE.parent
 
 
 def runtime_pipeline() -> Path:
-    root = Path(os.environ.get("JOB_SEARCH_DATA_ROOT", str(SOURCE_ROOT / ".workspace"))).expanduser().resolve()
+    root = Path(os.environ.get("JOB_SEARCH_DATA_ROOT", str(SOURCE_ROOT / "workspace"))).expanduser().resolve()
     if root == SOURCE_ROOT or root == SOURCE_PIPELINE or root in SOURCE_PIPELINE.parents:
         raise ValueError("JOB_SEARCH_DATA_ROOT must be a dedicated data directory, not the source tree.")
-    return root / "pipeline"
+    return root
 
 
 def blank_profile() -> dict:
@@ -34,12 +34,19 @@ def blank_profile() -> dict:
 
 def initialize_workspace(pipeline: Path | None = None) -> Path:
     pipeline = Path(pipeline) if pipeline is not None else runtime_pipeline()
-    for name in ("config", "schemas", "resume", "data/jobs", "data/registry", "data/runs", "data/evidence", "state", "reports"):
+    if (pipeline / ".internal/migration-in-progress.json").exists():
+        raise RuntimeError("An incomplete layout migration was found. Restore its verified backup before starting the app.")
+    if not (pipeline / "config/candidate_profile.json").exists() and (pipeline / "pipeline/config/candidate_profile.json").exists():
+        from workspace_migration import migrate_workspace
+        migrate_workspace(pipeline / "pipeline", pipeline)
+    if not (pipeline / "config/candidate_profile.json").exists() and pipeline in {SOURCE_ROOT / "workspace", SOURCE_ROOT / "demo-workspace"}:
+        old_name = ".demo-workspace" if pipeline.name == "demo-workspace" else ".workspace"
+        old = SOURCE_ROOT / old_name / "pipeline"
+        if (old / "config/candidate_profile.json").exists():
+            from workspace_migration import migrate_workspace
+            migrate_workspace(old, pipeline)
+    for name in ("config", "resumes", "jobs/registry", "searches/runs", "jobs/evidence", "applications", "reports", "browser-profiles", "logs", "backups", ".internal/transactions"):
         (pipeline / name).mkdir(parents=True, exist_ok=True)
-    for source in (SOURCE_PIPELINE / "schemas").glob("*.json"):
-        # Schemas are software, not user settings; refresh on upgrades.
-        if source.resolve() != (pipeline / "schemas" / source.name).resolve():
-            shutil.copyfile(source, pipeline / "schemas" / source.name)
     for source in (SOURCE_PIPELINE / "defaults").glob("*.json"):
         target = pipeline / "config" / source.name
         if not target.exists():

@@ -52,7 +52,7 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
         record = copy.deepcopy(CONTRACTS[contract])
         record["application_eligible"] = True
         date = main.dt.datetime.now(main.dt.timezone.utc).date().isoformat()
-        stale = root / "data/jobs" / f"{country.lower()}_jobs_{date}_run1.json"
+        stale = root / "jobs" / f"{country.lower()}_jobs_{date}_run1.json"
         target = stale.with_name(f"{country.lower()}_jobs_{date}_run2.json")
         main.write_json(stale, [{"job_id": "old-batch"}])
         old_bytes = stale.read_bytes()
@@ -62,7 +62,7 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
             commands.append((args, options))
             if len(commands) == 1:
                 main.write_json(target, [record])
-                main.write_json(root / "data/registry/jobs.json", {"version": "2.0.0", "records": {record["canonical_key"]: copy.deepcopy(record)}})
+                main.write_json(root / "jobs/registry/jobs.json", {"version": "2.0.0", "records": {record["canonical_key"]: copy.deepcopy(record)}})
                 return Process(["[PROGRESS] STAGE1_COLLECT 100% (1/1)"])
             payload = {"leads": [{"company": "Example", "title": "Engineer", "apply_url": "https://example.test/jobs/1", "description": "Observed posting"}]}
             if failure:
@@ -109,7 +109,7 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
                 assert commands[1][1]["cwd"] != str(main.ROOT)
                 assert not Path(commands[1][1]["cwd"]).exists()
                 assert not any("dangerously-bypass-approvals-and-sandbox" in value for value in commands[1][0])
-                registry = main.read_json(root / "data/registry/jobs.json")
+                registry = main.read_json(root / "jobs/registry/jobs.json")
                 history = registry["records"][record["canonical_key"]]["decision_history"]
                 assert history == record["decision_history"]
     asyncio.run(scenario())
@@ -130,7 +130,7 @@ def test_dry_run_never_uses_or_rewrites_previous_results(tmp_path):
     async def scenario():
         root = tmp_path / "pipeline"
         date = main.dt.datetime.now(main.dt.timezone.utc).date().isoformat()
-        stale = root / "data/jobs" / f"uk_jobs_{date}_run1.json"
+        stale = root / "jobs" / f"uk_jobs_{date}_run1.json"
         main.write_json(stale, [{"job_id": "old-batch"}])
         before = stale.read_bytes()
         configuration = Mock()
@@ -150,18 +150,18 @@ def test_dry_run_never_uses_or_rewrites_previous_results(tmp_path):
             assert run["saved_jobs"] == 0
             assert run["batch_key"] is None
             assert stale.read_bytes() == before
-            assert list((root / "data/jobs").glob("*.json")) == [stale]
-            assert not (root / "data/registry/jobs.json").exists()
+            assert list((root / "jobs").glob("*.json")) == [stale]
+            assert not (root / "jobs/registry/jobs.json").exists()
             assert not (root / "reports").exists()
     asyncio.run(scenario())
 
 
 def test_invalid_registry_is_never_replaced(tmp_path):
-    path = tmp_path / "data/registry/jobs.json"
+    path = tmp_path / "jobs/registry/jobs.json"
     path.parent.mkdir(parents=True)
     path.write_text("corrupt")
     with pytest.raises(Exception):
-        results.finalize_records([copy.deepcopy(CONTRACTS["relocation_uk"])], root=tmp_path, path=tmp_path / "data/jobs/batch.json", country="UK", date="2026-10-13", api=main.pipeline_api)
+        results.finalize_records([copy.deepcopy(CONTRACTS["relocation_uk"])], root=tmp_path, path=tmp_path / "jobs/batch.json", country="UK", date="2026-10-13", api=main.pipeline_api)
     assert path.read_text() == "corrupt"
 
 
@@ -185,7 +185,7 @@ def test_cancellation_kills_owned_process_and_preserves_committed_results(tmp_pa
         record = copy.deepcopy(CONTRACTS["relocation_uk"])
         record["application_eligible"] = True
         date = main.dt.datetime.now(main.dt.timezone.utc).date().isoformat()
-        target = root / "data/jobs" / f"uk_jobs_{date}_run1.json"
+        target = root / "jobs" / f"uk_jobs_{date}_run1.json"
         ready, blocked = asyncio.Event(), Process(blocked=True)
         commands = []
         async def spawn(*args, **kwargs):
@@ -237,14 +237,14 @@ def test_cancellation_kills_owned_process_and_preserves_committed_results(tmp_pa
 def test_report_failure_does_not_misreport_committed_jobs(tmp_path):
     record = copy.deepcopy(CONTRACTS["relocation_uk"])
     record["application_eligible"] = True
-    target = tmp_path / "data/jobs/uk_jobs_2026-10-13_run1.json"
+    target = tmp_path / "jobs/uk_jobs_2026-10-13_run1.json"
     warnings = []
     with patch.object(main.pipeline_api, "markdown_report", side_effect=OSError("report unavailable")):
         ranked, saved = results.finalize_records([record], root=tmp_path, path=target, country="UK", date="2026-10-13", api=main.pipeline_api, warnings=warnings)
     assert saved == 1
     assert main.read_json(target) == ranked
     assert "Jobs saved" in warnings[0]
-    assert main.read_json(tmp_path / "data/registry/jobs.json")["records"]
+    assert main.read_json(tmp_path / "jobs/registry/jobs.json")["records"]
 
 
 @pytest.mark.parametrize("country", ["UK", "REMOTE"])
@@ -293,7 +293,7 @@ def test_codex_navigation_permission_is_scoped_to_the_browser_tool(tmp_path):
 def test_missing_stage1_output_does_not_reuse_old_batches(tmp_path, exit_code):
     async def scenario():
         root = tmp_path / "pipeline"
-        stale = root / "data/jobs/uk_jobs_2026-10-12_run1.json"
+        stale = root / "jobs/uk_jobs_2026-10-12_run1.json"
         main.write_json(stale, [CONTRACTS["relocation_uk"]])
         before = stale.read_bytes()
         configuration = Mock()
@@ -313,6 +313,6 @@ def test_missing_stage1_output_does_not_reuse_old_batches(tmp_path, exit_code):
             assert run["saved_jobs"] == 0
             assert run["batch_key"] is None
             assert stale.read_bytes() == before
-            assert list((root / "data/jobs").glob("*.json")) == [stale]
-            assert not (root / "data/runs").exists()
+            assert list((root / "jobs").glob("*.json")) == [stale]
+            assert not (root / "searches/runs").exists()
     asyncio.run(scenario())

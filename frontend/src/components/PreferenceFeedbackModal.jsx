@@ -29,7 +29,7 @@ export default function PreferenceFeedbackModal({ opened, onClose, jobs = [] }) 
   const reset = () => mutate('Could not reset preferences.', '/api/preference-feedback', { method: 'DELETE' }, { onSuccess: (data) => { setRules(data.rules || []); setProposal(null); }, setBusy: () => {}, setError });
   return <Modal opened={opened} onClose={onClose} title="Explicit preference feedback" centered size="md" closeOnEscape={!busy} closeOnClickOutside={!busy} withCloseButton={!busy}>
     <Stack>
-      <Text size="sm" c="dimmed">Tell Job Search Workspace why you saved or passed a role. Suggestions only affect Opportunity Map ordering after you approve them. They never change eligibility or sponsorship gates.</Text>
+      <Text size="sm" c="dimmed">Tell Job Search why you saved or passed a role. Suggestions only affect Opportunity Map ordering after you approve them. They never change eligibility or sponsorship gates.</Text>
       <Select disabled={busy} label="Role" placeholder="Choose a role currently in the pipeline" data={jobs.map((item) => ({ value: String(item.job_id || item.id), label: `${item.company} — ${item.title}` }))} value={jobId || null} onChange={(value) => { setJobId(value || ''); setProposal(null); }} searchable />
       <SegmentedControl disabled={busy} value={outcome} onChange={(value) => { setOutcome(value); setProposal(null); }} data={[{ label: 'Saved', value: 'saved' }, { label: 'Passed', value: 'passed' }]} />
       <SegmentedControl disabled={busy} value={category} onChange={(value) => { setCategory(value); setProposal(null); }} data={[{ label: 'Domain', value: 'domain' }, { label: 'Language', value: 'language' }]} />

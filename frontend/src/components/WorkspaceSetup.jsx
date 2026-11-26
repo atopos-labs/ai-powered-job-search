@@ -40,7 +40,7 @@ export default function WorkspaceSetup() {
       <Text size="sm" c="dimmed">{info?.demo ? 'Fictional offline demo · all postings unverified · preparation disabled' : 'Your workspace stays on this device. Discovery and optional AI contact external services.'}</Text>
       {!info?.demo && <Button size="compact-xs" variant="subtle" onClick={() => setOpened(true)}>Search preferences</Button>}
     </Group>
-    <Modal opened={opened} onClose={() => setOpened(false)} title="Set up Job Search Workspace" size="lg">
+    <Modal opened={opened} onClose={() => setOpened(false)} title="Set up Job Search" size="lg">
       <Stack>
         <Text size="sm">Start with your search preferences. Name, contact details, resume and AI keys are optional. Unknown answers stay unknown. You can browse now and return later.</Text>
         {error && <Alert color="red">{error}</Alert>}

@@ -19,7 +19,7 @@ async function callApi(message) {
 
   if (message.type === 'pair') {
     const code = String(message.code || '').trim();
-    if (!/^\d{8}$/.test(code)) throw new Error('Enter the 8-digit pairing code generated in Job Search Workspace Settings.');
+    if (!/^\d{8}$/.test(code)) throw new Error('Enter the 8-digit pairing code generated in Job Search Settings.');
     const response = await fetch(`${apiBase}/api/extension/pair`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Mission-Control-Extension-Id': chrome.runtime.id },
@@ -31,7 +31,7 @@ async function callApi(message) {
     return { paired: true };
   }
 
-  if (!stored.token) throw new Error('Pair the extension in Job Search Workspace Settings first.');
+  if (!stored.token) throw new Error('Pair the extension in Job Search Settings first.');
   const paths = {
     context: '/api/extension/context',
     preview: '/api/extension/preview',

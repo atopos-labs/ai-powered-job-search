@@ -593,7 +593,7 @@ def _command(
     apply: bool = typer.Option(False, '--apply', '--fix', help='Persist audit results after review.', show_default=False),
     include_held: bool = typer.Option(False, '--include-held', help='Audit held records in addition to records currently eligible.', show_default=False),
 ) -> int:
-    candidates = sorted((runtime_pipeline() / "data" / "jobs").glob("uk_jobs_*.json"), reverse=True)
+    candidates = sorted((runtime_pipeline() / "jobs").glob("uk_jobs_*.json"), reverse=True)
     job_file = Path(job_file) if job_file else (candidates[0] if candidates else None)
     if not job_file or not job_file.exists():
         cli_error("No UK job file found; provide --job-file.")
@@ -603,7 +603,7 @@ def _command(
     profile = load_candidate_profile(runtime_pipeline() / "config")
     policy = read_json(runtime_pipeline() / "config" / "search_policy.json")
     visa_rules = read_json(runtime_pipeline() / "config" / "visa_rules.json")
-    sponsors, sponsor_source = load_uk_sponsors(runtime_pipeline() / "data" / "evidence")
+    sponsors, sponsor_source = load_uk_sponsors(runtime_pipeline() / "jobs" / "evidence")
     output = []
     results: dict[str, int] = {}
     for record in records:

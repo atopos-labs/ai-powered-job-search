@@ -1,7 +1,7 @@
 """Inspect exact Git blobs without printing matched private values.
 
-Examples: python tools/privacy_audit.py --staged
-          python tools/privacy_audit.py --commit HEAD --reference /private/profile.json
+Examples: python scripts/privacy_audit.py --staged
+          python scripts/privacy_audit.py --commit HEAD --reference /private/profile.json
 Reference files are read locally and never copied to the repository or report.
 This is a release aid, not proof that all possible sensitive data is absent.
 """
@@ -40,9 +40,14 @@ def main() -> int:
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--staged", action="store_true")
     target.add_argument("--commit")
+    target.add_argument("--working-tree", action="store_true", help="Review tracked and new source files without staging them")
     parser.add_argument("--reference", action="append", default=[])
     args = parser.parse_args()
-    entries = git("ls-files", "--stage", "-z") if args.staged else git("ls-tree", "-r", "-z", args.commit)
+    if args.working_tree:
+        names = sorted(set(git("ls-files", "--cached", "--others", "--exclude-standard", "-z").decode().split("\0")))
+        entries = "\0".join("100644\t" + name for name in names if name and Path(name).is_file()).encode()
+    else:
+        entries = git("ls-files", "--stage", "-z") if args.staged else git("ls-tree", "-r", "-z", args.commit)
     private_terms = reference_values(args.reference)
     findings = []
     count = 0
@@ -54,10 +59,10 @@ def main() -> int:
         path = Path(name)
         if mode not in {"100644", "100755"} or path.is_symlink() or path.is_junction():
             findings.append((name, "filesystem link or unsupported mode"))
-        private_parts = {".workspace", ".demo-workspace", ".test-workspaces", ".codex", ".agents", ".git", "node_modules", ".venv", "__pycache__", "logs"}
+        private_parts = {"workspace", "demo-workspace", ".workspace", ".demo-workspace", ".test-workspaces", ".codex", ".agents", ".git", "node_modules", ".venv", "__pycache__", "logs"}
         if private_parts.intersection(path.parts) or name.startswith(tuple(f"pipeline/{x}/" for x in ("config", "data", "state", "resume", "reports", "docs"))):
             findings.append((name, "private/runtime path"))
-        blob = git("show", f":{name}" if args.staged else f"{args.commit}:{name}")
+        blob = path.read_bytes() if args.working_tree else git("show", f":{name}" if args.staged else f"{args.commit}:{name}")
         if b"\0" in blob or name.lower().endswith((".png", ".jpg", ".pdf", ".docx", ".zip", ".db")):
             if name != "docs/demo.png": findings.append((name, "unreviewed binary"))
             continue

@@ -1,4 +1,4 @@
-# Job Search Workspace Prep
+# Job Search Prep
 
 Optional unpacked Chrome extension for reviewing a posting, starting application
 preparation and recording an application you submitted yourself.

@@ -95,7 +95,7 @@ def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_pa
             )
             records.append(record)
     else:
-        sponsors, source = api.load_uk_sponsors(root / "data/evidence") if country == "UK" else (set(), None)
+        sponsors, source = api.load_uk_sponsors(root / "jobs/evidence") if country == "UK" else (set(), None)
         result = ingest.gate_leads(
             raw, country_code=country, profile=profile,
             policy=api.read_json(root / "config/search_policy.json"),
@@ -134,7 +134,7 @@ def finalize_records(records, *, root, path, country, date, api, dry_run=False, 
         return ranked, 0
     if not persist:
         return ranked, len(eligible)
-    registry_path = root / "data/registry/jobs.json"
+    registry_path = root / "jobs/registry/jobs.json"
     def commit(state):
         registry = state[registry_path]
         if not isinstance(registry, dict) or not isinstance(registry.get("records"), dict):

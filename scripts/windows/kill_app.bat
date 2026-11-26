@@ -4,9 +4,9 @@ setlocal
 if "%PORT%"=="" set PORT=8050
 if "%FRONTEND_PORT%"=="" set FRONTEND_PORT=5173
 
-title Stop Job Search Mission Control
+title Stop Job Search Job Search
 echo =======================================================
-echo     * JOB SEARCH MISSION CONTROL - APP SHUTDOWN
+echo     * JOB SEARCH - APP SHUTDOWN
 echo =======================================================
 echo.
 

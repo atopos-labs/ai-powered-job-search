@@ -15,7 +15,7 @@ class PreferenceFeedbackService:
     def __init__(self, pipeline_root: Path, pipeline_api: Any) -> None:
         self.root = Path(pipeline_root)
         self.api = pipeline_api
-        self.path = self.root / "state" / "explicit_preference_feedback.json"
+        self.path = self.root / "searches" / "preference_feedback.json"
 
     @staticmethod
     def normalize(text: str) -> str:

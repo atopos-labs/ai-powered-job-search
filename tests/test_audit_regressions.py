@@ -74,7 +74,7 @@ def test_preparation_close_blocks_live_process_and_releases_completed_review(tmp
 
 @pytest.mark.parametrize("ledger", [[], {"applications": []}, {"applications": {"role": {"status": "SHORTLISTED", "status_history": "corrupt"}}}])
 def test_draft_checkpoint_preserves_invalid_ledger(tmp_path, ledger):
-    path = tmp_path / "state" / "application_checkpoints.json"
+    path = tmp_path / "applications" / "application_checkpoints.json"
     job_pipeline.write_json(path, ledger)
     before = path.read_bytes()
     service = ApplicationAutofillService(tmp_path, MagicMock())
@@ -86,7 +86,7 @@ def test_draft_checkpoint_preserves_invalid_ledger(tmp_path, ledger):
 
 @pytest.mark.parametrize("stage", ["SUBMITTED", "INTERVIEWING", "REJECTED", "WITHDRAWN", "ARCHIVED"])
 def test_preparation_does_not_overwrite_stage_changed_during_run(tmp_path, stage):
-    path = tmp_path / "state" / "application_checkpoints.json"
+    path = tmp_path / "applications" / "application_checkpoints.json"
     job_pipeline.write_json(path, {"applications": {"role": {"status": stage, "status_history": [{"status": stage}]}}})
     before = path.read_bytes()
     service = ApplicationAutofillService(tmp_path, MagicMock())
@@ -97,7 +97,7 @@ def test_preparation_does_not_overwrite_stage_changed_during_run(tmp_path, stage
 
 
 def test_draft_checkpoint_retains_saved_history(tmp_path):
-    path = tmp_path / "state" / "application_checkpoints.json"
+    path = tmp_path / "applications" / "application_checkpoints.json"
     saved = {"event_id": "save", "status": "SHORTLISTED", "at": "2026-10-09T00:00:00Z"}
     job_pipeline.write_json(path, {"applications": {"role": {"status": "SHORTLISTED", "status_history": [saved]}}})
     service = ApplicationAutofillService(tmp_path, MagicMock())

@@ -287,7 +287,7 @@ def fetch_public_url(
                     return None, None, error or "TIMEOUT"
                 try:
                     with httpx.Client(transport=_PinnedTransport(deadline, max_bytes), trust_env=False) as client:
-                        response = client.get(url, headers={"User-Agent": "ForeignJobSearch/2.0 (+local evidence-driven job research)", "Accept": accept})
+                        response = client.get(url, headers={"User-Agent": "JobSearch/2.0 (+local evidence-driven job research)", "Accept": accept})
                     if response.extensions["too_large"]:
                         return None, response.extensions["final_url"], "RESPONSE_TOO_LARGE"
                     return response.content, response.extensions["final_url"], None

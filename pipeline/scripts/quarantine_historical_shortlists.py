@@ -126,14 +126,14 @@ def collapse_duplicates(records: list[dict[str, Any]]) -> tuple[list[dict[str, A
     return list(unique.values()), duplicates
 
 
-@with_json_locks(lambda *args, **kwargs: [runtime_pipeline() / "data" / "registry" / "jobs.json"])
+@with_json_locks(lambda *args, **kwargs: [runtime_pipeline() / "jobs" / "registry" / "jobs.json"])
 def _command(
     apply: bool = typer.Option(False, '--apply', help='Write the migrated files. Without this flag, only report the change.', show_default=False),
 ) -> int:
     migrated_at = dt.datetime.now(dt.timezone.utc).isoformat()
     results = []
-    registry = load_registry(runtime_pipeline() / "data" / "registry" / "jobs.json")
-    for path in sorted((runtime_pipeline() / "data" / "jobs").glob("*.json")):
+    registry = load_registry(runtime_pipeline() / "jobs" / "registry" / "jobs.json")
+    for path in sorted((runtime_pipeline() / "jobs").glob("*.json")):
         records = read_json(path)
         if not isinstance(records, list):
             continue
@@ -147,8 +147,8 @@ def _command(
             for record in migrated:
                 merge_into_registry(registry, record)
     if apply:
-        write_json(runtime_pipeline() / "data" / "registry" / "jobs.json", registry)
-        write_json(runtime_pipeline() / "data" / "registry" / "historical_migration_manifest.json", {"migrated_at": migrated_at, "files": results})
+        write_json(runtime_pipeline() / "jobs" / "registry" / "jobs.json", registry)
+        write_json(runtime_pipeline() / "jobs" / "registry" / "historical_migration_manifest.json", {"migrated_at": migrated_at, "files": results})
         report_lines = [
             "# Historical Shortlist Quarantine",
             "",

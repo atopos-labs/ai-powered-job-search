@@ -1,4 +1,4 @@
-# Job Search Workspace
+# Job Search
 
 A single-user, local-first job search and application tracker. Import roles from a
 link, pasted posting or CSV; deduplicate and save jobs; track application stages,
@@ -20,7 +20,7 @@ cd frontend
 npm ci
 npm run build
 cd ..
-.\.venv\Scripts\python.exe workspace.py
+.\.venv\Scripts\python.exe -m scripts.launcher
 ```
 
 Open [the local app](http://127.0.0.1:8050). It binds to loopback. The first launch
@@ -32,17 +32,22 @@ start without identity, contact details, a resume or AI credentials.
 Use **Search preferences** to reopen setup. Settings also offers a profile editor,
 resume tools and full JSON editors. Restarts preserve existing local settings.
 
-For development, `run_app.ps1 -Mode dev` installs the locked dependencies and starts
-Vite/FastAPI with reload; `-Mode stable` builds and serves one process. These legacy
-Windows launchers use the same runtime root. `kill_app.ps1` stops only owned app
-processes. The simple `workspace.py` launcher stops with Ctrl+C.
+Double-click **Start.bat** for your normal workspace (port 8050), **Start Demo.bat**
+for the isolated fictional demo (port 8051), or **Stop.bat** to stop this project's
+servers. The launchers set up dependencies and build the interface as needed.
+
+Development and maintenance helpers live in `scripts/`. For hot reload, run
+`scripts/windows/run_dev.bat`, or `scripts/windows/run_app.ps1 -Mode dev`.
+Set `PORT` and `FRONTEND_PORT` before launching if the default ports are occupied.
+`Stop.bat` checks the standard ports and the configured `PORT`; it leaves unrelated
+processes untouched. The Python launcher stays in the foreground and stops with Ctrl+C.
 
 ## Fictional offline demo
 
 After building the frontend:
 
 ```powershell
-.\.venv\Scripts\python.exe workspace.py --demo --port 8051
+.\.venv\Scripts\python.exe -m scripts.launcher --demo --port 8051
 ```
 
 Open [the demo](http://127.0.0.1:8051). Five fictional employers, example-domain
@@ -54,24 +59,30 @@ No resume, account or API key is needed. The demo is idempotent across restarts.
 
 ![Fictional demo follow-up workspace](docs/demo.png)
 
-Stop the demo, then run `workspace.py --reset-demo` to remove only its marked,
+Stop the demo, then run `python -m scripts.launcher --reset-demo` to remove only its marked,
 dedicated data directory. Cleanup refuses filesystem links or an invalid marker.
 
 ## Local data, backup and reset
 
-Normal state is under `.workspace/pipeline/`; demo state is under
-`.demo-workspace/pipeline/`. Both directories are ignored by Git. To choose another
+Normal state is under `workspace/`; demo state is under
+`demo-workspace/`. Both directories are ignored by Git. To choose another
 dedicated normal data directory, set `JOB_SEARCH_DATA_ROOT` before starting the app
 or a pipeline CLI. Use the same value in every process. `--demo` explicitly chooses
 its separate directory, regardless of the normal environment setting.
 
-The runtime contains `config/`, `resume/`, `data/`, `state/`, `reports/` and software
-schemas. Contact overlays, saved screening answers, uploaded resumes, browser
+The runtime contains `config/`, `resumes/`, `jobs/`, `applications/`, `searches/`,
+`browser-profiles/`, `reports/`, `logs/` and `backups/`. Software schemas stay in the source tree. Contact overlays, saved screening answers, uploaded resumes, browser
 profiles and application artifacts are private local files. Settings edits write
 ignored profile/settings files and `*.local.json` policy overrides; tracked
 `pipeline/defaults/` is never edited by the app. Startup initializes missing files
 without replacing an existing profile. Corrupt existing data causes errors rather
 than a silent reset.
+
+The data-root setting now points directly at these folders; no extra `pipeline/`
+level is added. Existing `.workspace/pipeline/` and `.demo-workspace/pipeline/` stores
+are migrated automatically on first launch, with a verified private backup and no
+source deletion. A fresh checkout simply creates a blank workspace. See the
+[folder guide](docs/FOLDER_STRUCTURE.md) for the layout and migration details.
 
 To back up, stop the app and copy the whole selected data directory to a private
 location. To restore, point `JOB_SEARCH_DATA_ROOT` at that copy. To start over safely,
