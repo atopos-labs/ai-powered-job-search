@@ -81,6 +81,7 @@ from backend.schemas import (
 )
 from backend.services.application_autofill import ApplicationAutofillService
 from backend.services.chrome_extension import ChromeExtensionService
+from backend.services.extension_package import EXTENSION_ID, build_extension_zip
 from backend.services import discovery_results
 from backend.services.agent_commands import build_agent_command
 from backend.services.cli_artifacts import cleanup_session_outputs
@@ -148,7 +149,7 @@ job_repository = JobRepository(PIPELINE_ROOT, pipeline_api)
 preference_feedback_service = PreferenceFeedbackService(PIPELINE_ROOT, pipeline_api)
 configuration_service = ConfigurationService(PIPELINE_ROOT)
 application_autofill_service = ApplicationAutofillService(PIPELINE_ROOT, configuration_service)
-CHROME_EXTENSION_ID = os.environ.get("MISSION_CONTROL_CHROME_EXTENSION_ID", "ckkbfnhlhiklpnepebgmgblcoeknkgnh")
+CHROME_EXTENSION_ID = os.environ.get("MISSION_CONTROL_CHROME_EXTENSION_ID", EXTENSION_ID)
 CHROME_EXTENSION_ORIGIN = f"chrome-extension://{CHROME_EXTENSION_ID}"
 
 def _analysis_environment(provider: str, settings: dict[str, Any]) -> dict[str, str]:
@@ -2390,7 +2391,7 @@ def _require_local_ui_request(request: Request, *, mutation: bool) -> str:
         or not _request_host_is_loopback(request)
         or (mutation and request.headers.get("x-requested-with") != "Mission-Control")
     ):
-        raise HTTPException(status_code=403, detail="Use Mission Control Settings on this device to manage the extension pairing.")
+        raise HTTPException(status_code=403, detail="Use Job Search Settings on this device to manage the extension pairing.")
     parsed = urlsplit(origin)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise HTTPException(status_code=403, detail="The application origin is not allowed for extension pairing.")
@@ -2417,7 +2418,7 @@ def _require_chrome_extension_request(request: Request) -> None:
     ):
         raise HTTPException(status_code=403, detail={
             "code": "extension_identity_rejected",
-            "message": "Chrome extension identity was rejected. Reload Mission Control Application Prep at chrome://extensions, then reopen its popup.",
+            "message": "Chrome extension identity was rejected. Reload Job Search Prep at chrome://extensions, then reopen its popup.",
         })
 
 
@@ -2426,11 +2427,26 @@ def _get_chrome_extension_pairing(request: Request) -> dict[str, Any]:
     authorization = request.headers.get("authorization", "")
     scheme, _, token = authorization.partition(" ")
     if scheme.lower() != "bearer" or not token:
-        raise HTTPException(status_code=401, detail={"code": "pairing_required", "message": "Pair the Chrome extension in Mission Control Settings."})
+        raise HTTPException(status_code=401, detail={"code": "pairing_required", "message": "Pair the Chrome extension in Job Search Settings."})
     pairing = chrome_extension_service.authenticate(token)
     if not pairing:
         raise HTTPException(status_code=401, detail={"code": "pairing_required", "message": "The extension pairing is missing or revoked. Pair it again in Settings."})
     return pairing
+
+
+@jobs_router.get("/extension/download", response_class=Response)
+def download_chrome_extension(request: Request) -> Response:
+    _require_local_ui_request(request, mutation=False)
+    try:
+        filename, content = build_extension_zip()
+    except (OSError, ValueError):
+        logger.exception("Chrome extension package could not be built.")
+        raise HTTPException(status_code=503, detail="The Chrome extension package is unavailable.") from None
+    return Response(
+        content,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"},
+    )
 
 
 @jobs_router.post("/extension/pairing-codes")
@@ -2533,7 +2549,7 @@ def mark_chrome_extension_applied(req: ChromeExtensionAppliedRequest, request: R
         try:
             update_job_status(job_id, UpdateStatusRequest(
                 application_status="applied", confirmed_submission=True,
-                notes=f"User marked applied from the Chrome extension. Source page: {req.url}",
+                notes="User marked applied from the Job Search Prep Chrome extension.",
             ), country)
         except HTTPException as exc:
             # A simultaneous click may have completed the same transition.

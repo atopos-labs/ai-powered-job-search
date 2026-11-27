@@ -17,13 +17,17 @@
       </header>
 
       <section id="connection-section" class="section" hidden>
-        <p class="intro">Get a pairing code from Job Search Settings.</p>
-        <label for="pairing-code">Pairing code</label>
-        <div class="pair-row">
-          <input id="pairing-code" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="8-digit code">
-          <button id="pair-button" class="button primary" type="button">Connect</button>
-        </div>
-        <a id="settings-link" class="text-link" href="#" target="_blank" rel="noopener" hidden>Open settings</a>
+        <h2 class="intro">Connect to Job Search</h2>
+        <p id="connection-help" class="help">Generate a pairing code in Job Search Settings.</p>
+        <button id="reconnect-button" class="button primary full" type="button" hidden>Check connection again</button>
+        <form id="pair-form">
+          <label for="pairing-code">Pairing code</label>
+          <div class="pair-row">
+            <input id="pairing-code" inputmode="numeric" minlength="8" maxlength="8" pattern="[0-9]{8}" required autocomplete="one-time-code" placeholder="8-digit code">
+            <button id="pair-button" class="button primary" type="submit">Connect</button>
+          </div>
+        </form>
+        <a id="settings-link" class="text-link" href="#" target="_blank" rel="noopener" hidden>Open Job Search Settings</a>
         <details class="disclosure">
           <summary>Connection settings</summary>
           <label for="api-base">Backend address</label>
@@ -32,11 +36,16 @@
         </details>
       </section>
 
+      <section id="unsupported-section" class="empty-state" hidden>
+        <h2 class="intro">Open a job posting</h2>
+        <p class="help">Switch to the employer’s job posting or application confirmation page, then reopen Job Search.</p>
+      </section>
+
       <section id="prepare-section" class="section" hidden>
         <div class="posting">
           <span class="posting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="7" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12a24 24 0 0 0 18 0M12 12v3" stroke="currentColor" stroke-width="1.5"/></svg></span>
           <div class="posting-copy">
-            <strong id="page-title">Current job posting</strong>
+            <h2 id="page-title">Current job posting</h2>
             <span id="page-host"></span>
           </div>
         </div>
@@ -46,11 +55,6 @@
           <label for="market">Job country</label>
           <select id="market"></select>
         </div>
-
-        <label id="resume-option" class="check-row" hidden>
-          <input id="attach-resume" type="checkbox">
-          <span>Attach resume<span id="resume-filename" class="file-name"></span></span>
-        </label>
 
         <details id="options-panel" class="disclosure">
           <summary>Options <span id="options-summary" class="summary-value"></span></summary>
@@ -83,11 +87,12 @@
         <button id="capture-details" class="button secondary full" type="button" hidden>Use text from this page</button>
 
         <div id="details-section" class="details" hidden>
-          <h2>Review job</h2>
+          <h2 id="review-heading" tabindex="-1">Review job</h2>
           <strong id="review-title" class="review-title"></strong>
           <p id="review-company" class="review-company"></p>
           <p id="target-host" class="help"></p>
           <p id="review-note" class="help" hidden></p>
+          <p id="review-incomplete" class="help notice" hidden></p>
           <details id="job-editor" class="job-editor">
             <summary>Edit job details</summary>
             <label for="company">Company</label>
@@ -101,10 +106,18 @@
             <label for="description">Job description</label>
             <textarea id="description" maxlength="20000" rows="4"></textarea>
           </details>
+          <label id="resume-option" class="check-row" hidden>
+            <input id="attach-resume" type="checkbox">
+            <span>Allow the agent to attach my resume<span id="resume-filename" class="file-name"></span></span>
+          </label>
           <button id="prepare-button" class="button primary full" type="button" disabled>Confirm &amp; fill this tab</button>
+          <button id="cancel-review" class="text-button" type="button">Start over</button>
         </div>
 
-        <button id="mark-applied" class="button secondary full" type="button">Mark as applied</button>
+        <div id="applied-controls" class="applied-controls">
+          <p id="applied-help" class="help">Already submitted on the employer’s site?</p>
+          <button id="mark-applied" class="button secondary" type="button" aria-describedby="applied-help">Mark as applied</button>
+        </div>
 
         <div id="operation-section" class="operation" hidden aria-live="polite">
           <span id="operation-state" class="state-dot"></span>
@@ -119,14 +132,12 @@
           <span>I checked: no agent is still running for this job.</span>
         </label>
         <button id="resolve-button" class="button secondary full" type="button" hidden disabled>Resolve previous launch</button>
+        <button id="check-status" class="button secondary full" type="button" hidden>Check launch status</button>
         <a id="pipeline-link" class="button secondary full" href="#" target="_blank" rel="noopener" hidden>Open in Pipeline</a>
         <button id="retry-button" class="button primary full" type="button" hidden>Review job again</button>
       </section>
 
       <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
-      <footer>
-        <span>Submit on the employer site, then mark as applied here.</span>
-      </footer>
     </main>
     <script src="popup.js" type="module"></script>
   </body>

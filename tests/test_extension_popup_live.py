@@ -21,6 +21,7 @@ CHROME_STUB = r"""
 const params = new URLSearchParams(location.search);
 const fixtureTab = {id: 7, windowId: 3, url: 'https://jobs.example.test/role', title: 'Staff Software Engineer at Fixture'};
 if (params.has('confirmation')) Object.assign(fixtureTab, {url: 'https://job-boards.greenhouse.io/fixture/jobs/123/confirmation', title: 'Thank you for applying'});
+if (params.has('unsupported')) fixtureTab.url = 'chrome://settings';
 globalThis.fixture = {messages: [], stored: {token: 'disposable-token'}};
 window.close = () => { fixture.closed = true; };
 if (params.has('unpaired')) delete fixture.stored.token;
@@ -28,7 +29,23 @@ if (params.has('codex')) Object.assign(fixture.stored, {engine: 'gemini', browse
 if (params.has('stale-codex')) Object.assign(fixture.stored, {engine: 'codex'});
 if (params.has('other-job')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: 'https://jobs.example.test/other'});
 if (params.has('unknown')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: fixtureTab.url});
+if (params.has('status-offline')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: fixtureTab.url});
+fixture.failStatus = params.has('status-offline');
+fixture.failContext = params.has('offline');
 globalThis.chrome = {
+  scripting: {executeScript: async ({func}) => {
+    const posting = document.createElement('main');
+    posting.innerHTML = '<h1>Staff engineer at Fixture Systems</h1><p>Design reliable payment systems</p><form><p>private form text</p><input value="private value"></form><p contenteditable>private edit</p><p hidden>private hidden</p><p style="opacity:0">private opacity</p><p style="display:none">private display</p><p style="visibility:hidden">private visibility</p><iframe title="private iframe"></iframe>';
+    document.body.prepend(posting);
+    const original = posting.innerHTML;
+    const observer = new MutationObserver(() => {});
+    observer.observe(document.body, {childList: true, subtree: true});
+    const result = func();
+    fixture.captureMutatedPage = observer.takeRecords().length > 0 || posting.innerHTML !== original;
+    observer.disconnect();
+    posting.remove();
+    return [{result}];
+  }},
   storage: {local: {
     get: async () => ({...fixture.stored}),
     set: async (value) => Object.assign(fixture.stored, value),
@@ -41,6 +58,14 @@ globalThis.chrome = {
   runtime: {sendMessage(message, callback) {
     fixture.messages.push(message);
     let result;
+    if (message.type === 'context' && fixture.failContext) {
+      callback({ok: false, error: 'Backend unavailable'});
+      return;
+    }
+    if (message.type === 'pair') {
+      Object.assign(fixture.stored, {apiBase: message.apiBase, token: 'paired-fixture-token'});
+      result = {paired: true};
+    }
     if (message.type === 'context') result = {
       default_country: 'UK', default_engine: params.has('codex') ? 'codex' : 'gemini', browser_modes: ['managed', 'current_tab'],
       browser_mode_engines: {managed: ['gemini', 'codex'], current_tab: ['gemini']},
@@ -49,7 +74,7 @@ globalThis.chrome = {
     if (message.type === 'preview') result = {
       company: 'Fixture Systems', title: 'Staff Software Engineer', location: 'London, UK',
       description: params.has('missing') ? '' : 'Build reliable distributed backend systems.',
-      apply_url: fixtureTab.url, review_required: false,
+      apply_url: fixtureTab.url, review_required: params.has('capture') && !message.body.captured_text,
     };
     if (message.type === 'start') result = {operation_id: 'fixture-operation'};
     if (message.type === 'appliedPreview') result = params.has('new-job') ? {
@@ -60,6 +85,10 @@ globalThis.chrome = {
       if (fixture.failApplied) { callback({ok: false, error: 'Backend unavailable'}); return; }
       result = {company: 'Fixture Systems', title: 'Staff Software Engineer', application_status: 'applied',
         next_action_due_at: '2026-10-29', pipeline_url: 'http://localhost:5173/?view=jobs&job_id=fixture'};
+    }
+    if (message.type === 'status' && fixture.failStatus) {
+      callback({ok: false, status: 503, error: 'Backend unavailable'});
+      return;
     }
     if (message.type === 'status') result = {
       operation_id: 'fixture-operation', state: 'LAUNCHED', warnings: [],
@@ -158,6 +187,7 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         screenshot('popup-start.png')
         read_job()
         check("fixture.messages.filter(m=>m.type==='start').length === 0 && !document.querySelector('#job-editor').open && !document.querySelector('#prepare-button').disabled && document.querySelector('#read-details').hidden")
+        check("document.activeElement.id === 'review-heading' && !document.querySelector('#resume-option').hidden")
         screenshot('popup-review.png')
         tool('emulate', colorScheme='light', viewport='380x600x1')
         screenshot('popup-review-light.png')
@@ -182,6 +212,13 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         check("document.querySelector('#job-editor').open && document.querySelector('#prepare-button').disabled")
         evaluate("document.querySelector('#description').value = 'Corrected job description'; document.querySelector('#description').dispatchEvent(new Event('input')); ")
         check("!document.querySelector('#prepare-button').disabled")
+        evaluate("document.querySelector('#cancel-review').click();")
+        check("document.querySelector('#details-section').hidden && document.activeElement.id === 'read-details'")
+
+        open_popup('?capture=1')
+        read_job()
+        evaluate("document.querySelector('#capture-details').click();")
+        check("fixture.messages.find(m=>m.type==='preview' && m.body.captured_text).body.captured_text === 'Staff engineer at Fixture Systems\\nDesign reliable payment systems' && !fixture.captureMutatedPage")
 
         open_popup('?codex=1')
         check("document.querySelector('#engine').value === 'codex' && document.querySelector('#browser-mode').value === 'managed' && document.querySelector('#options-summary').textContent.includes('New window')")
@@ -189,6 +226,11 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         check("document.querySelector('#engine').value === 'gemini' && document.querySelector('#browser-mode').value === 'current_tab'")
         open_popup('?other-job=1')
         check("!fixture.messages.some(m=>m.type==='status') && !document.querySelector('#read-details').disabled")
+        open_popup('?status-offline=1')
+        check("!document.querySelector('#check-status').hidden && document.querySelector('#mark-applied').disabled && document.querySelector('#read-details').hidden")
+        screenshot('popup-launch-recovery.png')
+        evaluate("fixture.failStatus = false; document.querySelector('#check-status').click();")
+        check("document.querySelector('#check-status').hidden && document.querySelector('#operation-heading').textContent === 'Agent launched' && document.querySelector('#read-details').hidden")
         open_popup('?unknown=1')
         check("document.querySelector('#read-details').hidden && document.querySelector('#resolve-button').disabled && !fixture.messages.some(m=>m.type==='start')")
         evaluate("document.querySelector('#confirm-no-agent').click(); document.querySelector('#resolve-button').click();")
@@ -230,6 +272,17 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         screenshot('popup-connect.png')
         evaluate("document.querySelector('#settings-link').click();")
         check("fixture.openedTab.url === 'http://localhost:5173/?view=settings' && fixture.closed === true")
+        evaluate("document.querySelector('#pairing-code').value = '12345678'; document.querySelector('#pair-form').requestSubmit();")
+        check("fixture.messages.some(m=>m.type==='pair') && !fixture.messages.some(m=>m.type==='saveApiBase') && !document.querySelector('#prepare-section').hidden")
+
+        open_popup('?offline=1')
+        check("!document.querySelector('#reconnect-button').hidden && document.querySelector('#pair-form').hidden")
+        evaluate("fixture.failContext = false; document.querySelector('#reconnect-button').click();")
+        check("!document.querySelector('#prepare-section').hidden && document.querySelector('#connection-section').hidden")
+
+        open_popup('?unsupported=1')
+        check("!document.querySelector('#unsupported-section').hidden && document.querySelector('#prepare-section').hidden && !fixture.messages.some(m=>m.type==='preview')")
+        screenshot('popup-unsupported.png')
     finally:
         if client:
             client.close()

@@ -3,10 +3,14 @@
 Optional unpacked Chrome extension for reviewing a posting, starting application
 preparation and recording an application you submitted yourself.
 
-1. Start the local app and open Settings → Advanced → Chrome extension pairing.
-2. In `chrome://extensions`, enable Developer mode and load this `extension/` folder
-   using Load unpacked.
-3. Generate a one-use pairing code in app Settings. Enter it in the extension.
+1. Start your personal workspace and open Settings → Advanced → Chrome extension
+   pairing. Select **Download extension ZIP** and extract the archive to a folder
+   you can keep.
+2. Open `chrome://extensions`, enable **Developer mode**, and select **Load unpacked**.
+   Choose the extracted folder that contains `manifest.json`. Use Chrome's
+   Extensions menu to open or pin **Job Search Prep**.
+3. Generate a one-use pairing code in app Settings. Enter it in the extension
+   and select **Connect**.
 4. On a posting, read the extracted company, role, location and description.
    Confirm the review before starting preparation. Resume attachment needs its own
    explicit confirmation; a changed resume requires confirmation again.
@@ -15,8 +19,9 @@ preparation and recording an application you submitted yourself.
 The default backend is `http://127.0.0.1:8050`; another loopback address/port can be
 entered under Connection settings. Non-local backend addresses are refused.
 Pairing credentials stay in local extension storage and can be revoked in Settings.
-The manifest includes a stable public key to keep the extension ID consistent;
-this is not a secret or a provider credential.
+The manifest's public key keeps the ID stable across local installs
+(`ckkbfnhlhiklpnepebgmgblcoeknkgnh`). To update, extract the new ZIP over the
+files in the same folder and select **Reload** on the extension's card.
 
 Managed preparation opens a dedicated Chrome session through the configured
 AGY/Gemini or Codex CLI and Chrome DevTools MCP. Current-tab attachment requires
@@ -36,3 +41,17 @@ the app. Repeated operations reuse saved records and preserve tracking history.
 The fictional demo disables extension preparation and other external actions.
 HTTP pairing/authentication and worker behavior have isolated regression tests;
 these tests do not establish compatibility with every Chrome version or ATS.
+
+## Build a local ZIP
+
+From the repository root, run:
+
+```powershell
+python -m scripts.package_extension
+```
+
+The command writes `dist/job-search-prep-<version>.zip` and prints its SHA-256.
+It works offline with the Python standard library from a clean checkout. Both the
+app download and the command use the manifest version and package only the
+allowlisted runtime files. Developers can also load this `extension/` folder
+directly in Chrome.

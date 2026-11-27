@@ -112,6 +112,10 @@ tests/fixtures/never-created-application-state.json.lock
 # Reviewed screenshots from the fictional test workspaces.
 !/docs/demo.png
 !/docs/search-progress.png
+!/extension/icons/compass-16.png
+!/extension/icons/compass-32.png
+!/extension/icons/compass-48.png
+!/extension/icons/compass-128.png
 
 # Private runtime layout (created on first launch).
 /workspace/

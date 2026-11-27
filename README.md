@@ -203,17 +203,39 @@ account creation or messaging. Unsupported candidate facts are left for review;
 outreach is a local draft. Applied tracking requires explicit confirmation and is
 not proof of an employer receiving an application without evidence.
 
-The optional [Chrome extension](extension/README.md) uses an explicit local pairing
-code and token. Pair it from Settings after loading `extension/` unpacked in Chrome.
-Its stable manifest public key is intentional, not a credential. Untrusted web
-origins and non-loopback hostnames are rejected by the API. Do not forward the
-port, bind it publicly or treat it as a multi-user service.
+## Chrome extension
+
+**Job Search Prep** lets you review a posting, prepare an application, and record
+a submission from the employer's page. Start your personal workspace with
+`Start.bat` and keep it running while using the extension.
+
+1. In **Settings → Advanced → Chrome extension pairing**, select **Download extension ZIP**
+   and extract it to a folder you can keep.
+2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**,
+   and select the extracted folder containing `manifest.json`.
+3. Generate a pairing code in Job Search Settings. Enter it in the extension
+   and select **Connect**.
+
+On a posting, select **Read job** and check the role, company, and application site.
+Choose whether to attach your resume, then confirm to start filling. Review the
+answers and submit on the employer's site yourself. Use **Mark as applied** to
+record a submission, including one you completed without the extension.
+
+If a launch is interrupted, use **Check launch status** when offered and check
+for an open agent before retrying. To update the extension, extract the new ZIP
+into the same folder and select **Reload** in Chrome. You can revoke a browser's
+pairing in Job Search Settings. [Browser setup and offline packaging](extension/README.md)
+
+The extension connects to the app on this computer. Keep the backend bound to
+loopback and keep its port private. The public key in the manifest keeps the
+extension ID stable across updates.
 
 ## Checks
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest tests pipeline/scripts -q
+node --test tests/chrome_extension_worker.test.cjs
 cd frontend
 npm test
 npm run lint

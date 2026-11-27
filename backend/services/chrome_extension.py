@@ -266,11 +266,13 @@ class ChromeExtensionService:
             raise ManualJobImportError(400, str(exc)) from exc
         parts = urlsplit(url)
         path = parts.path.rstrip("/")
+        query = parts.query
         if parts.hostname in {"job-boards.greenhouse.io", "boards.greenhouse.io"}:
-            match = re.fullmatch(r"/([^/]+)/jobs/(\d+)(?:/confirmation)?", path)
+            match = re.fullmatch(r"/([^/]+)/jobs/(\d+)/confirmation", path)
             if match:
                 path = f"/{match[1]}/jobs/{match[2]}"
-        posting_url = urlunsplit((parts.scheme, parts.netloc, path, parts.query, ""))
+                query = ""
+        posting_url = urlunsplit((parts.scheme, parts.netloc, path, query, ""))
         try:
             records = self.manual_import.repository.registry()["records"].values()
         except Exception as exc:
@@ -486,7 +488,9 @@ class ChromeExtensionService:
         except ApplicationAutofillError as exc:
             self._fail_operation(operation_id, exc.code, exc.message)
         except asyncio.CancelledError:
-            self._fail_operation(operation_id, "interrupted", "The backend stopped this operation before it completed. Retry from the extension to resume.")
+            operation = self._read_operation(operation_id)
+            if operation and operation.get("state") in ACTIVE_OPERATION_STATES:
+                self._update_operation(operation_id, **self._interrupted_operation(operation["state"]))
             raise
         except Exception as exc:
             LOGGER.exception("Chrome extension preparation failed (%s)", type(exc).__name__)
@@ -606,6 +610,22 @@ class ChromeExtensionService:
         )
         return self.operation_response(operation_id, pairing)
 
+    @staticmethod
+    def _interrupted_operation(previous_state: str) -> dict[str, str]:
+        if previous_state == "STARTING":
+            return {
+                "state": "OUTCOME_UNKNOWN",
+                "error_code": "launch_outcome_unknown",
+                "message": "The backend stopped while starting the agent. Check for an open terminal and review Pipeline before retrying.",
+                "available_action": "check",
+            }
+        return {
+            "state": "INTERRUPTED",
+            "error_code": "interrupted",
+            "message": "The backend stopped before preparation completed. The role may already be saved. Check Pipeline before retrying.",
+            "available_action": "check",
+        }
+
     def recover_operations(self) -> int:
         changed = 0
         now = self._stamp()
@@ -615,16 +635,7 @@ class ChromeExtensionService:
             for operation in value.setdefault("operations", {}).values():
                 if not isinstance(operation, dict) or operation.get("state") not in ACTIVE_OPERATION_STATES:
                     continue
-                if operation.get("state") == "STARTING":
-                    operation["state"] = "OUTCOME_UNKNOWN"
-                    operation["error_code"] = "launch_outcome_unknown"
-                    operation["message"] = "The backend restarted while starting the agent. Check the open terminal and Pipeline before retrying."
-                    operation["available_action"] = "check"
-                else:
-                    operation["state"] = "INTERRUPTED"
-                    operation["error_code"] = "interrupted"
-                    operation["message"] = "The backend restarted before preparation completed. The role may already be saved; check Pipeline before retrying."
-                    operation["available_action"] = "check"
+                operation.update(self._interrupted_operation(operation["state"]))
                 operation["updated_at"] = now
                 changed += 1
 

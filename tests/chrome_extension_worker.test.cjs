@@ -104,6 +104,65 @@ test('remote API addresses and foreign extension messages never reach fetch', as
   assert.equal(worker.requests.length, 0);
 });
 
+test('an unsaved local origin cannot receive a token and saving it clears pairing and recovery data', async () => {
+  const worker = workerHarness(() => assert.fail('No network request should be made'), {
+    apiBase: 'http://localhost:8050', pairingId: 'fixture', pipelineOrigin: 'http://localhost:5173',
+    lastOperationId: 'operation', lastClientRequestId: 'request', lastSourceUrl: 'https://example.com/job',
+  });
+  const alternateBase = 'http://127.0.0.1:8051';
+  const mismatch = await worker.send({ type: 'context', apiBase: alternateBase });
+  assert.equal(mismatch.status, 401);
+  assert.equal(mismatch.code, 'pairing_required');
+  assert.equal(worker.stored.token, 'disposable-fixture-token');
+  assert.equal((await worker.send({ type: 'saveApiBase', apiBase: 'http://localhost:8050/' })).result.pairingCleared, false);
+  assert.equal(worker.stored.lastOperationId, 'operation');
+  assert.equal((await worker.send({ type: 'saveApiBase', apiBase: alternateBase })).result.pairingCleared, true);
+  assert.equal(worker.stored.apiBase, alternateBase);
+  for (const key of ['token', 'pairingId', 'pipelineOrigin', 'lastOperationId', 'lastClientRequestId', 'lastSourceUrl']) {
+    assert.equal(worker.stored[key], null);
+  }
+  assert.equal((await worker.send({ type: 'context' })).status, 401);
+  assert.equal(worker.requests.length, 0);
+});
+
+test('failed or malformed new pairing preserves old connection, successful pairing resets recovery data', async () => {
+  const worker = workerHarness((_url, options) => {
+    const code = JSON.parse(options.body).code;
+    if (code === '00000000') return new Response('{}', { status: 401 });
+    if (code === '00000001') return new Response('<html>Wrong local server</html>');
+    return new Response(JSON.stringify({ token: 'new-token', pairing_id: 'new-pairing', app_origin: 'http://localhost:5173' }));
+  }, { apiBase: 'http://localhost:8050', lastOperationId: 'old-operation' });
+  const apiBase = 'http://localhost:8051';
+  for (const code of ['00000000', '00000001']) {
+    assert.equal((await worker.send({ type: 'pair', apiBase, code })).ok, false);
+    assert.equal(worker.stored.apiBase, 'http://localhost:8050');
+    assert.equal(worker.stored.token, 'disposable-fixture-token');
+    assert.equal(worker.stored.lastOperationId, 'old-operation');
+  }
+  assert.equal((await worker.send({ type: 'pair', apiBase, code: '00000002' })).ok, true);
+  assert.equal(worker.stored.apiBase, apiBase);
+  assert.equal(worker.stored.token, 'new-token');
+  assert.equal(worker.stored.lastOperationId, null);
+  for (const { options } of worker.requests) {
+    assert.equal(options.headers.Authorization, undefined);
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.cache, 'no-store');
+  }
+});
+
+test('authenticated calls reject redirects and report transport failures with the local address', async () => {
+  const worker = workerHarness((_url, options) => {
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.cache, 'no-store');
+    throw new TypeError('Failed to fetch');
+  });
+  const result = await worker.send({ type: 'context' });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /Could not connect to Job Search at http:\/\/127\.0\.0\.1:8050/);
+});
+
 test('popup restores its stable browser profile identity across openings', () => {
   assert.match(popupSource, /chrome\.storage\.local\.get\(\[[^\]]*'chromeProfileKey'/);
   assert.match(popupSource, /if \(!saved\.chromeProfileKey\) await chrome\.storage\.local\.set\(\{ chromeProfileKey \}\)/);

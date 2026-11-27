@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const DEFAULT_API_BASE = 'http://127.0.0.1:8050';
+const DEFAULT_APP_ORIGIN = 'http://localhost:5173';
+const ACTIVE_STATES = new Set(['ACCEPTED', 'RESOLVING', 'IMPORTING', 'STARTING']);
 const MARKETS = [
   ['UK', 'United Kingdom'], ['CA', 'Canada'], ['DE', 'Germany'], ['NL', 'Netherlands'],
   ['IE', 'Ireland'], ['AU', 'Australia'], ['REMOTE', 'Global remote'],
@@ -11,6 +13,12 @@ let operationTimer = null;
 let previewResult = null;
 let operationInProgress = false;
 let retryAvailable = false;
+let pendingStatus = null;
+let checkingStatus = false;
+let connecting = false;
+let resolvingLaunch = false;
+let currentOperation = null;
+let supportedTab = false;
 let readingJob = false;
 let savingApplied = false;
 let appliedReview = false;
@@ -32,7 +40,45 @@ function tellWorker(message) {
   });
 }
 
-function feedback(message = '') { $('feedback').textContent = message; }
+function feedback(message = '', kind = '') {
+  $('feedback').textContent = message;
+  $('feedback').dataset.kind = kind;
+}
+
+function setLocalLink(id, value) {
+  const link = $(id);
+  try {
+    const url = new URL(value);
+    const isLoopback = ['localhost', '[::1]'].includes(url.hostname) || /^127(?:\.\d+){3}$/.test(url.hostname);
+    if (!['http:', 'https:'].includes(url.protocol) || !isLoopback || url.username || url.password) {
+      throw new Error('Invalid local app URL');
+    }
+    link.href = url.href;
+    link.hidden = false;
+  } catch {
+    link.removeAttribute('href');
+    link.hidden = true;
+  }
+}
+
+function isSupportedTab(current) {
+  try {
+    const { protocol, hostname, pathname } = new URL(current.url);
+    return Number.isInteger(current.id) && ['https:', 'http:'].includes(protocol)
+      && hostname !== 'chromewebstore.google.com'
+      && !(hostname === 'chrome.google.com' && pathname.startsWith('/webstore'));
+  } catch { return false; }
+}
+
+function showConnection(label, message, canReconnect, needsCode) {
+  setConnection(label, 'disconnected');
+  $('connection-section').hidden = false;
+  $('prepare-section').hidden = true;
+  $('unsupported-section').hidden = true;
+  $('reconnect-button').hidden = !canReconnect;
+  $('pair-form').hidden = !needsCode;
+  $('connection-help').textContent = message;
+}
 function setConnection(label, state) {
   const node = $('connection-indicator');
   node.textContent = label;
@@ -46,22 +92,21 @@ async function loadPopup() {
   if (!saved.chromeProfileKey) await chrome.storage.local.set({ chromeProfileKey });
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
   tab = tabs[0] || null;
-  if (tab) {
+  supportedTab = isSupportedTab(tab);
+  if (supportedTab) {
     $('page-title').textContent = tab.title || 'Current job posting';
     try { $('page-host').textContent = new URL(tab.url || '').hostname; } catch { $('page-host').textContent = ''; }
   }
-  $('connection-section').hidden = false;
-  $('settings-link').href = `${saved.pipelineOrigin || 'http://localhost:5173'}/?view=settings`;
-  $('settings-link').hidden = false;
+  setLocalLink('settings-link', `${saved.pipelineOrigin || DEFAULT_APP_ORIGIN}/?view=settings`);
   if (!saved.token) {
-    setConnection('Not paired', 'disconnected');
+    showConnection('Not paired', 'Generate a pairing code in Job Search Settings.', false, true);
     return;
   }
   try {
     context = await tellWorker({ type: 'context' });
-    setConnection('Connected', 'connected');
     $('connection-section').hidden = true;
-    $('prepare-section').hidden = false;
+    $('prepare-section').hidden = !supportedTab;
+    $('unsupported-section').hidden = supportedTab;
     $('disconnect-button').hidden = false;
     populateContext(saved.market || context.default_country);
     browserModeEngines = context.browser_mode_engines || browserModeEngines;
@@ -69,21 +114,18 @@ async function loadPopup() {
     const defaultMode = (browserModeEngines.current_tab || []).includes($('engine').value) ? 'current_tab' : 'managed';
     $('browser-mode').value = (context.browser_modes || ['managed']).includes(saved.browserMode) ? saved.browserMode : defaultMode;
     updateBrowserMode();
-    if (context.resume_available) {
-      $('resume-filename').textContent = context.resume_filename;
-      $('resume-option').hidden = false;
-    }
-    if ((saved.lastOperationId || saved.lastClientRequestId) && (!saved.lastSourceUrl || saved.lastSourceUrl === tab?.url)) {
+    $('resume-filename').textContent = context.resume_filename || '';
+    if (supportedTab && (saved.lastOperationId || saved.lastClientRequestId) && saved.lastSourceUrl === tab.url) {
       await refreshOperation(saved.lastOperationId, saved.lastClientRequestId);
     }
+    setConnection('Connected', 'connected');
   } catch (error) {
-    const label = error.status === 401 ? 'Pairing required'
-      : error.status === 403 ? 'Connection blocked'
-        : error.status ? 'Backend error' : 'Backend unavailable';
-    setConnection(label, 'disconnected');
-    $('connection-section').hidden = false;
-    $('prepare-section').hidden = true;
-    feedback(error.message);
+    const needsCode = [401, 403].includes(error.status);
+    showConnection(needsCode ? 'Pairing required' : 'Connection unavailable',
+      needsCode ? 'Generate a new code in Job Search Settings and pair again.'
+        : 'Make sure Job Search is running, then check the connection again.',
+      !needsCode, needsCode);
+    feedback(error.message, 'error');
   }
 }
 
@@ -99,20 +141,40 @@ function populateContext(selectedMarket) {
 }
 
 async function captureVisibleText() {
-  if (!tab?.id) throw new Error('Open the job posting in the active tab, then reopen the extension.');
+  if (!supportedTab) throw new Error('Open the job posting in the active tab, then reopen the extension.');
   const current = await chrome.tabs.get(tab.id);
   if (current.url !== tab.url) throw new Error('This tab navigated to a different page. Reopen the extension for the current posting.');
   const injection = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => {
     const root = document.querySelector('main,[role="main"],article') || document.body;
-    const clone = root.cloneNode(true);
-    clone.querySelectorAll('script,style,noscript,nav,header,footer,button,input,textarea,select,option,form,[hidden],[aria-hidden="true"]').forEach((node) => node.remove());
-    const staging = document.createElement('div');
-    staging.style.cssText = `position:fixed;left:-100000px;top:0;width:${Math.max(root.clientWidth, 320)}px;pointer-events:none;z-index:-2147483647`;
-    staging.append(clone);
-    document.body.append(staging);
-    const text = String(clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').slice(0, 20000);
-    staging.remove();
-    return text;
+    const excluded = 'script,style,noscript,template,nav,footer,button,input,textarea,select,form,iframe,svg,details:not([open]),[hidden],[inert],[aria-hidden="true"],[role="textbox"],[role="combobox"],[role="listbox"]';
+    function skip(element) {
+      if (element.matches(excluded) || element.isContentEditable) return true;
+      const style = getComputedStyle(element);
+      return style.display === 'none' || ['hidden', 'collapse'].includes(style.visibility)
+        || style.contentVisibility === 'hidden' || style.opacity === '0';
+    }
+    for (let ancestor = root; ancestor; ancestor = ancestor.parentElement) {
+      if (skip(ancestor)) return '';
+    }
+    const chunks = [];
+    let length = 0;
+    let visited = 0;
+    const pending = [root];
+    while (pending.length && length < 20000 && visited < 12000) {
+      const node = pending.pop();
+      visited += 1;
+      if (node !== root && node.nextSibling) pending.push(node.nextSibling);
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        if (node.firstChild && !skip(node)) pending.push(node.firstChild);
+      } else if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.data.slice(0, 20000 - length).replace(/\s+/g, ' ').trim();
+        if (text) {
+          chunks.push(text);
+          length += text.length + 1;
+        }
+      }
+    }
+    return chunks.join('\n').slice(0, 20000);
   } });
   const text = injection?.[0]?.result || '';
   if (text.trim().length < 20) throw new Error('Could not find enough visible job-posting text on this page.');
@@ -120,9 +182,9 @@ async function captureVisibleText() {
 }
 
 async function readDetails(capturedText = undefined) {
-  if (!tab?.url || !/^https?:\/\//i.test(tab.url)) {
-    throw new Error('Open a normal HTTP or HTTPS job posting in the active tab.');
-  }
+  if (!supportedTab) return;
+  const current = await chrome.tabs.get(tab.id);
+  if (current.url !== tab.url) throw new Error('This tab changed. Reopen Job Search on the current posting.');
   const result = await tellWorker({
     type: 'preview',
     body: {
@@ -142,18 +204,20 @@ function showDetails(result) {
   $('location').value = result.location || '';
   $('requisition-id').value = result.requisition_id || '';
   $('description').value = result.description || '';
-  try { $('target-host').textContent = `Application target: ${new URL(result.apply_url).hostname}`; }
-  catch { $('target-host').textContent = 'Application target could not be verified.'; }
-  const notes = [result.review_required ? result.extraction_message : '', result.company_inferred ? 'Check the company name.' : ''].filter(Boolean);
+  try { $('target-host').textContent = `Apply on ${new URL(result.apply_url).hostname}`; }
+  catch { $('target-host').textContent = 'Application site could not be verified.'; }
+  const notes = [result.review_required ? result.extraction_message || 'Check the details before continuing.' : '', result.company_inferred ? 'Check the company name.' : ''].filter(Boolean);
   $('review-note').textContent = notes.join(' ');
   $('review-note').hidden = !notes.length;
   $('details-section').hidden = false;
-  $('capture-details').hidden = !result.review_required;
+  $('capture-details').hidden = !result.review_required || appliedReview;
   $('job-editor').open = !($('company').value.trim() && $('title').value.trim() && $('description').value.trim());
   retryAvailable = false;
   $('retry-button').hidden = true;
   $('operation-section').hidden = true;
   $('pipeline-link').hidden = true;
+  $('attach-resume').checked = false;
+  $('review-heading').textContent = appliedReview ? 'Review submitted application' : 'Review before filling';
   updateReviewSummary();
 }
 
@@ -163,18 +227,35 @@ function updateReviewSummary() {
 }
 
 function updatePrepareEnabled() {
-  const busy = readingJob || operationInProgress || savingApplied;
+  const busy = readingJob || operationInProgress || savingApplied || checkingStatus;
   const complete = $('company').value.trim() && $('title').value.trim() && $('description').value.trim();
+  const settingUp = Boolean(previewResult && !$('details-section').hidden);
+  $('review-incomplete').hidden = !settingUp || Boolean(complete && (previewResult.apply_url || appliedReview));
+  $('review-incomplete').textContent = complete
+    ? 'Use page text or reopen the employer’s posting to find the application site.'
+    : 'Add the company, role title, and job description to continue.';
+  $('resume-option').hidden = !settingUp || appliedReview || !context?.resume_available || !context?.resume_confirmation_ref;
+  $('applied-controls').classList.toggle('confirming', appliedReview);
+  $('applied-controls').classList.toggle('saved', appliedSaved);
+  $('applied-help').hidden = appliedSaved;
+  $('applied-help').textContent = appliedReview ? 'Save this only after you’ve submitted it.' : 'Already submitted on the employer’s site?';
   $('read-details').setAttribute('aria-busy', String(readingJob));
   $('mark-applied').setAttribute('aria-busy', String(savingApplied));
-  $('read-details').disabled = busy;
-  $('read-details').hidden = Boolean(previewResult) || operationInProgress || retryAvailable || appliedSaved;
-  $('prepare-button').hidden = retryAvailable || operationInProgress || appliedReview || appliedSaved;
+  $('read-details').disabled = busy || !supportedTab;
+  const launchFinished = currentOperation?.state === 'LAUNCHED' || currentOperation?.available_action === 'track';
+  $('read-details').hidden = Boolean(previewResult) || operationInProgress || retryAvailable || appliedSaved || launchFinished;
+  $('prepare-button').hidden = retryAvailable || operationInProgress || appliedReview || appliedSaved || launchFinished;
   $('mark-applied').disabled = busy || appliedSaved || Boolean(appliedReview && !complete);
   $('mark-applied').textContent = savingApplied ? 'Saving…' : appliedSaved ? 'Applied ✓' : appliedReview ? 'Confirm & mark as applied' : 'Mark as applied';
-  $('mark-applied').className = `button ${appliedReview ? 'primary' : 'secondary'} full`;
+  $('mark-applied').className = `button ${appliedReview ? 'primary' : 'secondary'}`;
   $('capture-details').disabled = busy;
   $('retry-button').disabled = busy || Boolean(previewResult && !complete);
+  $('cancel-review').disabled = busy;
+  $('disconnect-button').disabled = busy;
+  $('confirm-no-agent').disabled = resolvingLaunch;
+  $('resolve-button').disabled = resolvingLaunch || !$('confirm-no-agent').checked;
+  $('check-status').disabled = checkingStatus;
+  $('check-status').setAttribute('aria-busy', String(checkingStatus));
   for (const id of ['market', 'engine', 'browser-mode', 'attach-resume', 'company', 'title', 'location', 'requisition-id', 'description']) {
     $(id).disabled = busy;
   }
@@ -206,15 +287,18 @@ function updateBrowserMode() {
 }
 
 function drawOperation(operation) {
-  if (!operation) return;
-  operationInProgress = ['ACCEPTED', 'RESOLVING', 'IMPORTING', 'STARTING', 'OUTCOME_UNKNOWN'].includes(operation.state);
-  retryAvailable = operation.state === 'FAILED' && operation.available_action === 'retry';
+  window.clearTimeout(operationTimer);
+  currentOperation = operation;
+  operationInProgress = ACTIVE_STATES.has(operation.state) || operation.state === 'OUTCOME_UNKNOWN';
+  const mustReviewAgain = operation.available_action === 'review' || operation.state === 'INTERRUPTED'
+    || operation.error_code === 'launch_resolved';
+  if (mustReviewAgain) clearReview();
+  retryAvailable = mustReviewAgain || (operation.state === 'FAILED' && operation.available_action === 'retry');
   if (retryAvailable && operation.engine) {
     $('engine').value = operation.engine;
     if (operation.browser_mode) $('browser-mode').value = operation.browser_mode;
     updateBrowserMode();
   }
-  updatePrepareEnabled();
   $('operation-section').hidden = false;
   $('operation-state').className = `state-dot ${operation.state === 'FAILED' ? 'failed' : ''}`;
   const states = {
@@ -224,10 +308,11 @@ function drawOperation(operation) {
   };
   $('operation-heading').textContent = states[operation.state] || 'Preparation status';
   $('operation-message').textContent = operation.state === 'LAUNCHED'
-    ? 'Continue in the agent window, then review your answers.'
+    ? 'Follow the agent’s instructions, then check your answers on the employer’s site.'
     : operation.message || '';
-  $('details-section').hidden = !previewResult || operationInProgress || operation.state === 'LAUNCHED';
-  if (operationInProgress || operation.state === 'LAUNCHED') {
+  const hideReview = operationInProgress || operation.state === 'LAUNCHED' || operation.available_action === 'track';
+  $('details-section').hidden = !previewResult || hideReview;
+  if (hideReview) {
     $('capture-details').hidden = true;
   }
   const warnings = $('operation-warnings');
@@ -237,44 +322,73 @@ function drawOperation(operation) {
     return item;
   }));
   warnings.hidden = !(operation.warnings || []).length;
-  if (operation.pipeline_url) {
-    $('pipeline-link').href = operation.pipeline_url;
-    $('pipeline-link').hidden = false;
-  }
+  setLocalLink('pipeline-link', operation.pipeline_url);
   $('retry-button').hidden = !retryAvailable;
   $('retry-button').textContent = previewResult ? 'Confirm & retry' : 'Review job again';
   const canResolve = operation.state === 'OUTCOME_UNKNOWN';
   $('resolve-confirmation').hidden = !canResolve;
   $('resolve-button').hidden = !canResolve;
-  $('resolve-button').disabled = !canResolve || !$('confirm-no-agent').checked;
-  if (['ACCEPTED', 'RESOLVING', 'IMPORTING', 'STARTING'].includes(operation.state)) {
-    window.clearTimeout(operationTimer);
+  if (!canResolve) $('confirm-no-agent').checked = false;
+  if (ACTIVE_STATES.has(operation.state)) {
     operationTimer = window.setTimeout(() => refreshOperation(operation.operation_id, operation.client_request_id), 1200);
   }
+  updatePrepareEnabled();
 }
 
 async function refreshOperation(operationId, clientRequestId) {
+  if (checkingStatus || (!operationId && !clientRequestId)) return;
+  checkingStatus = true;
+  pendingStatus = { operationId, clientRequestId };
+  updatePrepareEnabled();
   try {
     const operation = await tellWorker({ type: 'status', operationId, clientRequestId });
-    await chrome.storage.local.set({ lastOperationId: operation.operation_id, lastClientRequestId: operation.client_request_id || clientRequestId });
+    if (!operation?.operation_id || !operation.state) throw new Error('Job Search returned an incomplete launch status.');
+    await chrome.storage.local.set({
+      lastOperationId: operation.operation_id,
+      ...(operation.client_request_id || clientRequestId ? { lastClientRequestId: operation.client_request_id || clientRequestId } : {}),
+    });
+    pendingStatus = null;
+    feedback();
     drawOperation(operation);
     return operation;
   } catch (error) {
-    if (/not found/i.test(error.message)) return null;
-    feedback(error.message);
-    return undefined;
+    if (error.status === 404) {
+      pendingStatus = null;
+      currentOperation = null;
+      operationInProgress = false;
+      $('operation-section').hidden = true;
+      $('details-section').hidden = !previewResult;
+      await chrome.storage.local.remove(['lastOperationId', 'lastClientRequestId', 'lastSourceUrl']);
+      feedback('Job Search has no record of this launch. Review the job before trying again.', 'error');
+    } else {
+      operationInProgress = true;
+      $('operation-section').hidden = false;
+      $('operation-heading').textContent = 'Launch status unavailable';
+      $('operation-message').textContent = 'Check the connection and launch status before starting another agent.';
+      $('operation-warnings').hidden = true;
+      feedback(error.message, 'error');
+    }
+  } finally {
+    checkingStatus = false;
+    $('check-status').hidden = !pendingStatus;
+    updatePrepareEnabled();
   }
 }
 
 async function startPreparation() {
-  if (operationInProgress || !previewResult || readingJob) return;
+  if (operationInProgress || savingApplied || !previewResult?.apply_url || readingJob || appliedReview) return;
   if (!$('company').value.trim() || !$('title').value.trim() || !$('description').value.trim()) return;
   operationInProgress = true;
   retryAvailable = false;
   updatePrepareEnabled();
   feedback('');
   const clientRequestId = crypto.randomUUID();
+  let sent = false;
   $('retry-button').hidden = true;
+  $('operation-section').hidden = false;
+  $('operation-heading').textContent = 'Preparing application…';
+  $('operation-message').textContent = '';
+  $('operation-warnings').hidden = true;
   try {
     const current = await chrome.tabs.get(tab.id);
     if (current.url !== tab.url) throw new Error('This tab navigated to a different page. Reopen the extension for the current posting.');
@@ -305,37 +419,56 @@ async function startPreparation() {
       lastSourceUrl: tab.url,
       market: payload.country_code,
     });
+    sent = true;
     const accepted = await tellWorker({ type: 'start', body: payload });
-    await chrome.storage.local.set({ lastOperationId: accepted.operation_id });
     await refreshOperation(accepted.operation_id, clientRequestId);
   } catch (error) {
-    feedback(`${error.message} If the request may have reached the backend, reopen the extension to recover its status.`);
-    const recovered = await refreshOperation(undefined, clientRequestId);
-    if (recovered === null) {
+    if (sent) {
+      await refreshOperation(undefined, clientRequestId);
+      if (!currentOperation && !pendingStatus) feedback(error.message, 'error');
+    } else {
       operationInProgress = false;
+      $('operation-section').hidden = !currentOperation;
+      if (currentOperation) drawOperation(currentOperation);
       updatePrepareEnabled();
+      feedback(error.message, 'error');
     }
   }
 }
 
-$('save-api-base').addEventListener('click', async () => {
+async function changeConnection(action) {
+  if (connecting) return;
+  connecting = true;
+  feedback();
+  for (const id of ['reconnect-button', 'pair-button', 'save-api-base', 'pairing-code', 'api-base']) $(id).disabled = true;
   try {
-    await tellWorker({ type: 'saveApiBase', apiBase: $('api-base').value.trim() });
-    feedback('Local backend address saved.');
-  } catch (error) { feedback(error.message); }
-});
+    await action();
+  } catch (error) {
+    feedback(error.message, 'error');
+  } finally {
+    connecting = false;
+    for (const id of ['reconnect-button', 'pair-button', 'save-api-base', 'pairing-code', 'api-base']) $(id).disabled = false;
+  }
+}
 
-$('pair-button').addEventListener('click', async () => {
-  try {
-    await tellWorker({ type: 'saveApiBase', apiBase: $('api-base').value.trim() });
+$('save-api-base').addEventListener('click', () => changeConnection(async () => {
+  const result = await tellWorker({ type: 'saveApiBase', apiBase: $('api-base').value.trim() });
+  if (result.pairingCleared) context = null;
+  await loadPopup();
+  if (!$('feedback').textContent) feedback('Local address saved.');
+}));
+$('reconnect-button').addEventListener('click', () => changeConnection(loadPopup));
+$('pair-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  void changeConnection(async () => {
     await tellWorker({ type: 'pair', apiBase: $('api-base').value.trim(), code: $('pairing-code').value.trim() });
-    feedback('Extension paired.');
+    $('pairing-code').value = '';
     await loadPopup();
-  } catch (error) { feedback(error.message); }
+  });
 });
 
 async function readJob(usePageText = false) {
-  if (readingJob || operationInProgress) return;
+  if (readingJob || operationInProgress || savingApplied || !supportedTab) return;
   feedback('');
   readingJob = true;
   appliedReview = false;
@@ -345,23 +478,23 @@ async function readJob(usePageText = false) {
     await readDetails(usePageText ? await captureVisibleText() : undefined);
   } catch (error) {
     $('capture-details').hidden = false;
-    feedback(error.message);
+    feedback(error.message, 'error');
   } finally {
     readingJob = false;
     $('read-details').textContent = 'Read job';
     updatePrepareEnabled();
   }
+  if (!$('details-section').hidden) $('review-heading').focus();
 }
 $('read-details').addEventListener('click', () => readJob());
 $('capture-details').addEventListener('click', () => readJob(true));
 
 $('mark-applied').addEventListener('click', async () => {
-  if (savingApplied || readingJob || operationInProgress || appliedSaved) return;
+  if (savingApplied || readingJob || operationInProgress || appliedSaved || !supportedTab) return;
   savingApplied = true;
   feedback('');
   updatePrepareEnabled();
   try {
-    if (!tab?.url || !/^https?:\/\//i.test(tab.url)) throw new Error('Open the job posting or its confirmation page first.');
     const current = await chrome.tabs.get(tab.id);
     if (current.url !== tab.url) throw new Error('This tab changed. Reopen the extension on the application page.');
     const body = {country_code: $('market').value, url: tab.url};
@@ -370,7 +503,7 @@ $('mark-applied').addEventListener('click', async () => {
       if (!result.job_id) {
         appliedReview = true;
         showDetails(result);
-        feedback('Review the job details, then confirm to save it as applied.');
+        $('review-heading').focus();
         return;
       }
     }
@@ -384,19 +517,18 @@ $('mark-applied').addEventListener('click', async () => {
       } : {}),
     }});
     appliedSaved = true;
+    appliedReview = false;
     window.clearTimeout(operationTimer);
     $('details-section').hidden = true;
     $('operation-section').hidden = true;
     $('read-details').hidden = true;
     $('capture-details').hidden = true;
     $('retry-button').hidden = true;
-    $('pipeline-link').href = result.pipeline_url;
     $('pipeline-link').textContent = 'Open in My Jobs';
-    $('pipeline-link').hidden = false;
-    feedback(`${result.company} · ${result.title}: ${result.already_applied ? 'already marked applied' : 'saved as applied'}.${result.next_action_due_at ? ` Follow-up: ${result.next_action_due_at}.` : ''}`);
-    await chrome.storage.local.set({market: body.country_code});
+    setLocalLink('pipeline-link', result.pipeline_url);
+    feedback(`${result.title} at ${result.company} ${result.already_applied ? 'was already marked as applied' : 'was saved as applied'}.${result.next_action_due_at ? ` Follow up on ${result.next_action_due_at}.` : ''}`, 'success');
   } catch (error) {
-    feedback(`${error.message} You can retry safely; an existing application will be reused.`);
+    feedback(`${error.message} Try marking it as applied again.`, 'error');
   } finally {
     savingApplied = false;
     updatePrepareEnabled();
@@ -414,42 +546,60 @@ $('retry-button').addEventListener('click', async () => {
   }
   void startPreparation();
 });
-$('confirm-no-agent').addEventListener('change', () => {
-  $('resolve-button').disabled = !$('confirm-no-agent').checked;
+$('check-status').addEventListener('click', () => {
+  if (pendingStatus) void refreshOperation(pendingStatus.operationId, pendingStatus.clientRequestId);
 });
+$('confirm-no-agent').addEventListener('change', updatePrepareEnabled);
 $('resolve-button').addEventListener('click', async () => {
-  if (!$('confirm-no-agent').checked) return;
-  const saved = await chrome.storage.local.get(['lastOperationId']);
+  if (resolvingLaunch || !$('confirm-no-agent').checked || !currentOperation?.operation_id) return;
+  resolvingLaunch = true;
+  updatePrepareEnabled();
   try {
-    const operation = await tellWorker({ type: 'resolveLaunch', operationId: saved.lastOperationId, body: { confirm_no_running_process: true } });
+    const operation = await tellWorker({ type: 'resolveLaunch', operationId: currentOperation.operation_id, body: { confirm_no_running_process: true } });
+    feedback();
     $('confirm-no-agent').checked = false;
     drawOperation(operation);
-    feedback('Previous launch resolved. Review the posting again before retrying.');
-  } catch (error) { feedback(error.message); }
+  } catch (error) {
+    feedback(error.message, 'error');
+  } finally {
+    resolvingLaunch = false;
+    updatePrepareEnabled();
+  }
 });
 for (const field of ['company', 'title', 'location', 'description']) $(field).addEventListener('input', () => {
   updateReviewSummary();
   updatePrepareEnabled();
 });
-$('market').addEventListener('change', async () => {
-  await chrome.storage.local.set({ market: $('market').value });
+function clearReview() {
   $('details-section').hidden = true;
   $('capture-details').hidden = true;
+  $('attach-resume').checked = false;
   previewResult = null;
   appliedReview = false;
-  appliedSaved = false;
-  retryAvailable = false;
-  $('retry-button').hidden = true;
+}
+$('cancel-review').addEventListener('click', () => {
+  clearReview();
+  feedback();
+  if (retryAvailable) $('retry-button').textContent = 'Review job again';
   updatePrepareEnabled();
+  $(retryAvailable ? 'retry-button' : 'read-details').focus();
+});
+$('market').addEventListener('change', () => {
+  clearReview();
+  if (retryAvailable) $('retry-button').textContent = 'Review job again';
+  updatePrepareEnabled();
+  void chrome.storage.local.set({ market: $('market').value }).catch((error) => feedback(error.message, 'error'));
 });
 $('engine').addEventListener('change', updateBrowserMode);
 $('browser-mode').addEventListener('change', () => {
-  void chrome.storage.local.set({ browserMode: $('browser-mode').value });
   updateBrowserMode();
+  void chrome.storage.local.set({ browserMode: $('browser-mode').value }).catch((error) => feedback(error.message, 'error'));
 });
 $('disconnect-button').addEventListener('click', async () => {
-  await chrome.storage.local.remove(['token', 'pairingId', 'pipelineOrigin', 'lastOperationId', 'lastClientRequestId', 'lastSourceUrl']);
-  window.location.reload();
+  try {
+    await chrome.storage.local.remove(['token', 'pairingId', 'pipelineOrigin', 'lastOperationId', 'lastClientRequestId', 'lastSourceUrl']);
+    window.location.reload();
+  } catch (error) { feedback(error.message, 'error'); }
 });
 
 for (const id of ['pipeline-link', 'settings-link']) $(id).addEventListener('click', async (event) => {
@@ -458,8 +608,11 @@ for (const id of ['pipeline-link', 'settings-link']) $(id).addEventListener('cli
     await chrome.tabs.create({url: $(id).href, active: true});
     window.close();
   } catch (error) {
-    feedback(`Could not open Job Search: ${error.message}`);
+    feedback(`Could not open Job Search. ${error.message}`, 'error');
   }
 });
 
-void loadPopup();
+void loadPopup().catch((error) => {
+  showConnection('Connection unavailable', 'Check the connection again.', true, false);
+  feedback(error.message, 'error');
+});

@@ -15,9 +15,13 @@ import subprocess
 import sys
 
 
-REVIEWED_SCREENSHOTS = {
+REVIEWED_BINARIES = {
     "docs/demo.png": "bc1007a4ae9b6a862731fb806da6825a5e41f6b331aed354721f25850b343e53",
     "docs/search-progress.png": "4436d8a98976b0808af2b82b217435f0447431c678f82d63c6bcf3a710285c36",
+    "extension/icons/compass-16.png": "9c64ab3cf21324fb9b531a1b61054a9d3d55d03a333ef3e65517abd8aa871a3a",
+    "extension/icons/compass-32.png": "7fa5e1adbd4f0e56a382597505a12d9255f9f004641d0d2718a635a50ab46512",
+    "extension/icons/compass-48.png": "a1f1e2604f51676671ed0290a5db392ab0bd1e32c31167e658648aea010fa9ca",
+    "extension/icons/compass-128.png": "414b4153c1c80ba4c5eef8a98c0ca8056e054ec1952120e0f84d24501e0bb138",
 }
 
 
@@ -71,7 +75,7 @@ def main() -> int:
             findings.append((name, "private/runtime path"))
         blob = path.read_bytes() if args.working_tree else git("show", f":{name}" if args.staged else f"{args.commit}:{name}")
         if b"\0" in blob or name.lower().endswith((".png", ".jpg", ".pdf", ".docx", ".zip", ".db")):
-            if REVIEWED_SCREENSHOTS.get(name) != hashlib.sha256(blob).hexdigest():
+            if REVIEWED_BINARIES.get(name) != hashlib.sha256(blob).hexdigest():
                 findings.append((name, "unreviewed binary"))
             continue
         text = blob.decode("utf-8-sig", errors="replace")

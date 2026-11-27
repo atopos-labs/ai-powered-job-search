@@ -110,6 +110,41 @@ def test_operation_reports_resolved_default_engine(tmp_path):
     assert operation["engine"] == "gemini"
 
 
+def test_cancelled_launch_retains_current_tab_reservation_until_checked(tmp_path):
+    autofill = FakeAutofill()
+    autofill._resume_path = lambda: None
+    service = make_service(tmp_path, autofill)
+    payload = request()
+    service.manual_import = SimpleNamespace(
+        preview_link=lambda *_: {"apply_url": payload.reviewed_apply_url},
+        import_link=lambda _: {"job_id": "fixture-job"},
+    )
+
+    async def scenario():
+        starting = asyncio.Event()
+
+        async def launch(*_args, **_kwargs):
+            starting.set()
+            await asyncio.Future()
+
+        service.launch_application = launch
+        accepted, _ = service.accept_operation("pairing-a", payload)
+        operation_id = accepted["operation_id"]
+        task = service._tasks[operation_id]
+        await asyncio.wait_for(starting.wait(), timeout=5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        operation = service.operation_response(operation_id, {"pairing_id": "pairing-a"})
+        assert operation["state"] == "OUTCOME_UNKNOWN"
+        assert operation["available_action"] == "check"
+        with pytest.raises(ValueError, match="already reserved"):
+            service.accept_operation("pairing-a", request())
+
+    asyncio.run(scenario())
+
+
 @pytest.mark.parametrize("browser_mode", ["managed", "current_tab"])
 def test_reviewed_request_imports_once_and_reaches_shared_launcher(tmp_path, monkeypatch, browser_mode):
     from backend import main
