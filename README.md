@@ -9,6 +9,19 @@ retains posting evidence and stops for human review before submission.
 
 No app account, billing or cloud storage. No automatic application submission.
 
+## What changed
+
+This history covers the local-first app through **27 November 2026**. The
+version **0.6.0** applies to the optional Chrome extension.
+
+| Date | Change | What you can do |
+| --- | --- | --- |
+| 27 Nov 2026 | Job Search Prep 0.6.0 | Download the extension from Settings, review a posting in Chrome, opt in to resume attachment, and recover an interrupted preparation. [Installation and updates](#chrome-extension) |
+| 27 Nov 2026 | AI providers and models | Choose a provider separately for posting analysis, additional web discovery, saved link checks, repost matching, and application preparation. Pick one model per provider or enter a custom model ID. [Provider choices](#discovery-preparation-and-privacy) |
+| 27 Nov 2026 | Workspace redesign | Use **Today** for follow-ups, **Find jobs → Search** to start a run, **History** to revisit results, and **My jobs** for saved roles. Press **Ctrl+K** to search the workspace. The run timeline shows progress and incomplete stages. [Search progress](#search-progress) |
+| 27 Nov 2026 | Private folder layout | Find your profile in `workspace/config/`, search results in `workspace/jobs/`, run history in `workspace/searches/`, and application state in `workspace/applications/`. Startup migrates supported older layouts with a verified backup. [Folder guide](docs/FOLDER_STRUCTURE.md) |
+| 15 Nov 2026 | First local-first release | Start with a blank profile, set your own search preferences and work authorization, or explore a separate fictional demo. The Windows launchers create the workspace on first run. [Install and run](#install-and-run) · [Demo](#fictional-offline-demo) |
+
 ## Install and run
 
 Windows is the supported desktop environment. Use Python 3.11–3.14, Node.js
@@ -33,6 +46,8 @@ start without identity, contact details, a resume or AI credentials.
 
 Use **Search preferences** to reopen setup. Settings also offers a profile editor,
 resume tools and full JSON editors. Restarts preserve existing local settings.
+The **Equal Employment Opportunity (EEO)** section holds optional answers for
+employer demographic questionnaires. Leave a field blank to keep it unspecified.
 
 Double-click **Start.bat** for your normal workspace (port 8050), **Start Demo.bat**
 for the isolated fictional demo (port 8051), or **Stop.bat** to stop this project's
@@ -164,8 +179,11 @@ provider. Pick a listed model or choose **Custom model ID** and enter an ID your
 account supports. Select **Save changes**. Each task uses the model saved for
 its assigned provider.
 
-Google Gemini CLI (`gemini`) also offers **Use CLI default**. Gemini Antigravity
-(`agy`) has its own model for browser discovery and application preparation.
+On a fresh workspace, Google Gemini CLI (`gemini`) uses **Use CLI default**,
+Gemini Antigravity (`agy`) starts with `gemini-3.8-flash`, Codex starts with
+`gpt-6-luna`, and JEV (Typesafe) starts with `jev-latest`. These are app
+defaults. The models you can run depend on your installed CLI and provider account.
+Gemini Antigravity has its own model for browser discovery and application preparation.
 JEV Browser uses the model of the CLI driving the browser. The separate JEV
 (Typesafe) model applies to posting analysis, saved link checks and repost matching.
 
@@ -243,9 +261,15 @@ npm run build
 ```
 
 Pytest selects temporary state before importing the backend. Live Chrome/MCP tests
-require explicit opt-in (`RUN_DEVTOOLS_MCP_SMOKE=1`). Normal tests do not read an
-original candidate workspace. See [migration and release notes](docs/IMPLEMENTATION.md)
-for changes, verification results and limits.
+require explicit opt-in (`RUN_DEVTOOLS_MCP_SMOKE=1`).
+
+The 27 November 2026 verification run passed 931 backend and pipeline tests
+(2 skipped), 35 frontend tests, and 10 extension worker tests. The frontend
+production build succeeded. A separate browser test exercised the popup with
+fictional data. The packaged extension was also loaded in Chromium and checked
+against a temporary local workspace for pairing, reopening, and revocation.
+Live employer forms and individual accounts' model access remain unverified.
+For the original release checks, see the [November 15 migration notes](docs/IMPLEMENTATION.md).
 
 ## Source and licensing
 
