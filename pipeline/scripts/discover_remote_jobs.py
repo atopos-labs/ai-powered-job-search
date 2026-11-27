@@ -19,7 +19,6 @@ except ImportError:
     from cli_support import run_cli, cli_error, Seniority
 
 import datetime as dt
-import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -169,6 +168,9 @@ def run_remote_discovery(
                 decision="DROPPED", stage="structural_gate", reasons=["non_engineering_title_excluded"],
             ))
             continue
+        if jp.analysis_provider() != "jev":
+            candidates.append(lead)
+            continue
         quality = rp.classify_link_quality(_u)
         if quality != "EXACT_REQUISITION":
             audit_count += int(ingest_layer.append_role_audit(
@@ -180,7 +182,8 @@ def run_remote_discovery(
 
     # 3b. ONE unified Jev warm over survivors (single pool, one call per role
     # for every verdict the gates need: level, fit, engagement, family, geo, pay).
-    if os.environ.get("TYPESAFE_API_KEY") and candidates:
+    verdict_rows = rp.analyze_remote_postings(candidates, profile, include_link=True)
+    if jp.jev_enabled() and candidates:
         try:
             jp.preclassify_roles_jev(
                 [(lead.get("title", "Software Engineer"), lead.get("description", ""), lead.get("location", "Remote"), lead.get("source_name", "Remote Scraper"), lead.get("compensation_text")) for lead in candidates],
@@ -193,6 +196,7 @@ def run_remote_discovery(
     # 3c. Semantic gates (cache-hot: level/fit/engagement verdicts already warmed).
     _gate_total = len(candidates)
     _gate_step = max(1, _gate_total // 20)
+    review_records: list[dict[str, Any]] = []
     print(f"[PLAN] GATES total={_gate_total}", flush=True)
     print(f"[PROGRESS] STAGE1_GATES 0% (0/{_gate_total})", flush=True)
     for _gidx, lead in enumerate(candidates):
@@ -239,11 +243,13 @@ def run_remote_discovery(
             platform_contract=bool(lead.get("platform_contract")),
             audit_override={
                 "status": "UNVERIFIED",
-                "link_quality": rp.classify_link_quality(apply_url),
+                "link_quality": verdict_rows[_gidx].get("link", "UNKNOWN") if verdict_rows[_gidx] is not None else rp.classify_link_quality(apply_url),
                 "checked_at": jp.iso_now(),
                 "final_url": jp.canonicalize_url(apply_url),
                 "detail": "Awaiting live exact-requisition audit.",
+                "analysis_unverified": verdict_rows[_gidx] is not None and verdict_rows[_gidx].get("link", "UNKNOWN") == "UNKNOWN",
             },
+            precomputed_verdicts=verdict_rows[_gidx],
         )
 
         level_matches = jp.level_matches_requested(record.get("level"), level)
@@ -273,9 +279,16 @@ def run_remote_discovery(
             semantic_reasons.append(f"requested_level_mismatch:{record.get('level', 'UNKNOWN')}:{level}")
 
         if semantic_reasons:
+            needs_review = (
+                "POSTING_ANALYSIS_UNVERIFIED" in (record.get("hard_disqualifiers") or [])
+                and record.get("link_quality") != "GENERIC_CAREER_PAGE"
+            )
+            if needs_review:
+                review_records.append(record)
+                semantic_reasons.append("POSTING_ANALYSIS_UNVERIFIED")
             audit_count += int(ingest_layer.append_role_audit(
                 audit_path, run_id=audit_id, country_code="REMOTE", lead=lead,
-                decision="DROPPED", stage="semantic_gate", reasons=semantic_reasons,
+                decision="DEFERRED" if needs_review else "DROPPED", stage="semantic_gate", reasons=semantic_reasons,
                 record=record,
             ))
         else:
@@ -289,12 +302,20 @@ def run_remote_discovery(
     print(f"\n--- [PASS 4] Live URL Audit and Final Eligibility ({len(preliminary_records)} to audit) ---")
     print(f"[PROGRESS] STAGE1_AUDIT 0% (0/{max(1,len(preliminary_records))})", flush=True)
     processed_records: list[dict[str, Any]] = []
+    live_audits = None
+    live_verdicts = None
+    if jp.analysis_provider() != "jev":
+        live_audits = rp.audit_remote_urls([record["exact_apply_url"] for record, _ in preliminary_records])
+        live_verdicts = rp.analyze_remote_postings([
+            {**lead, "description": (audit.get("page_text") or "").strip() or lead.get("description", "")}
+            for (_, lead), audit in zip(preliminary_records, live_audits)
+        ], profile)
     _audit_step = max(1, len(preliminary_records) // 20)
     for _aidx, (_aprel, _alead) in enumerate(preliminary_records):
         preliminary, lead = _aprel, _alead
         if _aidx % _audit_step == 0 or _aidx + 1 == len(preliminary_records):
             print(f"[PROGRESS] STAGE1_AUDIT {int(_aidx*100/max(1,len(preliminary_records)))}% ({_aidx}/{len(preliminary_records)})", flush=True)
-        audit = rp.audit_remote_url(preliminary["exact_apply_url"])
+        audit = live_audits[_aidx] if live_audits is not None else rp.audit_remote_url(preliminary["exact_apply_url"])
         source_name = lead.get("source_name", "Remote Scraper")
         # Gate on the full audited posting text when available — scraper
         # snippets false-negative geo/family/level gates the full text passes.
@@ -308,6 +329,7 @@ def run_remote_discovery(
             min_amount=lead.get("min_amount"), max_amount=lead.get("max_amount"), posted_at=lead.get("posted_at"),
             company_global_policy=lead.get("company_global_policy"), audit_override=audit,
             opportunity_type=lead.get("opportunity_type", "EXACT_REQUISITION"), platform_contract=bool(lead.get("platform_contract")),
+            precomputed_verdicts=live_verdicts[_aidx] if live_verdicts is not None else None,
         )
         row = source_coverage[source_name]
         if final_record.get("posting_status") == "OPEN":
@@ -319,7 +341,12 @@ def run_remote_discovery(
             decision = "ELIGIBLE"
             reasons: list[str] = []
         else:
-            decision = "DROPPED"
+            needs_review = "POSTING_ANALYSIS_UNVERIFIED" in (final_record.get("hard_disqualifiers") or [])
+            if needs_review and final_record.get("posting_status") != "CLOSED" and final_record.get("link_quality") != "GENERIC_CAREER_PAGE":
+                review_records.append(final_record)
+                decision = "DEFERRED"
+            else:
+                decision = "DROPPED"
             reasons = list((final_record.get("eligibility") or {}).get("reasons") or [])
             if final_record.get("posting_status") != "OPEN":
                 reasons.append(f"posting_status:{final_record.get('posting_status', 'UNKNOWN')}")
@@ -372,6 +399,7 @@ def run_remote_discovery(
 
     # Save state only when explicitly requested. Dry runs are safe diagnostics.
     vhp_count = sum(1 for r in shortlist if (r.get("compensation_details") or {}).get("is_very_high_pay"))
+    shortlist.extend(review_records)
     manifest = {
         "run_date": today,
         "track": "GLOBAL_REMOTE",
@@ -381,6 +409,7 @@ def run_remote_discovery(
         "preliminary_compatible_count": len(preliminary_records),
         "live_audited_count": len(processed_records),
         "eligible_count": len(eligible_records),
+        "analysis_review_count": len(review_records),
         "retained_count": len(shortlist),
         "very_high_pay_count": vhp_count,
         "sources_covered": list(source_coverage.values()),
@@ -414,6 +443,9 @@ def run_remote_discovery(
             if not isinstance(registry, dict) or not isinstance(registry.get("records"), dict):
                 raise ValueError("The job registry has an invalid structure; discovery was not committed.")
             for rec in shortlist:
+                if "POSTING_ANALYSIS_UNVERIFIED" in (rec.get("hard_disqualifiers") or []):
+                    jp.merge_into_registry(registry, rec)
+                    continue
                 key = rec["canonical_key"]
                 existing = registry["records"].get(key)
                 if existing:
@@ -434,7 +466,7 @@ def run_remote_discovery(
         )
         registry = load_registry()
         print(f"[REGISTRY] Saved {len(registry['records'])} total records in master registry.")
-        print(f"[DATA] Saved {len(shortlist)} evidence-verified remote records (Run {run_number}) to {batch_file}.")
+        print(f"[DATA] Saved {len(shortlist)} remote records, including {len(review_records)} pending analysis review (Run {run_number}) to {batch_file}.")
         print(f"[PROGRESS] FINALIZE 33% (1/3)", flush=True)
         print(f"[MANIFEST] Saved run manifest to {manifest_file}.")
         print(f"[PROGRESS] FINALIZE 66% (2/3)", flush=True)
@@ -460,7 +492,7 @@ def _command(
         level=level,
         persist=not dry_run,
     )
-    print(f"\nDiscovery complete: {len(shortlist)} verified roles retained.")
+    print(f"\nDiscovery complete: {len(shortlist)} roles retained.")
 
 
 def main():

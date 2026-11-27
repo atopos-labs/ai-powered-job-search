@@ -54,6 +54,7 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
         date = main.dt.datetime.now(main.dt.timezone.utc).date().isoformat()
         stale = root / "jobs" / f"{country.lower()}_jobs_{date}_run1.json"
         target = stale.with_name(f"{country.lower()}_jobs_{date}_run2.json")
+        manifest = root / "searches" / "runs" / f"{country.lower()}_{date}_run2_discovery.json"
         main.write_json(stale, [{"job_id": "old-batch"}])
         old_bytes = stale.read_bytes()
         commands = []
@@ -62,6 +63,7 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
             commands.append((args, options))
             if len(commands) == 1:
                 main.write_json(target, [record])
+                main.write_json(manifest, {"reject_histogram": {"missing evidence": 2}})
                 main.write_json(root / "jobs/registry/jobs.json", {"version": "2.0.0", "records": {record["canonical_key"]: copy.deepcopy(record)}})
                 return Process(["[PROGRESS] STAGE1_COLLECT 100% (1/1)"])
             payload = {"leads": [{"company": "Example", "title": "Engineer", "apply_url": "https://example.test/jobs/1", "description": "Observed posting"}]}
@@ -99,6 +101,9 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
             assert run["batch_key"] == f"{date}_run2"
             assert stale.read_bytes() == old_bytes
             assert len(main.read_json(target)) == 1
+            saved_manifest = main.read_json(manifest)
+            assert saved_manifest["reject_histogram"] == {"missing evidence": 2}
+            assert saved_manifest["status"] == expected
             assert len(commands) == (1 if engine == "direct" else 2)
             if engine == "gemini":
                 cleanup_outputs.assert_called_once_with("00000000-0000-0000-0000-000000000001")
@@ -126,6 +131,121 @@ def test_empty_and_fenced_provider_results_are_valid():
     assert results.decode_browser_leads([json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": '```json\n{"leads":[]}\n```'}})]) == []
 
 
+@pytest.mark.parametrize("browser_enabled", [False, True])
+def test_posting_analysis_is_independent_and_persists_degradation(tmp_path, browser_enabled):
+    async def scenario():
+        root = tmp_path / "pipeline"
+        date = main.dt.datetime.now(main.dt.timezone.utc).date().isoformat()
+        target = root / "jobs" / f"uk_jobs_{date}_run1.json"
+        manifest = root / "searches" / "runs" / f"uk_{date}_run1_discovery.json"
+        eligible = copy.deepcopy(CONTRACTS["relocation_uk"])
+        eligible["application_eligible"] = True
+        review = copy.deepcopy(eligible)
+        review.update(job_id="review-posting", canonical_key="review-posting", application_eligible=False,
+                      hard_disqualifiers=["POSTING_ANALYSIS_UNVERIFIED"])
+        state = DiscoveryRunStateStore(root)
+        launches = []
+
+        async def spawn(*args, **options):
+            launches.append((args, options))
+            if len(launches) == 1:
+                assert options["env"]["JOB_SEARCH_ANALYSIS_PROVIDER"] == "gemini"
+                assert options["env"]["JOB_SEARCH_ANALYSIS_EXECUTABLE"] == (
+                    "configured-gemini" if browser_enabled else "fictional-gemini"
+                )
+                assert options["env"]["JOB_SEARCH_ANALYSIS_MODEL"] == ("configured-model" if browser_enabled else "")
+                assert main.os.environ["JOB_SEARCH_ANALYSIS_PROVIDER"] == "off"
+                main.write_json(target, [eligible, review])
+                reason = "unsupported_client" if browser_enabled else "authentication_failed"
+                return Process([f"[ANALYSIS] provider=gemini status=DEGRADED missing=1 total=2 reason={reason}"])
+            assert options["env"] is None
+            return Process(['{"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":5}}', '{"leads":[]}'])
+
+        def evaluate(*args, **kwargs):
+            assert main.pipeline_api.analysis_provider() == "gemini"
+            return [copy.deepcopy(eligible)]
+
+        configuration = Mock()
+        configuration.load.return_value = {"app_settings": {
+            "default_engine": "codex", "default_analysis_engine": "gemini",
+            "gemini_cli_path": "fictional-antigravity", "gemini_model": "fictional-antigravity-model",
+            "codex_model": "fictional-codex-model", "use_jev_browser": browser_enabled,
+        }}
+        if browser_enabled:
+            configuration.load.return_value["app_settings"].update(
+                gemini_analysis_cli_path="configured-gemini", gemini_analysis_model="configured-model",
+            )
+        configuration.resolve_cli.side_effect = lambda engine, settings: (
+            settings["gemini_cli_path"] if engine == "gemini" else "fictional-codex"
+        )
+        with (
+            patch.object(main, "PIPELINE_ROOT", root), patch.object(main, "configuration_service", configuration),
+            patch.object(main, "RUNS", {}), patch.object(main, "RUN_TASKS", {}),
+            patch.object(main, "DISCOVERY_RUN_STATE", state),
+            patch.object(main.shutil, "which", return_value="fictional-gemini"),
+            patch.dict(main.os.environ, {"JOB_SEARCH_ANALYSIS_PROVIDER": "off"}),
+            patch.object(main.asyncio, "create_subprocess_exec", side_effect=spawn),
+            patch.object(main, "_own_discovery_process"), patch.object(main, "_close_discovery_process_jobs"),
+            patch.object(results, "evaluate_browser_leads", side_effect=evaluate) as browser_evaluation,
+        ):
+            response = await main.run_skill(RunSkillRequest(level="ALL"))
+            assert response["agent_cli"] == ("Codex CLI" if browser_enabled else "Google Gemini CLI")
+            await main.RUN_TASKS[response["run_id"]]
+            latest = (await main.get_latest_discovery_run())["run"]
+            terminal = next(event for event in latest["events"] if event["type"] == "done")
+            for payload in (latest, terminal, state.load_recent()[0], main.read_json(manifest)):
+                assert payload["analysis_engine"] == "gemini"
+                assert payload["analysis_review_count"] == 1
+                assert payload["analysis_missing"] == 1
+                assert payload["analysis_total"] == 2
+                assert "could not complete 1 of 2 evidence checks" in payload["analysis_warning"]
+                assert payload["saved_jobs"] == 1
+                usage = payload["run_metrics"]["usage_metadata"]
+                if browser_enabled:
+                    assert payload["analysis_failure_reasons"] == ["unsupported_client"]
+                    assert "standard Google Gemini CLI with a supported sign-in" in payload["analysis_warning"]
+                    assert "choose Codex" in payload["analysis_warning"]
+                    assert usage["source"].startswith("Browser discovery only")
+                    assert usage["total_tokens"] == 15
+                else:
+                    assert payload["analysis_failure_reasons"] == ["authentication_failed"]
+                    assert "signed into a supported account" in payload["analysis_warning"]
+                    assert usage is None
+            assert {record["canonical_key"] for record in main.read_json(target)} == {eligible["canonical_key"], "review-posting"}
+            assert len(launches) == (2 if browser_enabled else 1)
+            assert browser_evaluation.call_count == int(browser_enabled)
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("audit_default", [None, "gemini"])
+def test_standalone_audit_uses_saved_provider_or_explicit_override(tmp_path, audit_default):
+    async def scenario():
+        configuration = Mock()
+        settings = {"default_analysis_engine": "codex", "gemini_analysis_cli_path": "configured-gemini"}
+        if audit_default:
+            settings["default_url_audit_engine"] = audit_default
+        configuration.load.return_value = {"app_settings": settings}
+        with (
+            patch.object(main, "PIPELINE_ROOT", tmp_path), patch.object(main, "configuration_service", configuration),
+            patch.object(main, "RUNS", {}), patch.object(main, "RUN_TASKS", {}),
+            patch.object(main, "DISCOVERY_RUN_STATE", DiscoveryRunStateStore(tmp_path)),
+            patch.object(main.asyncio, "create_subprocess_exec", return_value=Process()) as spawn,
+            patch.object(main, "_own_discovery_process"), patch.object(main, "_close_discovery_process_jobs"),
+        ):
+            response = await main.run_skill(RunSkillRequest(skill="audit_job_urls"))
+            await main.RUN_TASKS[response["run_id"]]
+            assert response["analysis_engine"] == (audit_default or "jev")
+            assert spawn.call_args.kwargs["env"]["JOB_SEARCH_ANALYSIS_PROVIDER"] == (audit_default or "jev")
+            if audit_default:
+                assert spawn.call_args.kwargs["env"]["JOB_SEARCH_ANALYSIS_EXECUTABLE"] == "configured-gemini"
+            response = await main.run_skill(RunSkillRequest(skill="audit_job_urls", analysis_engine="off"))
+            await main.RUN_TASKS[response["run_id"]]
+            assert response["analysis_engine"] == "off"
+            assert spawn.call_args.kwargs["env"]["JOB_SEARCH_ANALYSIS_PROVIDER"] == "off"
+            assert spawn.call_count == 2
+    asyncio.run(scenario())
+
+
 def test_dry_run_never_uses_or_rewrites_previous_results(tmp_path):
     async def scenario():
         root = tmp_path / "pipeline"
@@ -135,17 +255,21 @@ def test_dry_run_never_uses_or_rewrites_previous_results(tmp_path):
         before = stale.read_bytes()
         configuration = Mock()
         configuration.load.return_value = {"app_settings": {"default_country": "UK", "default_engine": "direct", "default_level": "ALL", "default_guidance": "", "max_per_source": 1, "use_jev_browser": False, "dry_run": True, "audit_rejections": True, "gemini_model": "test", "codex_model": "test"}}
+        configuration.load.return_value["app_settings"]["jev_model"] = "jev-test-override"
         configuration.resolve_cli.return_value = "unused"
         with (
             patch.object(main, "PIPELINE_ROOT", root), patch.object(main, "configuration_service", configuration),
             patch.object(main, "RUNS", {}), patch.object(main, "RUN_TASKS", {}),
             patch.object(main, "DISCOVERY_RUN_STATE", DiscoveryRunStateStore(root)),
-            patch.object(main.asyncio, "create_subprocess_exec", return_value=Process()),
+            patch.object(main.asyncio, "create_subprocess_exec", return_value=Process()) as subprocess,
             patch.object(main, "_own_discovery_process"), patch.object(main, "_close_discovery_process_jobs"),
         ):
             response = await main.run_skill(RunSkillRequest(engine="direct", dry_run=True, level="ALL"))
             await main.RUN_TASKS[response["run_id"]]
             run = main.RUNS[response["run_id"]]
+            assert run["analysis_model"] == "jev-test-override"
+            assert run["model"] == "jev-test-override"
+            assert subprocess.call_args.kwargs["env"]["JOB_SEARCH_ANALYSIS_MODEL"] == "jev-test-override"
             assert run["status"] == "COMPLETED"
             assert run["saved_jobs"] == 0
             assert run["batch_key"] is None
@@ -262,7 +386,7 @@ def test_browser_leads_use_existing_python_gates_and_independent_liveness(tmp_pa
         patch.object(candidate_config, "load_candidate_profile", return_value={}),
         patch.object(ingest, "gate_leads", return_value={"evaluated": [record]}) as gate,
         patch.object(ingest, "verify_liveness") as live,
-        patch.object(remote_pipeline, "audit_remote_url", return_value=audit) as fetch,
+        patch.object(remote_pipeline, "audit_remote_urls", return_value=[audit]) as fetch,
         patch.object(remote_pipeline, "make_remote_record", return_value=record) as make,
     ):
         assert results.evaluate_browser_leads(raw, root=tmp_path, country=country, level="ALL", guidance="", api=api) == [record]
@@ -273,7 +397,7 @@ def test_browser_leads_use_existing_python_gates_and_independent_liveness(tmp_pa
             live.assert_called_once_with([record], limit=1)
             fetch.assert_not_called()
         else:
-            fetch.assert_called_once_with(raw[0]["apply_url"])
+            fetch.assert_called_once_with([raw[0]["apply_url"]])
             assert make.call_args.kwargs["description"] == audit["page_text"]
             assert make.call_args.kwargs["company_hq_country"] == "US"
             assert make.call_args.kwargs["stated_currency"] == "USD"
@@ -316,3 +440,49 @@ def test_missing_stage1_output_does_not_reuse_old_batches(tmp_path, exit_code):
             assert list((root / "jobs").glob("*.json")) == [stale]
             assert not (root / "searches/runs").exists()
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("explicit_engine, expected", [(None, "codex"), ("gemini", "gemini")])
+def test_application_preparation_uses_app_default_only_when_engine_is_omitted(explicit_engine, expected):
+    async def scenario():
+        job = {"job_id": "saved-role"}
+        with (
+            patch.object(main, "get_job", return_value=job),
+            patch.object(main.application_autofill_service, "_load_settings", return_value={
+                "default_autofill_engine": "codex", "codex_model": "model",
+            }),
+            patch.object(main, "_launch_application_for_job") as launch,
+        ):
+            from backend.schemas import ApplicationAutofillV2Request
+            request = ApplicationAutofillV2Request(job_id="saved-role", engine=explicit_engine)
+            await main.start_application_autofill_v2(request)
+            launch.assert_awaited_once_with(job, expected, False)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("requested, demo, effective", [
+    (False, False, None),
+    (True, True, "off"),
+    (True, False, "gemini"),
+])
+def test_repost_provider_only_runs_on_explicit_request(requested, demo, effective):
+    settings = {"repost_matching_engine": "gemini", "gemini_analysis_cli_path": "standard-gemini", "gemini_analysis_model": "text-model"}
+    with (
+        patch.object(main, "is_demo", return_value=demo),
+        patch.object(main.configuration_service, "load", return_value={"app_settings": settings}) as load,
+        patch.object(main.job_repository, "checkpoints", return_value={}),
+        patch.object(main.pipeline_api, "build_deduped_view", return_value={"records": {}, "batches": []}) as dedupe,
+    ):
+        result = main.get_deduped_view(country="UK", fuzzy=requested)
+    assert result["repost_matching_engine"] == effective
+    assert result["fuzzy"] == (effective == "gemini")
+    if effective == "gemini":
+        load.assert_called_once()
+        assert dedupe.call_args.kwargs == {
+            "fuzzy": True, "repost_provider": "gemini",
+            "repost_model": "text-model", "repost_executable": "standard-gemini",
+        }
+    else:
+        load.assert_not_called()
+        assert not dedupe.call_args.kwargs

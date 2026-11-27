@@ -40,7 +40,7 @@ function setConnection(label, state) {
 }
 
 async function loadPopup() {
-  const saved = await chrome.storage.local.get(['apiBase', 'token', 'pipelineOrigin', 'lastClientRequestId', 'lastOperationId', 'lastSourceUrl', 'market', 'engine', 'browserMode', 'chromeProfileKey']);
+  const saved = await chrome.storage.local.get(['apiBase', 'token', 'pipelineOrigin', 'lastClientRequestId', 'lastOperationId', 'lastSourceUrl', 'market', 'browserMode', 'chromeProfileKey']);
   $('api-base').value = saved.apiBase || DEFAULT_API_BASE;
   chromeProfileKey = saved.chromeProfileKey || crypto.randomUUID();
   if (!saved.chromeProfileKey) await chrome.storage.local.set({ chromeProfileKey });
@@ -65,7 +65,7 @@ async function loadPopup() {
     $('disconnect-button').hidden = false;
     populateContext(saved.market || context.default_country);
     browserModeEngines = context.browser_mode_engines || browserModeEngines;
-    $('engine').value = saved.engine || context.default_engine;
+    $('engine').value = context.default_engine;
     const defaultMode = (browserModeEngines.current_tab || []).includes($('engine').value) ? 'current_tab' : 'managed';
     $('browser-mode').value = (context.browser_modes || ['managed']).includes(saved.browserMode) ? saved.browserMode : defaultMode;
     updateBrowserMode();
@@ -197,7 +197,9 @@ function updateBrowserMode() {
   $('current-tab-setup').hidden = !currentTabMode;
   $('browser-mode-help').textContent = currentTabMode
     ? 'Uses this tab and your existing login.'
-    : 'Opens a separate Chrome window. You may need to sign in.';
+    : $('engine').value === 'codex'
+      ? 'Codex opens a separate Chrome window. Choose AGY to use this tab.'
+      : 'Opens a separate Chrome window. You may need to sign in.';
   $('options-summary').textContent = `${$('engine').value === 'codex' ? 'Codex' : 'AGY'} · ${currentTabMode ? 'This tab' : 'New window'}`;
   $('prepare-button').textContent = currentTabMode ? 'Confirm & fill this tab' : 'Confirm & open browser';
   updatePrepareEnabled();
@@ -207,6 +209,11 @@ function drawOperation(operation) {
   if (!operation) return;
   operationInProgress = ['ACCEPTED', 'RESOLVING', 'IMPORTING', 'STARTING', 'OUTCOME_UNKNOWN'].includes(operation.state);
   retryAvailable = operation.state === 'FAILED' && operation.available_action === 'retry';
+  if (retryAvailable && operation.engine) {
+    $('engine').value = operation.engine;
+    if (operation.browser_mode) $('browser-mode').value = operation.browser_mode;
+    updateBrowserMode();
+  }
   updatePrepareEnabled();
   $('operation-section').hidden = false;
   $('operation-state').className = `state-dot ${operation.state === 'FAILED' ? 'failed' : ''}`;
@@ -297,8 +304,6 @@ async function startPreparation() {
       lastClientRequestId: clientRequestId,
       lastSourceUrl: tab.url,
       market: payload.country_code,
-      engine: payload.engine,
-      browserMode: payload.browser_mode,
     });
     const accepted = await tellWorker({ type: 'start', body: payload });
     await chrome.storage.local.set({ lastOperationId: accepted.operation_id });
@@ -437,10 +442,7 @@ $('market').addEventListener('change', async () => {
   $('retry-button').hidden = true;
   updatePrepareEnabled();
 });
-$('engine').addEventListener('change', () => {
-  updateBrowserMode();
-  void chrome.storage.local.set({ engine: $('engine').value, browserMode: $('browser-mode').value });
-});
+$('engine').addEventListener('change', updateBrowserMode);
 $('browser-mode').addEventListener('change', () => {
   void chrome.storage.local.set({ browserMode: $('browser-mode').value });
   updateBrowserMode();

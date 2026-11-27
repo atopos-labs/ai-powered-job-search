@@ -3,7 +3,6 @@ import {
   ActionIcon,
   Alert,
   AppShell,
-  Badge,
   Burger,
   Button,
   Checkbox,
@@ -142,8 +141,8 @@ function Workspace() {
   const countriesLoading = countriesQuery.loading || workspaceRefreshing.countries;
   const fetchCountries = countriesQuery.refresh;
   const [searchOptions, setSearchOptions] = useSetState({
-    country: 'UK', engine: 'direct', guidance: '', level: 'ALL',
-    useJevBrowser: false, dryRun: false, auditDrops: false,
+    country: 'UK', engineOverride: null, analysisOverride: null, guidance: '', level: 'ALL',
+    dryRun: false, auditDrops: false,
   });
   const [appSettings, setAppSettings] = useState(null);
   const [searchIsRunning, setSearchIsRunning] = useState(false);
@@ -250,11 +249,25 @@ function Workspace() {
   const { mutate: runAction } = useRequestMutation();
 
   const marketOptions = countries.length ? countries : COUNTRY_FALLBACKS;
-  const traceAgent = useMemo(() => agentConfig || (searchOptions.engine === 'direct'
-    ? { cli: 'Direct ATS Engine', model: 'No LLM' }
-    : searchOptions.engine === 'codex'
-      ? { cli: 'Codex CLI', model: appSettings?.codex_model || 'gpt-6-luna' }
-      : { cli: 'Gemini CLI · Antigravity', model: appSettings?.gemini_model || 'gemini-3.8-flash' }), [agentConfig, searchOptions.engine, appSettings]);
+  const repostMatchingEngine = demo ? 'off' : appSettings?.repost_matching_engine || 'off';
+  const savedBrowserEngine = appSettings?.use_jev_browser === false ? 'direct' : appSettings?.default_engine || 'direct';
+  const savedAnalysisEngine = appSettings?.default_analysis_engine || 'jev';
+  const browserEngine = searchOptions.engineOverride ?? savedBrowserEngine;
+  const analysisEngine = searchOptions.analysisOverride ?? savedAnalysisEngine;
+  const browserDiscovery = browserEngine !== 'direct';
+  const codexModel = appSettings?.codex_model || 'gpt-6-luna';
+  const defaultTraceAgent = runtimeAgent({
+    analysis_engine: analysisEngine,
+    browser_cli: browserDiscovery ? (browserEngine === 'codex' ? 'Codex CLI' : 'Gemini CLI · Antigravity') : null,
+    browser_model: browserEngine === 'codex' ? codexModel : appSettings?.gemini_model || 'gemini-3.8-flash',
+    analysis_cli: { codex: 'Codex CLI', gemini: 'Google Gemini CLI', jev: 'JEV (Typesafe)' }[analysisEngine],
+    analysis_model: {
+      codex: codexModel,
+      gemini: appSettings?.gemini_analysis_model,
+      jev: appSettings?.jev_model || 'jev-latest',
+    }[analysisEngine],
+  });
+  const traceAgent = agentConfig || defaultTraceAgent;
 
   const shortlistQueryFilters = useMemo(() => ({
     ...shortlistFilters, applicationStatus: shortlistFilters.status, search: shortlistSearchQuery,
@@ -283,9 +296,9 @@ function Workspace() {
     setAppSettings(settings);
     setSearchOptions((current) => ({
       country: preserveCountry ? current.country : settings.default_country || current.country,
-      engine: settings.default_engine || current.engine, level: settings.default_level || current.level,
+      level: settings.default_level || current.level,
       guidance: settings.default_guidance || '', dryRun: Boolean(settings.dry_run),
-      auditDrops: Boolean(settings.audit_rejections), useJevBrowser: settings.use_jev_browser !== false,
+      auditDrops: Boolean(settings.audit_rejections),
     }));
   }, [setSearchOptions]);
 
@@ -388,6 +401,7 @@ function Workspace() {
         setSearchRunStatus(status);
         setSearchLogs(status === 'RUNNING' ? [] : logs);
         setSearchProgress(run.progress || null);
+        setAgentConfig(runtimeAgent(run));
         setSearchOptions({ country: run.country || 'UK' });
         if (status === 'RUNNING') {
           setActiveRunId(run.run_id);
@@ -401,7 +415,10 @@ function Workspace() {
           eventSource.onmessage = (event) => {
             try {
               const payload = JSON.parse(event.data);
-              if (payload.type === 'progress' && payload.progress) setSearchProgress(payload.progress);
+              if (payload.progress && (payload.type === 'progress' || payload.type === 'done')) setSearchProgress(payload.progress);
+              if (payload.type === 'analysis' && payload.analysis_warning) {
+                setSearchCompletedBatch(discoveryBatch(payload, run));
+              }
               const text = String(payload.text || payload.output || '').trim();
               if (text) setSearchLogs((previous) => [...previous, text].slice(-500));
               if (payload.type === 'done') {
@@ -427,7 +444,7 @@ function Workspace() {
         const doneEvent = [...events].reverse().find((event) => event?.type === 'done');
         const count = Number(run.saved_jobs ?? doneEvent?.saved_jobs ?? doneEvent?.saved_jobs_count ?? 0);
         const batchKey = run.batch_key || doneEvent?.batch_key;
-        if (Number.isFinite(count) && (batchKey || count > 0)) {
+        if (Number.isFinite(count) && (batchKey || count > 0 || run.analysis_warning || doneEvent || status === 'FAILED' || status === 'PARTIAL')) {
           setSearchCompletedBatch(discoveryBatch({ ...run, status }, doneEvent));
         }
       },
@@ -523,12 +540,14 @@ function Workspace() {
     }
   }, [runAction, setSelectedJob]);
 
-  const loadDedupedView = useCallback((country, fuzzy = dedupedFuzzy, hireType = dedupedHireType) => {
+  const loadDedupedView = useCallback((country, fuzzy = false, hireType = dedupedHireType) => {
+    const useFuzzy = fuzzy && repostMatchingEngine !== 'off';
+    setDedupedFuzzy(useFuzzy);
     setExploreCountry(country);
     setExploreStep('deduped');
     setLoadedJobs({ deduped: [] });
     setDedupedMeta(null);
-    const params = new URLSearchParams({ country, include_dropped: 'true', limit: '5000', fuzzy: String(Boolean(fuzzy)) });
+    const params = new URLSearchParams({ country, include_dropped: 'true', limit: '5000', fuzzy: String(useFuzzy) });
     if (hireType && hireType !== 'ALL') params.set('hire_type', hireType);
     return runDedupedRequest('Deduplicated view request failed', { url: `/api/deduped?${params}` }, {
       strictJson: true, statusOnly: true, setLoading: setDedupedLoading,
@@ -538,7 +557,7 @@ function Workspace() {
       },
       onError: (error) => console.error('Failed to build deduplicated view:', error),
     });
-  }, [dedupedFuzzy, dedupedHireType, runDedupedRequest, setLoadedJobs]);
+  }, [dedupedHireType, repostMatchingEngine, runDedupedRequest, setLoadedJobs]);
 
   const handleStatusChange = async (jobId, newStatus, job = null, confirmedSubmission = false, notes = null, appliedAt = null) => {
     if (!jobId) return false;
@@ -801,7 +820,7 @@ function Workspace() {
     fetchShortlistJobs();
   };
 
-  const launchAutofillV2 = async (job, { attachResume = false, engine = 'codex' } = {}) => {
+  const launchAutofillV2 = async (job, { attachResume, engine }) => {
     const jobId = getJobId(job);
     if (!jobId || autofillLaunchesRef.current.has(jobId)) return;
     autofillLaunchesRef.current.add(jobId);
@@ -828,7 +847,7 @@ function Workspace() {
       const warnings = Array.isArray(payload.warnings) && payload.warnings.length
         ? `\n\nNotes: ${payload.warnings.join(' ')}`
         : '';
-      const cliName = engine === 'gemini' ? 'AGY' : 'Codex';
+      const cliName = (payload.engine || engine) === 'gemini' ? 'AGY' : 'Codex';
       setActionFeedback({ title: `${cliName} interactive auto-fill started`, message: `${cliName} opened in a separate interactive terminal and is preparing the form for ${payload.title || job?.title || 'this role'} in Chrome. Watch the terminal for progress and respond to any prompts. Review every answer and submit on the employer site, then mark it Applied in Pipeline.${warnings}`, color: 'blue' });
     } catch (error) {
       setActionFeedback({ title: 'Auto-fill could not start', message: error.message || 'Retry or review the role details.', color: 'red' });
@@ -852,16 +871,18 @@ function Workspace() {
     setPendingAutofill({ job, mode, error: '', blocked: false, eligibilityWarning });
   };
 
-  const handleAutofillV2 = (job) => openAutofill(job, appSettings?.default_autofill_engine === 'codex' ? 'gemini' : 'codex');
-  const handleAutofillGemini = (job) => openAutofill(job, appSettings?.default_autofill_engine === 'codex' ? 'codex' : 'gemini');
-  const alternateAutofillLabel = appSettings?.default_autofill_engine === 'codex' ? 'Prepare with Gemini' : 'Prepare with Codex';
+  const defaultAutofillEngine = appSettings?.default_autofill_engine === 'codex' ? 'codex' : 'gemini';
+  const alternateAutofillEngine = defaultAutofillEngine === 'codex' ? 'gemini' : 'codex';
+  const handlePrepareDefault = (job) => openAutofill(job, defaultAutofillEngine);
+  const handlePrepareAlternate = (job) => openAutofill(job, alternateAutofillEngine);
+  const defaultAutofillLabel = defaultAutofillEngine === 'codex' ? 'Prepare with Codex' : 'Prepare with Gemini (AGY)';
+  const alternateAutofillLabel = alternateAutofillEngine === 'codex' ? 'Prepare with Codex' : 'Prepare with Gemini (AGY)';
 
   const continueWithPreviousPostingCheck = () => {
     if (!pendingAutofill || pendingAutofill.blocked) return;
     const { job, mode } = pendingAutofill;
     setPendingAutofill(null);
-    if (mode === 'codex') void launchAutofillV2(job, { attachResume: attachResumeConfirmed, engine: 'codex' });
-    else void launchAutofillV2(job, { attachResume: attachResumeConfirmed, engine: 'gemini' });
+    void launchAutofillV2(job, { attachResume: attachResumeConfirmed, engine: mode });
   };
 
   const recheckAndContinueAutofill = async () => {
@@ -884,8 +905,7 @@ function Workspace() {
         patchJob(jobId, refreshedJob, { includeSelected: false });
         setPendingAutofill(null);
         await fetchActionQueue();
-        if (pendingAutofill.mode === 'codex') void launchAutofillV2(refreshedJob, { attachResume: attachResumeConfirmed, engine: 'codex' });
-        else void launchAutofillV2(refreshedJob, { attachResume: attachResumeConfirmed, engine: 'gemini' });
+        void launchAutofillV2(refreshedJob, { attachResume: attachResumeConfirmed, engine: pendingAutofill.mode });
       } else if (payload.result === 'CHECK_FAILED') {
         setPendingAutofill((current) => current ? { ...current, error: payload.detail || 'The posting could not be verified. You can use the previous eligibility check if you still want to proceed.' } : current);
       } else {
@@ -963,7 +983,7 @@ function Workspace() {
   };
 
   const handleExportDeduped = (format) => {
-    const params = new URLSearchParams({ country: exploreCountry, fuzzy: String(dedupedFuzzy) });
+    const params = new URLSearchParams({ country: exploreCountry, fuzzy: String(dedupedMeta?.fuzzy === true && repostMatchingEngine !== 'off') });
     if (dedupedHireType !== 'ALL') params.set('hire_type', dedupedHireType);
     const endpoint = format === 'report' ? '/api/deduped/report' : '/api/deduped/export';
     window.open(`${endpoint}?${params}`, '_blank', 'noopener,noreferrer');
@@ -997,9 +1017,9 @@ function Workspace() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          skill: searchOptions.engine === 'direct' ? 'discover_uk_jobs' : 'ai_discovery_agent',
-          engine: searchOptions.engine,
-          use_jev_browser: searchOptions.useJevBrowser,
+          skill: browserDiscovery ? 'ai_discovery_agent' : 'discover_uk_jobs',
+          ...(searchOptions.engineOverride && { engine: browserEngine, use_jev_browser: browserDiscovery }),
+          ...(searchOptions.analysisOverride && { analysis_engine: analysisEngine }),
           country: searchOptions.country,
           max_per_source: appSettings?.max_per_source || 50,
           guidance_prompt: searchOptions.guidance,
@@ -1010,13 +1030,16 @@ function Workspace() {
       }, { strictJson: true, rawDetail: true, throwOnError: true });
       if (!data.run_id) throw new Error(data.detail || 'Backend did not return a run ID.');
 
+      setSearchOptions({ engineOverride: null, analysisOverride: null });
       setActiveRunId(data.run_id);
       setSearchRunStatus(data.status || 'RUNNING');
-      const cli = data.agent_cli || (searchOptions.engine === 'direct' ? 'Direct ATS Engine' : searchOptions.engine === 'codex' ? 'Codex CLI' : 'Gemini CLI · Antigravity');
-      const model = data.model || (searchOptions.engine === 'direct' ? 'No LLM' : searchOptions.engine === 'codex' ? appSettings?.codex_model : appSettings?.gemini_model) || (searchOptions.engine === 'codex' ? 'gpt-6-luna' : 'gemini-3.8-flash');
-      setAgentConfig({ cli, model });
+      const agent = runtimeAgent(data) || defaultTraceAgent;
+      const { cli, model } = agent;
+      setAgentConfig(agent);
       appendTrace({ source: 'Backend API', title: 'Run accepted', detail: `${data.run_id} · ${data.status || 'RUNNING'}`, state: 'DONE' });
-      appendTrace({ source: cli, title: 'Runtime selected', detail: model, state: 'QUEUED' });
+      if (data.browser_cli) appendTrace({ source: data.browser_cli, title: 'Additional discovery', detail: data.browser_model || 'CLI default', state: 'QUEUED' });
+      if (data.analysis_cli) appendTrace({ source: data.analysis_cli, title: 'Posting analysis', detail: data.analysis_model || 'CLI default', state: 'QUEUED' });
+      if (!data.browser_cli && !data.analysis_cli) appendTrace({ source: cli, title: 'Runtime selected', detail: model, state: 'QUEUED' });
 
       const eventSource = new EventSource(`/api/skills/stream/${data.run_id}`);
       eventSourceRef.current = eventSource;
@@ -1046,6 +1069,9 @@ function Workspace() {
             return;
           }
           if (payload.progress && payload.type === 'done') setSearchProgress(payload.progress);
+          if (payload.type === 'analysis' && payload.analysis_warning) {
+            setSearchCompletedBatch(discoveryBatch(payload, { country: searchOptions.country, status: 'RUNNING' }));
+          }
 
           const text = String(payload.text || '').trim();
           const hasResultCounts = payload.saved_jobs !== undefined || payload.saved_jobs_count !== undefined || payload.batch_key || payload.summary;
@@ -1288,11 +1314,6 @@ function Workspace() {
                       Undo
                     </Button>
                   )}
-                  {actionFeedback.retryJob && <Button size="xs" onClick={() => {
-                    const job = actionFeedback.retryJob;
-                    setActionFeedback(null);
-                    void launchAutofillV2(job, { attachResume: attachResumeConfirmed, engine: appSettings?.default_autofill_engine === 'codex' ? 'codex' : 'gemini' });
-                  }}>Retry auto-fill</Button>}
                 </Group>
               </Alert>
             )}
@@ -1304,7 +1325,7 @@ function Workspace() {
                 onNavigateView={switchView}
                 onInspectJob={(jobId) => withJobDetails(jobId, setSelectedJob)}
                 onTrackJob={(jobId, returnFocusTarget) => openTrackingJob(jobId, returnFocusTarget)}
-                onStartAutofill={(jobId) => withJobDetails(jobId, handleAutofillGemini)}
+                onStartAutofill={(jobId) => withJobDetails(jobId, handlePrepareDefault)}
                 onSnoozeFollowUp={handleSnoozeAction}
                 followUpQueue={actionQueue}
                 followUpQueueLoading={actionQueueLoading}
@@ -1334,7 +1355,7 @@ function Workspace() {
                       demo={demo}
                       onBrowseHistory={() => setMyJobsTab('history')}
                       countries={marketOptions}
-                      options={searchOptions}
+                      options={{ ...searchOptions, savedBrowserEngine, savedAnalysisEngine }}
                       onOptionsChange={setSearchOptions}
                       isRunning={searchIsRunning}
                       runStatus={searchRunStatus}
@@ -1368,7 +1389,7 @@ function Workspace() {
                       dedupedLoading={dedupedLoading}
                       dedupedMeta={dedupedMeta}
                       dedupedFuzzy={dedupedFuzzy}
-                      setDedupedFuzzy={setDedupedFuzzy}
+                      repostMatchingEngine={repostMatchingEngine}
                       dedupedHireType={dedupedHireType}
                       setDedupedHireType={setDedupedHireType}
                       loadDedupedView={loadDedupedView}
@@ -1418,9 +1439,10 @@ function Workspace() {
                       onStatusChange={handleStatusChange}
                       onRoleDispositionChange={handleRoleDispositionChange}
                       onOutreach={demo ? undefined : setOutreachJob}
-                      onAutofillV2={demo ? undefined : handleAutofillV2}
-                      onAutofillGemini={demo ? undefined : handleAutofillGemini}
-                      onPrepareApplication={demo ? undefined : handleAutofillGemini}
+                      onPrepareAlternate={demo ? undefined : handlePrepareAlternate}
+                      onPrepareDefault={demo ? undefined : handlePrepareDefault}
+                      onPrepareApplication={demo ? undefined : handlePrepareDefault}
+                      defaultAutofillLabel={defaultAutofillLabel}
                       alternateAutofillLabel={alternateAutofillLabel}
                       autofillLoadingJobIds={autofillLoadingJobIds}
                       onTrackApplication={openTrackingJob}
@@ -1462,7 +1484,15 @@ function Workspace() {
               <ConfigView
                 demo={demo}
                 onDirtyChange={setSettingsDirty}
-                onSaved={(data) => applyDiscoveryDefaults(data.defaults)}
+                onSaved={(data) => {
+                  setSearchOptions({ engineOverride: null, analysisOverride: null });
+                  if (data.defaults?.settings?.repost_matching_engine !== appSettings?.repost_matching_engine) {
+                    setDedupedFuzzy(false);
+                    setDedupedMeta(null);
+                    setExploreStep('country');
+                  }
+                  applyDiscoveryDefaults(data.defaults);
+                }}
                 onOpenSourceHealth={() => setSourceHealthOpened(true)}
                 onOpenOutcomeFunnel={() => setOutcomeFunnelOpened(true)}
                 onOpenPreferenceFeedback={() => setPreferenceFeedbackOpened(true)}
@@ -1499,7 +1529,7 @@ function Workspace() {
           job={selectedJob}
           onClose={closeRoleInspector}
           onUpdateStatus={handleStatusChange}
-          onPrepare={demo ? undefined : handleAutofillGemini}
+          onPrepare={demo ? undefined : handlePrepareDefault}
           onRoleDispositionChange={handleRoleDispositionChange}
           onOutreach={demo ? undefined : setOutreachJob}
           onVerificationSaved={demo ? undefined : handleImportedRoleVerificationSaved}
@@ -1579,6 +1609,16 @@ function Workspace() {
   );
 }
 
+function runtimeAgent(run) {
+  const cli = run.browser_cli || run.analysis_cli || run.agent_cli;
+  if (!cli) return run.analysis_engine ? { cli: 'Direct ATS Engine', model: 'No CLI selected' } : null;
+  const model = (run.browser_cli ? run.browser_model : run.analysis_model) || run.model || 'CLI default';
+  const analysis = run.browser_cli && run.analysis_cli
+    ? `Posting analysis · ${run.analysis_cli} · ${run.analysis_model || 'CLI default'}`
+    : null;
+  return { cli, model, analysis };
+}
+
 function traceFromPayload(payload, cli, model) {
   if (!payload || payload.type === 'progress' || payload.type === 'agent') return null;
   const text = String(payload.text || '').trim();
@@ -1611,7 +1651,8 @@ function traceFromPayload(payload, cli, model) {
     if (text.includes('[MISSION_CONTROL]')) return makeEvent('Backend', 'Discovery initialized', '', 'DONE');
     if (text.includes('[PERSISTENCE_VERIFIED]')) return makeEvent('Backend', 'Results saved and verified', payload.saved_jobs_count == null ? '' : `${payload.saved_jobs_count} roles`, 'DONE');
     if (text.includes('[COMBINED_RERANK]')) return makeEvent('Backend', 'Roles merged and reranked', '', 'DONE');
-    if (text.includes('Stage 2:')) return makeEvent('Backend', 'Agent stage queued', `${cli} · ${model}`, 'QUEUED');
+    if (text.includes('Stage 2: Disabled')) return makeEvent('Backend', 'Additional discovery disabled', '', 'DONE');
+    if (text.includes('Stage 2:')) return makeEvent('Backend', 'Additional discovery queued', `${cli} · ${model}`, 'QUEUED');
   }
   if (payload.type === 'result') return makeEvent(cli, 'Agent stage finished', payload.status || 'Completed', 'DONE');
   if (payload.type === 'error' || text.includes('[PROCESS_ERROR]')) return makeEvent('Backend', 'Run reported an error', 'See the execution stream for details', 'ERROR');

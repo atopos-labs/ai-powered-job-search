@@ -104,8 +104,8 @@ export default function ShortlistView({
   onStatusChange,
   onRoleDispositionChange,
   onOutreach,
-  onAutofillV2,
-  onAutofillGemini,
+  onPrepareAlternate,
+  onPrepareDefault,
   autofillLoadingJobIds = [],
   onTrackApplication,
   onMarkSubmitted,
@@ -129,6 +129,7 @@ export default function ShortlistView({
   preparationSessions = [],
   onClosePreparation,
   onPrepareApplication,
+  defaultAutofillLabel,
   alternateAutofillLabel,
   followUpSummary = {},
   onGoToday,
@@ -618,14 +619,13 @@ export default function ShortlistView({
                               }}
                               onRoleDispositionChange={onRoleDispositionChange}
                               onOutreach={onOutreach}
-                              onAutofillV2={onAutofillV2}
-                              onAutofillGemini={onAutofillGemini}
+                              onPrepareAlternate={onPrepareAlternate}
+                              onPrepareDefault={onPrepareDefault}
+                              defaultAutofillLabel={defaultAutofillLabel}
                               alternateAutofillLabel={alternateAutofillLabel}
                               onTrackApplication={onTrackApplication}
-                              autofillV2Loading={autofillLoadingJobIds.includes(getJobId(job))}
-                              autofillV2Disabled={autofillLoadingJobIds.includes(getJobId(job))}
-                              autofillGeminiLoading={autofillLoadingJobIds.includes(getJobId(job))}
-                              autofillGeminiDisabled={autofillLoadingJobIds.includes(getJobId(job))}
+                              preparationLoading={autofillLoadingJobIds.includes(getJobId(job))}
+                              preparationDisabled={autofillLoadingJobIds.includes(getJobId(job))}
                               onMarkSubmitted={setPendingSubmit}
                             />
                           ))}
@@ -727,14 +727,13 @@ export default function ShortlistView({
                         }}
                         onRoleDispositionChange={onRoleDispositionChange}
                         onOutreach={onOutreach}
-                        onAutofillV2={onAutofillV2}
-                        onAutofillGemini={onAutofillGemini}
+                        onPrepareAlternate={onPrepareAlternate}
+                        onPrepareDefault={onPrepareDefault}
+                        defaultAutofillLabel={defaultAutofillLabel}
                         alternateAutofillLabel={alternateAutofillLabel}
                         onTrackApplication={onTrackApplication}
-                        autofillV2Loading={autofillLoadingJobIds.includes(getJobId(job))}
-                        autofillV2Disabled={autofillLoadingJobIds.includes(getJobId(job))}
-                        autofillGeminiLoading={autofillLoadingJobIds.includes(getJobId(job))}
-                        autofillGeminiDisabled={autofillLoadingJobIds.includes(getJobId(job))}
+                        preparationLoading={autofillLoadingJobIds.includes(getJobId(job))}
+                        preparationDisabled={autofillLoadingJobIds.includes(getJobId(job))}
                         onMarkSubmitted={setPendingSubmit}
                       />
                     </div>

@@ -47,14 +47,14 @@ def _evidence_excerpt(job: dict[str, Any]) -> str:
 
 
 def format_markdown_report(jobs: list[dict[str, Any]], run_date: str, previous_keys: set[str] | None = None) -> str:
-    """Report only records already eligible under exact evidence gates."""
+    """Report application-ready records and retain links that need analysis review."""
     verified = [job for job in jobs if job.get("application_eligible")]
     very_high = sum(bool((job.get("compensation_details") or {}).get("is_very_high_pay")) for job in verified)
     lines = [
         "# Global Remote Job Search - Evidence-Verified Roles",
         "",
         f"> **Run date:** {run_date} | **Verified application-ready roles:** {len(verified)} | **Very high pay:** {very_high}",
-        "> A role is included only after a live exact-requisition audit and evidence compatible with the configured residence.",
+        "> Application-ready roles have a live exact-requisition audit and evidence compatible with the configured residence.",
         "",
         "## Application-ready roles",
         "",
@@ -70,6 +70,13 @@ def format_markdown_report(jobs: list[dict[str, Any]], run_date: str, previous_k
         )
     if not verified:
         lines.extend(["| - | No role passed every evidence gate. | - | - | - | - | - | - | - | - |", "", "> No role was added merely to meet a target count."])
+    needs_review = [
+        job for job in jobs if "POSTING_ANALYSIS_UNVERIFIED" in (job.get("hard_disqualifiers") or [])
+    ]
+    if needs_review:
+        lines.extend(["", f"## Pending analysis review ({len(needs_review)})", ""])
+        for job in needs_review:
+            lines.append(f"- {_md(job.get('company'))} · [{_md(job.get('title'))}]({_md(job.get('exact_apply_url'))})")
     lines.extend([
         "",
         "## Evidence and compliance note",

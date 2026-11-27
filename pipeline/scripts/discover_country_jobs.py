@@ -773,13 +773,19 @@ def run_discovery(
     eligible_records = [r for r in evaluated_records if r.get("application_eligible")]
     eligible_records.sort(key=lambda x: x.get("fit", {}).get("score", 0), reverse=True)
     print(f"[PLAN] FINALIZE total=3", flush=True)
-    shortlist_batch = eligible_records
+    review_records = [
+        record for record in evaluated_records
+        if "POSTING_ANALYSIS_UNVERIFIED" in (record.get("hard_disqualifiers") or [])
+    ]
+    shortlist_batch = eligible_records + review_records
 
     print("\u2550" * 70)
     print(f"Discovery {discovery_status.lower()} for {country_name} (sources checked={checked_sources}, failed={failed_sources}).")
     print(f"   • Raw roles collected: {_gated['input_count']}")
     print(f"   • Roles evaluated after country/guidance gates: {len(evaluated_records)}")
     print(f"   • Application Eligible: {len(eligible_records)}")
+    if review_records:
+        print(f"   • Retained for analysis review: {len(review_records)}")
     print(f"   • Shortlist Saved: {len(shortlist_batch)}")
 
     if dry_run:
@@ -790,6 +796,7 @@ def run_discovery(
             "inspected": _gated["input_count"],
             "evaluated": len(evaluated_records),
             "eligible": len(eligible_records),
+            "analysis_review_count": len(review_records),
             "shortlisted": len(shortlist_batch),
             "role_audit_file": str(audit_path) if audit_path else None,
             "role_audit_rows": _gated.get("audit_count", 0),
@@ -840,6 +847,7 @@ def run_discovery(
             "stage1_normalized_count": _gated["normalized_count"],
             "stage1_country_matched_count": _gated["country_matched_count"],
             "stage1_evaluated_count": len(evaluated_records),
+            "analysis_review_count": len(review_records),
             "stage1_deferred_count": len(_gated["resolution_queue"]),
             "stage1_completed_count": _gated["completed_count"],
             "stage1_source_country_scope": _scope_totals,
@@ -911,6 +919,7 @@ def run_discovery(
         "inspected": _gated["input_count"],
         "evaluated": len(evaluated_records),
         "eligible": len(eligible_records),
+        "analysis_review_count": len(review_records),
         "saved": len(shortlist_batch),
         "file": str(today_jobs_path),
         "role_audit_file": str(audit_path) if audit_path else None,

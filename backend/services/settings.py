@@ -1,6 +1,6 @@
 """Typed Mission Control defaults and the existing runtime environment paths."""
 from __future__ import annotations
-from typing import Any
+from typing import Any, Literal, get_args
 from pydantic import ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -9,6 +9,7 @@ class ConfigurationError(ValueError):
 
 ALLOWED_COUNTRIES = {"UK", "CA", "DE", "NL", "IE", "AU", "REMOTE"}
 ALLOWED_ENGINES = {"gemini", "codex", "direct"}
+PostingAnalysisEngine = Literal["jev", "gemini", "codex", "off"]
 ALLOWED_LEVELS = {"SDE_I", "SDE_II", "SENIOR", "STAFF", "PRINCIPAL", "ALL"}
 LEGACY_LEVEL_ALIASES = {
     "MID_OR_JUNIOR": "SDE_I",
@@ -26,6 +27,9 @@ class AppSettings(BaseSettings):
 
     default_country: str = 'UK'
     default_engine: str = 'direct'
+    default_analysis_engine: PostingAnalysisEngine = 'jev'
+    default_url_audit_engine: PostingAnalysisEngine = 'jev'
+    repost_matching_engine: PostingAnalysisEngine = 'jev'
     default_autofill_engine: str = 'gemini'
     default_level: str = 'ALL'
     default_guidance: str = ''
@@ -35,10 +39,13 @@ class AppSettings(BaseSettings):
     audit_rejections: bool = False
     # Retain the retired autofill setting so existing saved configuration loads.
     capture_application_autofill_stderr: bool = False
+    jev_model: str = 'jev-latest'
     gemini_model: str = 'gemini-3.8-flash'
     gemini_effort: str = 'medium'
     codex_model: str = 'gpt-6-luna'
     gemini_cli_path: str = ''
+    gemini_analysis_cli_path: str = ''
+    gemini_analysis_model: str = ''
     codex_cli_path: str = ''
 
     @model_validator(mode="before")
@@ -52,6 +59,12 @@ class AppSettings(BaseSettings):
             raise ConfigurationError("Default country must be one of UK, CA, DE, NL, IE, AU, or REMOTE.")
         if settings.get("default_engine") not in ALLOWED_ENGINES:
             raise ConfigurationError("Default engine must be Gemini, Codex, or direct ATS.")
+        if settings.get("default_analysis_engine") not in get_args(PostingAnalysisEngine):
+            raise ConfigurationError("Default posting analysis must be JEV, Gemini, Codex, or off.")
+        if settings.get("default_url_audit_engine") not in get_args(PostingAnalysisEngine):
+            raise ConfigurationError("Default saved posting checks must use JEV, Gemini, Codex, or no AI.")
+        if settings.get("repost_matching_engine") not in get_args(PostingAnalysisEngine):
+            raise ConfigurationError("Repost matching must use JEV, Gemini, Codex, or no AI.")
         if settings.get("default_autofill_engine") not in {"gemini", "codex"}:
             raise ConfigurationError("Default auto-fill engine must be Gemini or Codex.")
         if settings.get("default_level") not in ALLOWED_LEVELS:
@@ -67,7 +80,7 @@ class AppSettings(BaseSettings):
         ):
             if not isinstance(settings.get(key), bool):
                 raise ConfigurationError(f"{key} must be true or false.")
-        for key in ("gemini_model", "codex_model"):
+        for key in ("jev_model", "gemini_model", "codex_model"):
             if not isinstance(settings.get(key), str) or not settings[key].strip():
                 raise ConfigurationError(f"{key} cannot be empty.")
         gemini_effort = settings.get("gemini_effort")
@@ -76,9 +89,11 @@ class AppSettings(BaseSettings):
         guidance = settings.get("default_guidance")
         if not isinstance(guidance, str) or len(guidance) > 4000:
             raise ConfigurationError("Default guidance must be text no longer than 4000 characters.")
-        for key in ("gemini_cli_path", "codex_cli_path"):
+        for key in ("gemini_cli_path", "gemini_analysis_cli_path", "codex_cli_path"):
             if not isinstance(settings.get(key), str):
                 raise ConfigurationError(f"{key} must be a path or blank for automatic detection.")
+        if not isinstance(settings.get("gemini_analysis_model"), str):
+            raise ConfigurationError("Google Gemini analysis model must be text or blank for the CLI default.")
 
         return settings
 

@@ -9,20 +9,22 @@ from backend.services.application_status import (
     is_supported_application_status_input,
     normalize_application_status_input,
 )
+from backend.services.settings import PostingAnalysisEngine
 
 
 class RunSkillRequest(BaseModel):
     skill: str = Field("discover_uk_jobs", description="Skill/script name: 'discover_uk_jobs' or 'audit_job_urls'")
     country: Literal["UK", "CA", "DE", "NL", "IE", "AU", "REMOTE"] = Field("UK", description="Target country: UK, CA, DE, NL, IE, AU, REMOTE")
-    engine: Literal["gemini", "codex", "direct"] = Field("gemini", description="AI Engine: 'gemini' (Google Antigravity/Gemini CLI), 'codex' (OpenAI Codex CLI), or 'direct' (Direct ATS Engine)")
-    use_jev_browser: bool = Field(True, description="Enable Jev Browser MCP for dynamic browser automation")
+    engine: Literal["gemini", "codex", "direct"] = Field("gemini", description="Engine for additional browser discovery. Every discovery run collects direct employer listings.")
+    use_jev_browser: bool = Field(True, description="Enable JEV Browser for additional discovery with Gemini or Codex")
+    analysis_engine: PostingAnalysisEngine = Field("jev", description="Analysis for collected postings: legacy JEV behavior, Gemini CLI, Codex CLI, or off")
     max_per_source: int = Field(50, ge=1, le=100, description="Max requisitions per automated source")
     guidance_prompt: Optional[str] = Field(None, max_length=4000, description="Natural language search guidance and criteria")
     level: Optional[str] = Field("SENIOR", description="YOE band: SDE_I (<2), SDE_II (2-<5), SENIOR (5-<8), STAFF (8-<12), PRINCIPAL (12+), or ALL")
     dry_run: bool = Field(False, description="Run in dry-run mode without writing files")
     audit_rejections: bool = Field(False, description="Write per-role Stage 1 decisions and drop reasons to a JSONL file")
 
-    @field_validator("country", "engine", mode="before")
+    @field_validator("country", "engine", "analysis_engine", mode="before")
     @classmethod
     def normalize_discovery_choice(cls, value, info):
         if isinstance(value, str):
@@ -224,7 +226,7 @@ class SaveOutreachDraftRequest(BaseModel):
 class ApplicationAutofillV2Request(BaseModel):
     job_id: str = Field(..., min_length=1, max_length=160)
     country: Optional[str] = Field(None, min_length=2, max_length=6)
-    engine: Literal["gemini", "codex"] = "gemini"
+    engine: Literal["gemini", "codex"] | None = None
     attach_resume_confirmed: bool = False
     posting_reviewed: bool = False
 

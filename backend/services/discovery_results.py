@@ -9,6 +9,10 @@ from backend.repositories.job_repository import RepositoryStateError
 MAX_AGENT_OUTPUT_BYTES = 2_000_000
 
 
+def requires_analysis_review(record):
+    return "POSTING_ANALYSIS_UNVERIFIED" in (record.get("hard_disqualifiers") or [])
+
+
 def browser_prompt(country, level, guidance):
     mission = (
         "Remote software roles compatible with the configured residence and authorization. "
@@ -21,7 +25,9 @@ def browser_prompt(country, level, guidance):
 Mission: {mission}
 Requested seniority: {level or 'ALL'}. Search guidance: {guidance or 'None'}.
 Start at {start}; also inspect other relevant boards/company postings the direct ATS sweep cannot reach.
-Use jev_navigate with screenshot=none, allow_typing=false, max_chars=6000, max_steps=8 and max_seconds=60 per call.
+Every jev_navigate call requires both start_url and task. Pass the exact observed URL as start_url
+and a nonempty task describing what to read, for example "Find the listed software positions and their posting links".
+Use screenshot=none, allow_typing=false, max_chars=6000, max_steps=8 and max_seconds=60 per call.
 Open each exact posting. Record observed company, title, location, apply_url, full description,
 source_name, requisition_id and posted_at. Include legal_employer_name, company_hq_country,
 compensation_text, currency, min_amount and max_amount only when explicitly observed.
@@ -80,18 +86,20 @@ def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_pa
             normalized = ingest.normalize_lead({**item, "source_name": item.get("source_name") or "Browser discovery"})
             if normalized["status"] == "OK":
                 leads.append({**item, **normalized["lead"]})
+        audits = remote.audit_remote_urls([lead["apply_url"] for lead in leads])
+        # Use independently fetched posting text; the agent cannot assert that a role is open.
+        postings = [{**lead, "description": audit.get("page_text") or ""} for lead, audit in zip(leads, audits, strict=True)]
+        verdicts = remote.analyze_remote_postings(postings, profile)
         records = []
-        for lead in leads:
-            audit = remote.audit_remote_url(lead["apply_url"])
-            # Use independently fetched posting text; the agent cannot assert that a role is open.
-            text = audit.get("page_text") or ""
+        for lead, audit, verdict in zip(postings, audits, verdicts, strict=True):
             record = remote.make_remote_record(
                 company=lead["company"], company_hq_country=lead.get("company_hq_country"),
                 requisition_id=lead.get("requisition_id"), title=lead["title"], location_str=lead.get("location"),
-                apply_url=lead["apply_url"], description=text, profile=profile,
+                apply_url=lead["apply_url"], description=lead["description"], profile=profile,
                 source_name=lead["source_name"], compensation_text=lead.get("compensation_text"),
                 stated_currency=lead.get("currency"), min_amount=lead.get("min_amount"),
                 max_amount=lead.get("max_amount"), posted_at=lead.get("posted_at"), audit_override=audit,
+                precomputed_verdicts=verdict,
             )
             records.append(record)
     else:
@@ -105,7 +113,7 @@ def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_pa
         )
         records = result["evaluated"]
         ingest.verify_liveness(records, limit=len(records))
-    return [r for r in records if api.level_matches_requested(r.get("level"), level or "ALL")]
+    return [r for r in records if requires_analysis_review(r) or api.level_matches_requested(r.get("level"), level or "ALL")]
 
 
 def read_batch(path, api):
@@ -123,7 +131,14 @@ def finalize_records(records, *, root, path, country, date, api, dry_run=False, 
             raise RepositoryStateError("discovery record identity")
         if key in unique:
             prior = unique[key]
-            record = {**record, "decision_history": [*(prior.get("decision_history") or []), *(record.get("decision_history") or [])]}
+            history = [*(prior.get("decision_history") or []), *(record.get("decision_history") or [])]
+            if (
+                prior.get("application_eligible") is True
+                and requires_analysis_review(record)
+                and record.get("posting_status") not in {"CLOSED", "EXPIRED", "RESTRICTED"}
+            ):
+                record = prior
+            record = {**record, "decision_history": history}
         unique[key] = record
     def rank(record):
         comp = record.get("compensation_details") or {}
@@ -134,6 +149,7 @@ def finalize_records(records, *, root, path, country, date, api, dry_run=False, 
         return ranked, 0
     if not persist:
         return ranked, len(eligible)
+    batch_records = [r for r in ranked if r.get("application_eligible") is True or requires_analysis_review(r)] if eligible else ranked
     registry_path = root / "jobs/registry/jobs.json"
     def commit(state):
         registry = state[registry_path]
@@ -145,7 +161,7 @@ def finalize_records(records, *, root, path, country, date, api, dry_run=False, 
             history = {json.dumps(event, sort_keys=True): event for event in merged.get("decision_history", [])}
             merged["decision_history"] = list(history.values())
         registry["updated_at"] = api.iso_now()
-        return {registry_path: registry, path: eligible or ranked}
+        return {registry_path: registry, path: batch_records}
     api.transact_json_files(root, [registry_path], {registry_path: {"version": "2.0.0", "records": {}}}, commit)
     try:
         reports = root / "reports" / country.lower()

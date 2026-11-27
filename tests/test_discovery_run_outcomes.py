@@ -1,9 +1,42 @@
 import unittest
 
-from backend.services.discovery_run_outcomes import summarize_discovery_outcome
+from backend.services.discovery_run_outcomes import discovery_report, summarize_discovery_outcome
 
 
 class DiscoveryRunOutcomeTests(unittest.TestCase):
+    def test_legacy_completion_uses_reported_work_and_stage_outcomes(self):
+        snapshot = {
+            "stages": [dict(key=key, status="complete", done=count, total=count) for key, count in
+                       (("collect", 35), ("gate", 404), ("audit", 0), ("agent", 20), ("finalize", 3))],
+            "overall": {"pct": 100},
+        }
+        run = {
+            "status": "FAILED", "exit_code": 1, "run_metrics": {"inspected_count": 0, "saved_count": 0},
+            "stage_outcomes": {"stage1": {"status": "PARTIAL"}, "stage2": {"status": "FAILED"}},
+            "lines": [
+                {"type": "log", "text": "[SOURCE_COVERAGE] checked=34 failed=1 total=35"},
+                {"type": "log", "text": "[PROGRESS] STAGE1_GATES 100% (404/404)"},
+                {"type": "log", "text": "[PROGRESS] STAGE1_AUDIT 0% (0/0)"},
+            ],
+        }
+        progress, metrics = discovery_report(run, snapshot)
+        self.assertEqual([s["status"] for s in progress["stages"]], ["partial", "complete", "skipped", "failed", "complete"])
+        self.assertEqual(progress["stages"][0]["done"], 34)
+        self.assertIsNone(progress["overall"]["pct"])
+        self.assertEqual(metrics["inspected_count"], 404)
+        self.assertEqual(metrics["saved_count"], 0)
+        self.assertEqual(snapshot["overall"]["pct"], 100)
+
+        run["status"] = "COMPLETED"
+        run["stage_outcomes"] = {"stage2": {"status": "COMPLETED"}}
+        run["lines"] = [*run["lines"][1:],
+                        {"type": "system", "text": "[BROWSER_LEADS] Evaluated 1 records from 2 observed leads."}]
+        progress, metrics = discovery_report(run, snapshot)
+        self.assertEqual(metrics["inspected_count"], 406)
+        self.assertEqual(progress["overall"]["pct"], 100)
+        run["stage_outcomes"]["stage2"]["status"] = "SKIPPED"
+        self.assertEqual(discovery_report(run, snapshot)[0]["stages"][3]["status"], "skipped")
+
     def test_partial_source_sweep_never_claims_complete_coverage(self):
         for saved, expected in [(0, "FAILED"), (3, "PARTIAL")]:
             with self.subTest(saved=saved):

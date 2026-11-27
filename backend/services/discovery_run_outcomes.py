@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 
@@ -10,6 +11,76 @@ _STAGE_LABELS = {
     "stage2": "Browser discovery",
     "fallback": "Recovery discovery",
 }
+
+
+def discovery_report(run, snapshot):
+    """Report terminal observations, including runs saved by older app versions."""
+    metrics = dict(run.get("run_metrics") or {})
+    if run.get("status") not in {"COMPLETED", "PARTIAL", "FAILED", "INTERRUPTED", "STOPPED"}:
+        return snapshot, metrics
+
+    outcomes = run.get("stage_outcomes") or {}
+    direct = (outcomes.get("stage1") or {}).get("status")
+    browser = (outcomes.get("stage2") or {}).get("status")
+    checked = failed = gate_done = audit_count = None
+    unavailable_sources = []
+    persisted = False
+    browser_leads = 0
+    for event in run.get("lines", []):
+        if not isinstance(event, dict):
+            continue
+        line = event.get("text")
+        if not isinstance(line, str):
+            continue
+        if event.get("type") == "log":
+            if match := re.match(r"\[SOURCE_COVERAGE\] checked=(\d+) failed=(\d+)", line):
+                checked, failed = map(int, match.groups())
+            elif match := re.match(r"\s*⚠\s*(.{1,100}?): Emitter failed in isolation:", line):
+                unavailable_sources.append(match[1].split(" (")[0])
+            elif match := re.match(r"\[PROGRESS\] (?:STAGE1_)?GATES? \d+% \((\d+)/", line):
+                gate_done = int(match[1])
+            elif match := re.match(r"\[PROGRESS\] (?:STAGE1_)?AUDIT \d+% \(\d+/(\d+)\)", line):
+                audit_count = int(match[1])
+        elif event.get("type") == "system":
+            if match := re.match(r"\[BROWSER_LEADS\] Evaluated \d+ records from (\d+) observed leads", line):
+                browser_leads = int(match[1])
+            elif "[PERSISTENCE_VERIFIED]" in line:
+                persisted = True
+
+    if gate_done is not None:
+        metrics["inspected_count"] = gate_done + browser_leads
+    if not snapshot:
+        return snapshot, metrics
+    stages = [dict(stage) for stage in snapshot.get("stages", [])]
+    for stage in stages:
+        key = stage["key"]
+        if key == "collect" and checked is not None:
+            note = None
+            if failed:
+                note = f"{failed} {'source' if failed == 1 else 'sources'} unavailable"
+                if unavailable_sources:
+                    note = f"Unavailable: {', '.join(unavailable_sources)}"
+            stage.update(done=checked, total=checked + failed, status="partial" if failed else "complete", note=note)
+        elif key == "collect" and direct in {"FAILED", "PARTIAL"}:
+            stage["status"] = direct.lower()
+        elif key == "gate" and gate_done is not None:
+            stage["done"] = gate_done
+            if stage.get("total") is not None:
+                stage["status"] = "complete" if gate_done == stage["total"] else "partial"
+        elif key == "audit" and (audit_count == 0 or stage.get("note") == "skipped (0 new)"):
+            stage.update(status="skipped", note="No links queued for checking", done=0, total=0)
+        elif key == "agent" and browser in {"FAILED", "SKIPPED", "COMPLETED"}:
+            stage["status"] = {"FAILED": "failed", "SKIPPED": "skipped", "COMPLETED": "complete"}[browser]
+        elif key == "finalize" and "Finalization" in (run.get("failed_stages") or []):
+            stage["status"] = "failed"
+        elif key == "finalize" and persisted:
+            stage["status"] = "complete"
+        if stage["status"] == "running":
+            stage["status"] = "incomplete"
+
+    overall = dict(snapshot.get("overall") or {})
+    overall.update(pct=100 if run["status"] == "COMPLETED" else None, eta_seconds=None)
+    return {**snapshot, "stages": stages, "overall": overall}, metrics
 
 
 def summarize_discovery_outcome(

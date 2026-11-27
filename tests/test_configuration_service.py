@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 
 from backend.services.configuration import ConfigurationError, ConfigurationService
+from backend.schemas import RunSkillRequest
+from pydantic import ValidationError
 
 
 class ConfigurationServiceTests(PipelineTestCase):
@@ -50,6 +52,38 @@ class ConfigurationServiceTests(PipelineTestCase):
 
     def _write(self, name, document):
         (self.config_dir / name).write_text(json.dumps(document), encoding="utf-8")
+
+    def test_posting_analysis_defaults_and_round_trip(self):
+        documents = self.service.load()
+        self.assertEqual(documents["app_settings"]["default_analysis_engine"], "jev")
+        self.assertEqual(documents["app_settings"]["jev_model"], "jev-latest")
+        documents["app_settings"].update(
+            default_analysis_engine="codex", default_engine="direct", use_jev_browser=False,
+            jev_model="jev-test-override",
+        )
+        self.service.save(documents)
+        settings = self.service.load()["app_settings"]
+        self.assertEqual(settings["default_analysis_engine"], "codex")
+        self.assertEqual(settings["default_engine"], "direct")
+        self.assertEqual(settings["jev_model"], "jev-test-override")
+        self.assertFalse(settings["use_jev_browser"])
+
+        documents["app_settings"]["default_analysis_engine"] = "unsupported"
+        with self.assertRaisesRegex(ConfigurationError, "Default posting analysis"):
+            self.service.save(documents)
+
+        documents["app_settings"].update(default_analysis_engine="jev", jev_model=" ")
+        with self.assertRaisesRegex(ConfigurationError, "jev_model cannot be empty"):
+            self.service.save(documents)
+
+    def test_posting_analysis_request_validates_independently(self):
+        self.assertEqual(RunSkillRequest().analysis_engine, "jev")
+        for engine in ("jev", "gemini", "codex", "off"):
+            request = RunSkillRequest(analysis_engine=engine, engine="direct", use_jev_browser=False)
+            self.assertEqual(request.analysis_engine, engine)
+            self.assertFalse(request.use_jev_browser)
+        with self.assertRaises(ValidationError):
+            RunSkillRequest(analysis_engine="unsupported")
 
     @staticmethod
     def _profile():

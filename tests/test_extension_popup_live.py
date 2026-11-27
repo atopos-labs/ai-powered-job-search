@@ -24,7 +24,8 @@ if (params.has('confirmation')) Object.assign(fixtureTab, {url: 'https://job-boa
 globalThis.fixture = {messages: [], stored: {token: 'disposable-token'}};
 window.close = () => { fixture.closed = true; };
 if (params.has('unpaired')) delete fixture.stored.token;
-if (params.has('codex')) Object.assign(fixture.stored, {engine: 'codex', browserMode: 'current_tab'});
+if (params.has('codex')) Object.assign(fixture.stored, {engine: 'gemini', browserMode: 'current_tab'});
+if (params.has('stale-codex')) Object.assign(fixture.stored, {engine: 'codex'});
 if (params.has('other-job')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: 'https://jobs.example.test/other'});
 if (params.has('unknown')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: fixtureTab.url});
 globalThis.chrome = {
@@ -41,7 +42,7 @@ globalThis.chrome = {
     fixture.messages.push(message);
     let result;
     if (message.type === 'context') result = {
-      default_country: 'UK', default_engine: 'gemini', browser_modes: ['managed', 'current_tab'],
+      default_country: 'UK', default_engine: params.has('codex') ? 'codex' : 'gemini', browser_modes: ['managed', 'current_tab'],
       browser_mode_engines: {managed: ['gemini', 'codex'], current_tab: ['gemini']},
       resume_available: true, resume_filename: 'Resume.pdf', resume_confirmation_ref: 'fixture-hash',
     };
@@ -183,7 +184,9 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         check("!document.querySelector('#prepare-button').disabled")
 
         open_popup('?codex=1')
-        check("document.querySelector('#browser-mode').value === 'managed' && document.querySelector('#options-summary').textContent.includes('New window')")
+        check("document.querySelector('#engine').value === 'codex' && document.querySelector('#browser-mode').value === 'managed' && document.querySelector('#options-summary').textContent.includes('New window')")
+        open_popup('?stale-codex=1')
+        check("document.querySelector('#engine').value === 'gemini' && document.querySelector('#browser-mode').value === 'current_tab'")
         open_popup('?other-job=1')
         check("!fixture.messages.some(m=>m.type==='status') && !document.querySelector('#read-details').disabled")
         open_popup('?unknown=1')

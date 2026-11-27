@@ -20,19 +20,24 @@ import json
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from job_pipeline import (
+    CLI_ANALYSIS_PROVIDERS,
+    analysis_provider,
     assess_sponsorship,
     canonicalize_url,
     classify_job_family,
     classify_level,
+    cli_posting_verdicts,
     evaluate_eligibility,
     evidence,
     fetch_json,
     fetch_url,
     iso_now,
+    jev_enabled,
+    jev_verdicts,
     load_uk_sponsors,
     normalize_entity_name,
     read_json,
@@ -181,8 +186,26 @@ def _job_location_value(value: Any, job_location_type: Any = None) -> str | None
     return " · ".join(labels) or None
 
 
-def general_job_metadata(url: str, requisition_id: str | None = None) -> dict[str, Any]:
+def _posting_page_verdicts(url: str, final_url: str, plain: str) -> tuple[str | None, str | None]:
     from job_pipeline import link_quality_jev, page_status_jev
+    if analysis_provider() in CLI_ANALYSIS_PROVIDERS:
+        verdicts = cli_posting_verdicts([{
+            "apply_url": url, "final_url": final_url, "page_text": plain,
+        }], profile=None, want=("link", "page_status"))[0]
+        return verdicts.get("page_status"), verdicts.get("link")
+    try:
+        state = page_status_jev(plain, final_url)
+    except Exception:
+        state = None
+    if state == "CLOSED":
+        return state, None
+    try:
+        return state, link_quality_jev(url, final_url)
+    except Exception:
+        return state, None
+
+
+def general_job_metadata(url: str, requisition_id: str | None = None) -> dict[str, Any]:
 
     body, final_url, error = fetch_url(url, accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
     result: dict[str, Any] = {
@@ -194,17 +217,10 @@ def general_job_metadata(url: str, requisition_id: str | None = None) -> dict[st
         return result
     page = body.decode("utf-8", errors="replace")
     plain = strip_html(page)
-    try:
-        state = page_status_jev(plain, final_url or url)
-    except Exception:
-        state = None
+    state, quality = _posting_page_verdicts(url, final_url or url, plain)
     if state == "CLOSED":
         result["error"] = "CLOSED_TEXT"
         return result
-    try:
-        quality = link_quality_jev(url, final_url or url)
-    except Exception:
-        quality = None
     if quality == "GENERIC_CAREER_PAGE":
         result["error"] = "GENERIC_REDIRECT"
         return result
@@ -334,25 +350,20 @@ def ashby_details(url: str, requisition_id: str | None) -> tuple[str | None, str
     return None, None, url, "HTTP_404"
 
 
-def general_details(url: str, requisition_id: str | None) -> tuple[str | None, str | None, str | None, str | None]:
-    from job_pipeline import link_quality_jev, page_status_jev
+def general_details(
+    url: str, requisition_id: str | None, *, page_observer: Callable[[str, str], None] | None = None,
+) -> tuple[str | None, str | None, str | None, str | None]:
     body, final_url, error = fetch_url(url, accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
     if error:
         return None, None, final_url, error
     page = body.decode("utf-8", errors="replace")
     plain = strip_html(page)
-    try:
-        state = page_status_jev(plain, final_url or url)
-    except Exception:
-        state = None
-    if state == "CLOSED":
-        return None, None, final_url, "CLOSED_TEXT"
-    try:
-        shape = link_quality_jev(url, final_url or url)
-    except Exception:
-        shape = None
-    if shape == "GENERIC_CAREER_PAGE":
-        return None, None, final_url, "GENERIC_REDIRECT"
+    if page_observer is None:
+        state, shape = _posting_page_verdicts(url, final_url or url, plain)
+        if state == "CLOSED":
+            return None, None, final_url, "CLOSED_TEXT"
+        if shape == "GENERIC_CAREER_PAGE":
+            return None, None, final_url, "GENERIC_REDIRECT"
     parser = _TitleParser()
     try:
         parser.feed(page[:20000])
@@ -361,10 +372,16 @@ def general_details(url: str, requisition_id: str | None) -> tuple[str | None, s
     title = strip_html(parser.title) or None
     if title and title.lower().strip() in {"jobs", "careers", "job search"}:
         return None, None, final_url, "GENERIC_REDIRECT"
+    if page_observer is not None:
+        page_observer(final_url or url, plain)
+    elif (analysis_provider() in CLI_ANALYSIS_PROVIDERS or jev_enabled()) and (
+        state != "OPEN" or shape != "EXACT_REQUISITION"
+    ):
+        return None, None, final_url, "LINK_ANALYSIS_UNVERIFIED"
     return title, plain, final_url, None
 
 
-def fetch_details(record: dict[str, Any]) -> tuple[str | None, str | None, str | None, str | None]:
+def fetch_details(record: dict[str, Any], *, page_observer: Callable[[str, str], None] | None = None) -> tuple[str | None, str | None, str | None, str | None]:
     url = record["exact_apply_url"]
     host = (urlsplit(url).hostname or "").lower().rstrip(".")
     if host == "greenhouse.io" or host.endswith(".greenhouse.io"):
@@ -375,7 +392,9 @@ def fetch_details(record: dict[str, Any]) -> tuple[str | None, str | None, str |
         return smartrecruiters_details(url, record.get("requisition_id"))
     if host == "ashbyhq.com" or host.endswith(".ashbyhq.com"):
         return ashby_details(url, record.get("requisition_id"))
-    return general_details(url, record.get("requisition_id"))
+    if page_observer is None:
+        return general_details(url, record.get("requisition_id"))
+    return general_details(url, record.get("requisition_id"), page_observer=page_observer)
 
 
 def fetch_job_metadata(record: dict[str, Any]) -> dict[str, Any]:
@@ -536,14 +555,43 @@ def audit_record(
         description = fetched_metadata.get("description")
         final_url = fetched_metadata.get("final_url")
         error = fetched_metadata.get("error")
+    provider = analysis_provider()
+    effective_title = title or record["title"]
+    effective_description = description or ""
+    verdicts: dict[str, Any] = {}
+    if not error and provider != "off":
+        if not effective_description.strip():
+            error = "POSTING_TEXT_UNAVAILABLE"
+        else:
+            fields = ("seniority", "blocks", "family", "visa_signal", "offshore_signal", "relocation_signal", "fit")
+            if provider in CLI_ANALYSIS_PROVIDERS:
+                verdicts = cli_posting_verdicts([{
+                    "title": effective_title, "description": effective_description,
+                    "company": record.get("company"), "location": record.get("location"),
+                    "country_code": record["country_code"], "apply_url": record["exact_apply_url"],
+                }], profile=profile, want=fields)[0]
+            else:
+                try:
+                    verdicts = jev_verdicts(effective_title, effective_description, profile=profile, want=fields)
+                except Exception:
+                    pass
+            barriers = verdicts.get("blocks")
+            if not set(fields).issubset(verdicts) or not isinstance(barriers, dict) or not all(
+                isinstance(barriers.get(key), bool) for key in ("visa", "work", "clearance", "location")
+            ):
+                error = "POSTING_ANALYSIS_UNVERIFIED"
+
     updated = dict(record)
-    updated["audit"] = {"checked_at": checked_at, "source": "audit_job_urls.py", "final_url": canonicalize_url(final_url or record["exact_apply_url"])}
+    updated["audit"] = {
+        "checked_at": checked_at, "source": "audit_job_urls.py",
+        "final_url": canonicalize_url(final_url or record["exact_apply_url"]),
+    }
     history = list(record.get("decision_history", []))
     if error:
         status = "CLOSED" if error in {"HTTP_404", "HTTP_410", "CLOSED_TEXT", "GENERIC_REDIRECT"} else "CHECK_FAILED"
-        updated["posting_status"] = status
         updated["audit"].update({"result": status, "detail": error})
         if status == "CLOSED":
+            updated["posting_status"] = status
             updated["hard_disqualifiers"] = sorted(set([*record.get("hard_disqualifiers", []), f"AUDIT_{error}"]))
             updated["application_eligible"] = False
         # Preserve prior score/evidence when the network or parser fails.
@@ -551,19 +599,25 @@ def audit_record(
         updated["decision_history"] = history
         return updated, status
 
-    effective_title = title or record["title"]
-    effective_description = description or ""
-    eligibility = evaluate_eligibility(effective_title, effective_description, record["country_code"], visa_rules, True, profile=profile)
+    if provider == "off":
+        updated["audit"].update({"result": "REACHABLE", "detail": "Link reachable. AI analysis is off."})
+        return updated, "REACHABLE"
+
+    eligibility = evaluate_eligibility(
+        effective_title, effective_description, record["country_code"], visa_rules, True,
+        profile=profile, precomputed_verdicts=verdicts,
+    )
     legal_name = record.get("legal_employer_name")
     sponsorship = assess_sponsorship(
         effective_description, normalize_entity_name(legal_name) in sponsor_names,
         record["exact_apply_url"], checked_at, legal_name, sponsor_source,
+        title=effective_title, precomputed_verdicts=verdicts,
     )
     restricted = any(eligibility[name] == "FAIL" for name in ("visa_sponsorship", "work_authorization", "clearance_or_nationality", "candidate_location"))
     updated.update({
         "title": effective_title,
-        "job_family": classify_job_family(effective_title, effective_description),
-        "level": classify_level(effective_title),
+        "job_family": classify_job_family(effective_title, effective_description, precomputed_verdicts=verdicts),
+        "level": classify_level(effective_title, effective_description, precomputed_verdicts=verdicts),
         "description_text": effective_description,
         "last_checked_at": checked_at,
         "posting_status": "RESTRICTED" if restricted else "OPEN",
@@ -572,7 +626,7 @@ def audit_record(
         "hard_disqualifiers": sorted(set(eligibility["reasons"])),
     })
     updated["audit"].update({"result": updated["posting_status"], "detail": "Exact requisition re-opened and parsed."})
-    updated["fit"] = score_record(updated, profile, policy)
+    updated["fit"] = score_record(updated, profile, policy, precomputed_verdicts=verdicts)
     from workspace_runtime import authorization_context
     authorized, needs_sponsor = authorization_context(profile, record["country_code"])
     sponsorship_needed = needs_sponsor is True or authorized is not True

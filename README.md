@@ -2,8 +2,9 @@
 
 A single-user, local-first job search and application tracker. Import roles from a
 link, pasted posting or CSV; deduplicate and save jobs; track application stages,
-interviews, contacts and follow-ups. Optional AI-powered discovery uses **JEV Browser**
-with Gemini or Codex to find additional job postings. Application preparation
+interviews, contacts and follow-ups. Use your installed Gemini or Codex CLI to analyze
+postings collected from employer feeds. Optionally use **JEV Browser** to find more
+postings beyond those feeds. Application preparation
 retains posting evidence and stops for human review before submission.
 
 No app account, billing or cloud storage. No automatic application submission.
@@ -143,16 +144,52 @@ remain available as opt-in compatibility settings and are disabled by default.
 
 ## Discovery, preparation and privacy
 
-To use JEV Browser for a search, open **Find jobs → Search method**, select
-**Gemini CLI** or **Codex CLI**, and turn on **JEV Browser discovery**. The
-selected CLI needs access to the JEV Browser MCP server. After the direct search,
-JEV opens job boards and employer postings to collect leads for review.
+Open **Settings → AI providers** to choose a provider for each task, then select
+**Save changes**. Saving preferences does not start a search or an application.
+
+| Task | Available choices | When it runs |
+| --- | --- | --- |
+| Posting analysis | JEV (Typesafe), Google Gemini CLI, Codex CLI, Off | During a search, to assess employer postings against your criteria |
+| Additional web discovery | Off, Gemini (Antigravity), Codex | When a search uses JEV Browser to find more postings |
+| Saved link checks | JEV (Typesafe), Google Gemini CLI, Codex CLI, Off | When previewing a link that needs analysis or checking a saved posting again. Off keeps basic link checks available |
+| Repost matching | JEV (Typesafe), Google Gemini CLI, Codex CLI, Off | When you turn on **Match likely reposts** in **Compare reposts** |
+| Application preparation | Gemini (Antigravity), Codex | When you choose to prepare an application for review |
+
+To analyze employer listings with an existing CLI, sign in to Google Gemini CLI or Codex CLI on
+the computer running Job Search. Under **Find jobs → Search method**, choose
+**Google Gemini CLI** or **Codex CLI** for **Posting analysis** and leave **Additional
+discovery** off. This mode needs neither JEV Browser nor a Typesafe API key.
+Open **Settings → AI providers → Provider setup** to choose a model for each
+provider. Pick a listed model or choose **Custom model ID** and enter an ID your
+account supports. Select **Save changes**. Each task uses the model saved for
+its assigned provider.
+
+Google Gemini CLI (`gemini`) also offers **Use CLI default**. Gemini Antigravity
+(`agy`) has its own model for browser discovery and application preparation.
+JEV Browser uses the model of the CLI driving the browser. The separate JEV
+(Typesafe) model applies to posting analysis, saved link checks and repost matching.
+
+The CLI sends posting text and relevant matching preferences to the selected
+provider. These may include skills, desired roles and country of residence.
+Its account limits and any usage charges apply. The app caches complete
+assessments locally for seven days. If the CLI fails, open **Review saved
+postings** to inspect the listings that still need review. Choose **Off** under
+**Posting analysis** to skip AI analysis.
+
+For a wider search, choose a CLI under **Additional discovery**. The selected CLI
+needs access to the JEV Browser MCP server.
+After the employer search, JEV opens job boards and employer postings to collect
+additional leads for review.
+
+If a run reports a missing Chromium executable, use the Playwright CLI installed
+alongside the JEV Browser server. From that installation’s Node project directory, run
+`node node_modules/playwright-core/cli.js install --only-shell chromium`.
+This installs the browser revision that JEV expects. Retry from **Find jobs**.
 
 CSV import, saving, tracking and follow-ups need no AI key. Live link preview and
-discovery contact external job sources. Semantic classification and evidence
-analysis use the optional `TYPESAFE_API_KEY` provider; without it, unverified leads
-remain unverified and some discovery stages cannot qualify roles. Source/API
-availability, authentication and rate limits can change.
+discovery contact external job sources. The JEV posting-analysis option uses
+`TYPESAFE_API_KEY`. Unverified evidence can prevent a role from qualifying even
+when a provider is available.
 
 Optional Gemini/AGY or Codex preparation requires the corresponding installed CLI,
 provider access and Chrome DevTools tooling. Configure executable paths and models

@@ -24,6 +24,8 @@ import JobCard from '../components/JobCard';
 import ManualJobImportModal from '../components/ManualJobImportModal';
 import { ARCHIVE_SORT_OPTIONS, sortArchiveJobs } from '../utils/jobPresentation';
 
+const REPOST_PROVIDER_NAMES = { jev: 'JEV', gemini: 'Google Gemini CLI', codex: 'Codex CLI' };
+
 const JOBS_PER_PAGE = 20;
 
 export default function ExploreView({
@@ -43,7 +45,7 @@ export default function ExploreView({
   dedupedLoading,
   dedupedMeta,
   dedupedFuzzy,
-  setDedupedFuzzy,
+  repostMatchingEngine,
   dedupedHireType,
   setDedupedHireType,
   loadDedupedView,
@@ -215,12 +217,12 @@ export default function ExploreView({
         <Group justify="space-between" align="center" wrap="wrap">
           <Group gap="lg" wrap="wrap">
             <Switch
-              label="Fuzzy repost merge"
-              description="Compare likely duplicate titles within an employer."
-              checked={dedupedFuzzy}
+              label="Match likely reposts"
+              description={repostMatchingEngine === 'off' ? 'Exact comparison. Optional matching is off in Settings.' : `Compare likely duplicate titles within an employer using ${REPOST_PROVIDER_NAMES[repostMatchingEngine]}.`}
+              checked={repostMatchingEngine !== 'off' && (dedupedLoading ? dedupedFuzzy : dedupedMeta?.fuzzy === true)}
+              disabled={repostMatchingEngine === 'off' || dedupedLoading}
               onChange={(event) => {
                 const value = event.currentTarget.checked;
-                setDedupedFuzzy(value);
                 setDedupedPage(1);
                 loadDedupedView(country, value, dedupedHireType);
               }}
@@ -233,7 +235,7 @@ export default function ExploreView({
                 const next = value || 'ALL';
                 setDedupedHireType(next);
                 setDedupedPage(1);
-                loadDedupedView(country, dedupedFuzzy, next);
+                loadDedupedView(country, dedupedMeta?.fuzzy === true, next);
               }}
               data={HIRE_TYPE_OPTIONS}
             />
@@ -245,6 +247,8 @@ export default function ExploreView({
         </Group>
         {dedupedMeta?.counts && <Group gap="xs" mt="md">{Object.entries(dedupedMeta.counts).map(([name, count]) => <Badge key={name} variant="outline" color="gray">{name.replaceAll('_', ' ')} · {count}</Badge>)}</Group>}
       </Card>
+
+      {dedupedMeta?.repost_warning && <Alert color="yellow" title="Repost matching">{dedupedMeta.repost_warning}</Alert>}
 
       {dedupedLoading ? <CenterLoader /> : dedupedJobs.length === 0 ? <EmptyState title="Nothing to deduplicate" text="No roles came back for this market and filter." onRetry={() => { setDedupedSearch(''); setDedupedPage(1); loadDedupedView(country); }} action="Refresh" /> : (
         <ArchiveRoles jobs={dedupedJobs} search={dedupedSearch} setSearch={setDedupedSearch} page={dedupedPage} setPage={setDedupedPage}

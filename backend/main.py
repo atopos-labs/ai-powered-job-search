@@ -18,6 +18,7 @@ import logging
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -91,6 +92,8 @@ from backend.services.application_status import (
     normalize_application_status_input as _normalize_application_status_input,
 )
 from backend.services.configuration import ConfigurationError, ConfigurationService
+from backend.services.model_options import provider_model_options
+from backend.services.settings import DEFAULT_APP_SETTINGS
 from backend.services.manual_job_import import ManualJobImportService, ManualJobImportError
 from backend.services.imported_role_verification import ImportedRoleVerificationService
 from backend.services.market_scope import scope_market_records
@@ -136,18 +139,57 @@ from job_pipeline import (
     with_json_locks,
 )
 from backend.services.discovery_process_ownership import attach_process_tree, close_job_handles
-from backend.services.discovery_run_outcomes import summarize_discovery_outcome
-from backend.services.discovery_run_state import DiscoveryRunStateStore
+from backend.services.discovery_run_outcomes import discovery_report, summarize_discovery_outcome
+from backend.services.discovery_run_state import DiscoveryRunStateStore, analysis_metadata
 
 logger = logging.getLogger(__name__)
 
 job_repository = JobRepository(PIPELINE_ROOT, pipeline_api)
-manual_job_import_service = ManualJobImportService(job_repository, pipeline_api, fetch_job_details, fetch_job_metadata)
 preference_feedback_service = PreferenceFeedbackService(PIPELINE_ROOT, pipeline_api)
 configuration_service = ConfigurationService(PIPELINE_ROOT)
 application_autofill_service = ApplicationAutofillService(PIPELINE_ROOT, configuration_service)
 CHROME_EXTENSION_ID = os.environ.get("MISSION_CONTROL_CHROME_EXTENSION_ID", "ckkbfnhlhiklpnepebgmgblcoeknkgnh")
 CHROME_EXTENSION_ORIGIN = f"chrome-extension://{CHROME_EXTENSION_ID}"
+
+def _analysis_environment(provider: str, settings: dict[str, Any]) -> dict[str, str]:
+    executable = ""
+    model = ""
+    if provider == "gemini":
+        executable = (
+            str(settings.get("gemini_analysis_cli_path") or "").strip()
+            or (shutil.which("gemini.cmd") if sys.platform == "win32" else None)
+            or shutil.which("gemini")
+            or "gemini"
+        )
+        model = str(settings.get("gemini_analysis_model") or "").strip()
+    elif provider == "jev":
+        model = settings.get("jev_model", DEFAULT_APP_SETTINGS["jev_model"]).strip()
+    elif provider == "codex":
+        executable = configuration_service.resolve_cli("codex", settings)
+        model = settings.get("codex_model", DEFAULT_APP_SETTINGS["codex_model"])
+    return {
+        "JOB_SEARCH_ANALYSIS_PROVIDER": provider,
+        "JOB_SEARCH_ANALYSIS_MODEL": model,
+        "JOB_SEARCH_ANALYSIS_EXECUTABLE": executable,
+    }
+
+
+def _saved_posting_analysis():
+    settings = configuration_service.load()["app_settings"]
+    return pipeline_api.analysis_settings(_analysis_environment(settings.get("default_url_audit_engine", DEFAULT_APP_SETTINGS["default_url_audit_engine"]), settings))
+
+
+def _read_job_link_metadata(record: dict[str, Any]) -> dict[str, Any]:
+    with _saved_posting_analysis():
+        return fetch_job_metadata(record)
+
+
+def _read_job_link_details(record: dict[str, Any]):
+    with _saved_posting_analysis():
+        return fetch_job_details(record)
+
+
+manual_job_import_service = ManualJobImportService(job_repository, pipeline_api, _read_job_link_details, _read_job_link_metadata)
 chrome_extension_service = ChromeExtensionService(
     PIPELINE_ROOT,
     pipeline_api,
@@ -181,10 +223,13 @@ def _build_imported_role_audit(record: Dict[str, Any], metadata: Dict[str, Any])
         "description_text": str(metadata.get("description") or "").strip(),
         "exact_apply_url": record.get("exact_apply_url"),
     })
-    updated, _status = audit_record(
-        audit_input, profile, policy, visa_rules, sponsor_names, sponsor_source,
-        fetched_metadata=metadata,
-    )
+    with _saved_posting_analysis():
+        updated, _status = audit_record(
+            audit_input, profile, policy, visa_rules, sponsor_names, sponsor_source,
+            fetched_metadata=metadata,
+        )
+    if _status in {"CHECK_FAILED", "REACHABLE"}:
+        return {"record": updated}
     updated["link_quality"] = "EXACT_REQUISITION"
     updated["legal_employer_name"] = legal_candidate if legal_verified else None
     updated.setdefault("source", {})
@@ -244,7 +289,7 @@ def _build_imported_role_audit(record: Dict[str, Any], metadata: Dict[str, Any])
 
 
 imported_role_verification_service = ImportedRoleVerificationService(
-    job_repository, pipeline_api, fetch_job_metadata, _build_imported_role_audit,
+    job_repository, pipeline_api, _read_job_link_metadata, _build_imported_role_audit,
 )
 
 app = FastAPI(
@@ -440,6 +485,7 @@ def _restore_discovery_runs() -> None:
                 "text": "[PROCESS_TERMINATED] Discovery was interrupted by a backend restart.",
                 "saved_jobs": int(run_info.get("saved_jobs") or 0),
                 "batch_key": run_info.get("batch_key"),
+                **analysis_metadata(run_info),
             }
             for event in (note, done):
                 run_info["lines"].append(event)
@@ -463,6 +509,7 @@ async def _stop_discovery_runs_on_shutdown() -> None:
             "text": "[PROCESS_TERMINATED] Discovery was interrupted by backend shutdown.",
             "saved_jobs": int(run_info.get("saved_jobs") or 0),
             "batch_key": run_info.get("batch_key"),
+            **analysis_metadata(run_info),
         }
         for event in (interrupted, done):
             run_info["lines"].append(event)
@@ -794,6 +841,12 @@ async def protect_workspace_requests(request: Request, call_next):
             if not safe:
                 return JSONResponse(status_code=403, content={"detail": "Fictional offline demo: discovery, preparation, outreach and external actions are disabled."})
     return await call_next(request)
+
+
+@app.get("/api/settings/model-options")
+def get_model_options() -> dict[str, list[dict[str, str]]]:
+    """Return curated and locally cached model choices for provider setup."""
+    return provider_model_options(use_codex_cache=not is_demo())
 
 
 @app.get("/api/configuration/defaults")
@@ -1884,13 +1937,26 @@ def get_deduped_view(
     from jobs/{slug}_jobs_*.json via job_pipeline.build_deduped_view.
     Delta labels: NEW, CARRIED, RESCORED, REOPENED, REPOSTED, CLOSED, DROPPED_FROM_LATEST.
 
-    With fuzzy=true, a Jev pair-verdict pass additionally collapses reposts
+    With fuzzy=true, the configured provider can additionally collapse reposts
     (same role, new requisition ID) within one employer; merged clusters keep
     the newest record and list merged_keys. Pair verdicts are disk-cached.
     """
     slug = (country or "REMOTE").lower()
+    provider = "off" if fuzzy else None
     try:
-        view = pipeline_api.build_deduped_view(slug, job_repository.jobs_dir, fuzzy=fuzzy)
+        if fuzzy and not is_demo():
+            settings = configuration_service.load()["app_settings"]
+            provider = settings.get("repost_matching_engine", DEFAULT_APP_SETTINGS["repost_matching_engine"])
+        fuzzy = provider not in {None, "off"}
+        if fuzzy:
+            environment = _analysis_environment(provider, settings)
+            view = pipeline_api.build_deduped_view(
+                slug, job_repository.jobs_dir, fuzzy=True, repost_provider=provider,
+                repost_model=environment["JOB_SEARCH_ANALYSIS_MODEL"] or None,
+                repost_executable=environment["JOB_SEARCH_ANALYSIS_EXECUTABLE"] or None,
+            )
+        else:
+            view = pipeline_api.build_deduped_view(slug, job_repository.jobs_dir)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Deduped build failed: {exc}")
     checkpoints = job_repository.checkpoints().get("applications", {})
@@ -1937,7 +2003,14 @@ def get_deduped_view(
     counts: Dict[str, int] = {}
     for j in jobs:
         counts[j.get("delta", "CARRIED")] = counts.get(j.get("delta", "CARRIED"), 0) + 1
-    return {"country": (country or "REMOTE").upper(), "batches": view["batches"], "newest": view.get("newest", ""), "total_unique": total, "counts": counts, "limit": limit, "offset": offset, "fuzzy": fuzzy, "jobs": jobs[offset:offset + limit]}
+    result = {
+        "country": (country or "REMOTE").upper(), "batches": view["batches"], "newest": view.get("newest", ""),
+        "total_unique": total, "counts": counts, "limit": limit, "offset": offset, "fuzzy": fuzzy,
+        "repost_matching_engine": provider, "jobs": jobs[offset:offset + limit],
+    }
+    if view.get("repost_warning"):
+        result["repost_warning"] = view["repost_warning"]
+    return result
 
 
 @jobs_router.get("/deduped/export")
@@ -2023,11 +2096,12 @@ def export_deduped_markdown(
     jobs = result.get("jobs", [])
     counts = result.get("counts", {})
     lines = [
-        f"# {(country or 'REMOTE').upper()} Deduped Report (on-demand{' + fuzzy reposts' if fuzzy else ''}, newest wins)",
+        f"# {(country or 'REMOTE').upper()} Deduped Report (on-demand{' + fuzzy reposts' if result.get('fuzzy') else ''}, newest wins)",
         "",
         f"Unique roles: {result.get('total_unique', len(jobs))} across {len(result.get('batches', []))} batches (newest: {result.get('newest', '')}).",
         f"Deltas: {', '.join(f'{k}: {v}' for k, v in sorted(counts.items()))}" if counts else "",
         "",
+        *([result["repost_warning"], ""] if result.get("repost_warning") else []),
         "| Company | Role | Delta | Fit | Merged keys | First -> Last seen | Apply |",
         "|---|---|---|---|---|---|---|",
     ]
@@ -2154,7 +2228,7 @@ def recheck_job_posting(job_id: str, country: Optional[str] = None) -> Dict[str,
     original_checked_at = job.get("last_checked_at") or (job.get("audit") or {}).get("checked_at")
     checked_at = iso_now()
     try:
-        _title, _description, final_url, error = fetch_job_details(job)
+        _title, _description, final_url, error = _read_job_link_details(job)
     except Exception as exc:
         logging.getLogger(__name__).warning("Posting recheck failed (%s).", type(exc).__name__)
         final_url, error = job.get("exact_apply_url"), "CHECK_FAILED"
@@ -2275,7 +2349,8 @@ async def start_application_autofill_v2(req: ApplicationAutofillV2Request) -> Ap
         job = get_job(req.job_id)
     if req.posting_reviewed:
         job = {**job, "_preparation_reviewed": True}
-    return await _launch_application_for_job(job, req.engine, req.attach_resume_confirmed)
+    engine = req.engine or application_autofill_service._resolve_engine(None)[0]
+    return await _launch_application_for_job(job, engine, req.attach_resume_confirmed)
 
 
 def _request_host_is_loopback(request: Request) -> bool:
@@ -4119,11 +4194,12 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
         "use_jev_browser": "use_jev_browser",
         "dry_run": "dry_run",
         "audit_rejections": "audit_rejections",
+        "analysis_engine": "default_url_audit_engine" if req.skill == "audit_job_urls" else "default_analysis_engine",
     }
     req = req.model_copy(update={
         field: app_settings[key]
         for field, key in setting_by_request_field.items()
-        if field not in req.model_fields_set
+        if field not in req.model_fields_set and key in app_settings
     })
     if req.level:
         req = req.model_copy(update={"level": pipeline_api.normalize_level(req.level)})
@@ -4142,10 +4218,24 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
 
     agy_path = configuration_service.resolve_cli("gemini", app_settings)
     codex_path = configuration_service.resolve_cli("codex", app_settings)
-    gemini_model = app_settings["gemini_model"]
-    codex_model = app_settings["codex_model"]
+    gemini_model = app_settings.get("gemini_model", DEFAULT_APP_SETTINGS["gemini_model"])
+    codex_model = app_settings.get("codex_model", DEFAULT_APP_SETTINGS["codex_model"])
     agent_cli = "Direct ATS Engine" if engine_name == "direct" else "Codex CLI" if engine_name == "codex" else "Gemini CLI · Antigravity"
     agent_model = None if engine_name == "direct" else codex_model if engine_name == "codex" else gemini_model
+    analysis_engine = req.analysis_engine
+    uses_analysis_cli = analysis_engine in {"gemini", "codex"}
+    analysis_environment = _analysis_environment(analysis_engine, app_settings)
+    analysis_model = analysis_environment["JOB_SEARCH_ANALYSIS_MODEL"] or None
+    analysis_cli = {"gemini": "Google Gemini CLI", "codex": "Codex CLI", "jev": "JEV"}.get(analysis_engine)
+    provider_metadata = {
+        "analysis_engine": analysis_engine,
+        "analysis_cli": analysis_cli,
+        "analysis_model": analysis_model,
+        "browser_cli": agent_cli if run_browser_discovery else None,
+        "browser_model": agent_model if run_browser_discovery else None,
+        "agent_cli": agent_cli if run_browser_discovery else analysis_cli if uses_analysis_cli else None,
+        "model": agent_model if run_browser_discovery else analysis_model,
+    }
 
     # Stage 1 Command: Always configure Deterministic Python Scraper
     cmd_stage1: list[str] = [sys.executable, "-u"]
@@ -4181,10 +4271,10 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
     log_queue = _SequencedEventQueue()
     init_events = [
         {"type": "system", "text": f"🚀 [MISSION_CONTROL] Initializing 2-Stage Hybrid Discovery for {country_code}..."},
-        {"type": "system", "text": f"🤖 Stage 1: Deterministic ATS & Aggregator Extraction (Fast Python, 0 Tokens)"},
+        {"type": "system", "text": "Stage 1: Audit existing job links." if req.skill == "audit_job_urls" else "Stage 1: Direct employer listing collection and posting evidence checks."},
         {"type": "system", "text": f"🌐 Stage 2: Dynamic Jev Browser MCP Discovery ({agent_cli})" if run_browser_discovery else "🌐 Stage 2: Disabled (Stage 1 only)"},
         {"type": "system", "text": f"🎯 YOE band: {req.level or 'SENIOR'} | No fixed result-count cap; evidence gates apply"},
-        {"type": "system", "text": f"📝 Guidance: {req.guidance_prompt or 'Standard Backend Distributed Systems & Relocation Sponsorship'}"},
+        {"type": "system", "text": f"📝 Guidance: {req.guidance_prompt or 'None provided'}"},
         {"type": "system", "text": "═" * 70},
     ]
     for ev in init_events:
@@ -4195,6 +4285,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
         "run_id": run_id,
         "skill": req.skill,
         "engine": engine_name,
+        **provider_metadata,
         "country": country_code,
         "guidance_prompt": req.guidance_prompt,
         "role_audit_file": role_audit_file,
@@ -4558,6 +4649,47 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
         RUNS[run_id]["lines"].append(event)
         log_queue.put_nowait(event)
 
+    def track_analysis(marker):
+        match = re.fullmatch(
+            r"\[ANALYSIS\] provider=(gemini|codex) status=(?:DEGRADED|COMPLETE) missing=(\d{1,8}) total=(\d{1,8})(?: reason=([a-z_]{1,32}))?",
+            marker,
+        )
+        run = RUNS[run_id]
+        if not match or match[1] != analysis_engine or run.get("status") != "RUNNING":
+            return
+        missing, total = int(match[2]), int(match[3])
+        if missing > total:
+            return
+        run["analysis_missing"] = run.get("analysis_missing", 0) + missing
+        run["analysis_total"] = run.get("analysis_total", 0) + total
+        if run["analysis_missing"]:
+            label = "Google Gemini" if analysis_engine == "gemini" else "Codex"
+            guidance = {
+                "authentication_failed": f"Check that the {label} CLI is signed into a supported account.",
+                "cli_not_found": f"Install the {label} CLI or set its executable path in Settings → AI providers → Provider setup.",
+                "unsupported_client": (
+                    "Use the standard Google Gemini CLI with a supported sign-in. "
+                    "If Google rejects your account, choose Codex for posting analysis."
+                    if analysis_engine == "gemini"
+                    else "Set the executable path to a supported Codex CLI in Settings → AI providers → Provider setup."
+                ),
+                "timeout": f"The {label} CLI timed out.",
+                "invalid_response": f"The {label} CLI returned unusable analysis.",
+                "cli_failed": f"The {label} CLI reported an error.",
+                "cancelled": "The analysis was cancelled.",
+            }
+            reason = match[4]
+            reasons = run.setdefault("analysis_failure_reasons", [])
+            if reason in guidance and reason not in reasons:
+                reasons.append(reason)
+            run["analysis_warning"] = (
+                f"{label} posting analysis could not complete {run['analysis_missing']} of {run['analysis_total']} evidence checks. "
+                "Review unresolved findings before applying."
+            )
+            if reasons:
+                run["analysis_warning"] += " " + " ".join(guidance[reason] for reason in reasons)
+        publish({"type": "analysis", "text": marker, **analysis_metadata(run)})
+
     async def execute() -> None:
         agent_workspace = None
         def _track_progress(line_text: str, force: bool = False) -> None:
@@ -4580,11 +4712,11 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 pass
 
 
-        async def run_process(command, *, engine=None, cwd=ROOT, deadline=None):
+        async def run_process(command, *, engine=None, cwd=ROOT, deadline=None, env=None):
             proc = await asyncio.create_subprocess_exec(
                 *command, cwd=str(cwd), stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-                limit=discovery_results.MAX_AGENT_OUTPUT_BYTES,
+                limit=discovery_results.MAX_AGENT_OUTPUT_BYTES, env=env,
             )
             _own_discovery_process(run_id, proc)
             output, output_bytes = [], 0
@@ -4593,6 +4725,8 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 async with asyncio.timeout(deadline):
                     while line := await proc.stdout.readline():
                         decoded = line.decode("utf-8", errors="replace").rstrip()
+                        if not engine and decoded.startswith("[ANALYSIS] "):
+                            track_analysis(decoded)
                         if engine:
                             output_bytes += len(line)
                             if output_bytes > discovery_results.MAX_AGENT_OUTPUT_BYTES:
@@ -4632,7 +4766,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
 
         try:
             before_paths = set((PIPELINE_ROOT / "jobs").glob(f"{country_slug}_jobs_*.json"))
-            code1, _ = await run_process(cmd_stage1)
+            code1, _ = await run_process(cmd_stage1, env={**os.environ, **analysis_environment})
             RUNS[run_id]["stage_outcomes"]["stage1"] = {
                 "status": "COMPLETED" if code1 == 0 else "PARTIAL" if code1 == 3 else "FAILED", "exit_code": code1,
             }
@@ -4641,13 +4775,14 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             if req.skill == "audit_job_urls":
                 outcome = summarize_discovery_outcome({"stage1": RUNS[run_id]["stage_outcomes"]["stage1"]}, 0)
                 RUNS[run_id].update(outcome, completed_at=iso_now(), exit_code=code1)
-                publish({"type": "done", "text": f"[PROCESS_TERMINATED] Exit code: {code1}", "exit_code": code1, **outcome})
+                publish({"type": "done", "text": f"[PROCESS_TERMINATED] Exit code: {code1}", "exit_code": code1, **outcome, **analysis_metadata(RUNS[run_id])})
                 return
             fresh = set((PIPELINE_ROOT / "jobs").glob(f"{country_slug}_jobs_*.json")) - before_paths
             target = max(fresh, key=lambda path: path.stat().st_mtime) if fresh else None
             records = discovery_results.read_batch(target, pipeline_api) if target is not None else []
             if target is not None and not req.dry_run:
                 RUNS[run_id].update(saved_jobs=sum(r.get("application_eligible") is True for r in records),
+                                    analysis_review_count=sum(discovery_results.requires_analysis_review(r) for r in records),
                                     batch_key=target.stem.removeprefix(f"{country_slug}_jobs_"))
             if code1 == 0 and target is None and not req.dry_run:
                 RUNS[run_id]["stage_outcomes"]["stage1"] = {"status": "FAILED", "exit_code": 0, "error": "Discovery produced no batch"}
@@ -4672,11 +4807,22 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                     leads = discovery_results.decode_browser_leads(output)
                     if RUNS[run_id].get("status") == "STOPPED":
                         return
-                    evaluated = await asyncio.to_thread(
-                        discovery_results.evaluate_browser_leads, leads, root=PIPELINE_ROOT,
-                        country=country_code, level=req.level, guidance=req.guidance_prompt, api=pipeline_api,
-                        audit_path=Path(role_audit_file) if role_audit_file and not req.dry_run else None, audit_id=audit_id,
-                    )
+                    loop = asyncio.get_running_loop()
+                    run_info = RUNS[run_id]
+
+                    def evaluate_leads():
+                        with pipeline_api.analysis_settings(
+                            analysis_environment,
+                            notify=lambda marker: loop.call_soon_threadsafe(track_analysis, marker),
+                            cancelled=lambda: run_info.get("status") != "RUNNING",
+                        ):
+                            return discovery_results.evaluate_browser_leads(
+                                leads, root=PIPELINE_ROOT, country=country_code, level=req.level,
+                                guidance=req.guidance_prompt, api=pipeline_api, audit_id=audit_id,
+                                audit_path=Path(role_audit_file) if role_audit_file and not req.dry_run else None,
+                            )
+
+                    evaluated = await asyncio.to_thread(evaluate_leads)
                     records.extend(evaluated)
                     RUNS[run_id]["stage_outcomes"]["stage2"] = {"status": "COMPLETED" if code == 0 else "FAILED", "exit_code": code}
                     publish({"type": "system", "text": f"[BROWSER_LEADS] Evaluated {len(evaluated)} records from {len(leads)} observed leads."})
@@ -4700,11 +4846,17 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             for warning in report_warnings:
                 publish({"type": "warning", "text": warning})
             file_name = target.name if target and target.exists() and not req.dry_run else None
+            if file_name:
+                RUNS[run_id]["analysis_review_count"] = sum(discovery_results.requires_analysis_review(r) for r in ranked)
+            usage_metadata = RUNS[run_id]["token_usage"].get("reported_usage")
+            if not run_browser_discovery and analysis_engine == "off":
+                usage_metadata = {"source": "direct ATS engine (no LLM)", "input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+            elif run_browser_discovery and uses_analysis_cli and usage_metadata:
+                usage_metadata = {**usage_metadata, "source": f"Browser discovery only ({usage_metadata['source']})"}
             RUNS[run_id]["run_metrics"].update({
                 "inspected_count": inspected_count, "unique_count": len(ranked),
                 "verified_count": _count_verified_posting_states(ranked), "saved_count": saved_jobs_count,
-                "usage_metadata": {"source": "direct ATS engine (no LLM)", "input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
-                    if engine_name == "direct" else RUNS[run_id]["token_usage"].get("reported_usage"),
+                "usage_metadata": usage_metadata,
             })
             outcome = summarize_discovery_outcome(
                 RUNS[run_id].get("stage_outcomes", {}),
@@ -4760,17 +4912,11 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                     }
                     publish(audit_warning)
 
-            # Seal every stage so the bar lands exactly on 100%.
-            try:
-                _prog = RUNS[run_id].get("progress")
-                if _prog:
-                    for _k in ("collect", "gate", "audit", "agent", "finalize"):
-                        _mark_stage_complete(_prog, _k)
-                    _final_snap = _progress_snapshot(_prog)
-                    RUNS[run_id]["progress_snapshot"] = _final_snap
-                    await log_queue.put({"type": "progress", "progress": _final_snap})
-            except Exception:
-                pass
+            run = RUNS[run_id]
+            run["exit_code"] = code
+            final_progress, run["run_metrics"] = discovery_report(run, _progress_snapshot(run["progress"]))
+            run["progress_snapshot"] = final_progress
+            await log_queue.put({"type": "progress", "progress": final_progress})
             term_ev = {
                 "type": "done",
                 "text": f"[PROCESS_TERMINATED] Exit code: {code}",
@@ -4785,6 +4931,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 "run_metrics": RUNS[run_id].get("run_metrics"),
                 "role_audit_file": role_audit_file if role_audit_rows is not None else None,
                 "role_audit_rows": role_audit_rows,
+                **analysis_metadata(run),
             }
             # Attach the final progress snapshot so the UI can render the
             # completed bar without waiting for a separate progress event.
@@ -4807,15 +4954,21 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 "guidance_prompt": req.guidance_prompt,
                 "completed_at": iso_now(),
                 "status": RUNS[run_id]["status"],
+                "completed": RUNS[run_id]["status"] == "COMPLETED",
+                "run_metrics": RUNS[run_id]["run_metrics"],
+                "stage_outcomes": outcome["stage_outcomes"],
                 "saved_jobs": saved_jobs_count,
                 "role_audit_file": role_audit_file if role_audit_rows is not None else None,
                 "role_audit_rows": role_audit_rows,
+                **analysis_metadata(run),
             }
             try:
                 if not req.dry_run and batch_key:
-                    write_json(manifest_path, manifest_data)
-            except Exception:
-                pass
+                    # The source sweep already recorded coverage and rejection reasons here.
+                    with pipeline_api.edit_json(manifest_path, {}) as manifest:
+                        manifest.update(manifest_data)
+            except (OSError, ValueError, AttributeError):
+                logger.exception("Could not update discovery manifest for %s", run_id)
         except Exception as exc:
             if RUNS[run_id].get("status") in {"STOPPED", "INTERRUPTED"}:
                 return
@@ -4825,13 +4978,19 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             RUNS[run_id]["completed_at"] = iso_now()
             err_ev = {"type": "error", "text": f"[PROCESS_ERROR] {str(exc)}"}
             publish(err_ev)
+            run = RUNS[run_id]
+            run["progress_snapshot"], run["run_metrics"] = discovery_report(run, _progress_snapshot(run["progress"]))
             done_ev = {
                 "type": "done",
                 "text": "[PROCESS_TERMINATED] Run failed before completion.",
                 "status": RUNS[run_id]["status"],
                 "summary": RUNS[run_id]["summary"],
+                "stage_outcomes": run.get("stage_outcomes"),
+                "progress": run["progress_snapshot"],
+                "run_metrics": run["run_metrics"],
                 "failed_stages": RUNS[run_id]["failed_stages"],
                 "source_coverage": RUNS[run_id].get("source_coverage", "Source coverage is incomplete because finalization failed."),
+                **analysis_metadata(run),
             }
             publish(done_ev)
         except asyncio.CancelledError:
@@ -4843,6 +5002,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                     "text": "[PROCESS_TERMINATED] Discovery worker was cancelled.",
                     "saved_jobs": int(RUNS[run_id].get("saved_jobs") or 0),
                     "batch_key": RUNS[run_id].get("batch_key"),
+                    **analysis_metadata(RUNS[run_id]),
                 }
                 publish(cancelled_ev)
             raise
@@ -4863,8 +5023,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
         "status": "RUNNING",
         "skill": req.skill,
         "engine": engine_name,
-        "agent_cli": agent_cli if req.skill != "audit_job_urls" and run_browser_discovery else None,
-        "model": agent_model if req.skill != "audit_job_urls" and run_browser_discovery else None,
+        **provider_metadata,
         "role_audit_file": role_audit_file,
     }
 
@@ -4879,6 +5038,7 @@ async def get_run_progress(run_id: str) -> Dict[str, Any]:
             snap = _progress_snapshot(RUNS[run_id].get("progress") or _new_progress())
         except Exception:
             snap = None
+    snap, _ = discovery_report(RUNS[run_id], snap)
     return {"run_id": run_id, "status": RUNS[run_id].get("status"), "progress": snap}
 
 
@@ -4887,6 +5047,7 @@ async def get_latest_discovery_run() -> Dict[str, Any]:
     if not RUNS:
         return {"run": None}
     run_info = next(reversed(RUNS.values()))
+    progress, metrics = discovery_report(run_info, run_info.get("progress_snapshot"))
     return {
         "run": {
             "run_id": run_info.get("run_id"),
@@ -4896,15 +5057,16 @@ async def get_latest_discovery_run() -> Dict[str, Any]:
             "status": run_info.get("status"),
             "started_at": run_info.get("started_at"),
             "completed_at": run_info.get("completed_at"),
-            "progress": run_info.get("progress_snapshot"),
+            "progress": progress,
             "saved_jobs": run_info.get("saved_jobs"),
             "batch_key": run_info.get("batch_key"),
             "stage_outcomes": run_info.get("stage_outcomes"),
             "failed_stages": run_info.get("failed_stages"),
             "source_coverage": run_info.get("source_coverage"),
             "summary": run_info.get("summary"),
-            "run_metrics": run_info.get("run_metrics"),
+            "run_metrics": metrics,
             "events": run_info.get("lines", []),
+            **analysis_metadata(run_info),
         }
     }
 
@@ -5031,6 +5193,7 @@ async def stop_skill_run(run_id: str) -> Dict[str, Any]:
         "run_metrics": run_info.get("run_metrics"),
         "saved_jobs": run_info.get("saved_jobs", 0),
         "batch_key": run_info.get("batch_key"),
+        **analysis_metadata(run_info),
     }
     run_info["lines"].append(done_ev)
     await run_info["queue"].put(done_ev)

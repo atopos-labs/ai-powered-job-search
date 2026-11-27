@@ -86,7 +86,11 @@ def _command(
     print("\n" + "="*80)
     print(md_report)
     print("="*80 + "\n")
-    print(f"✅ [SUCCESS] {len(shortlist)} verified remote jobs are now tracked in the webapp!")
+    eligible_count = sum(record.get("application_eligible") is True for record in shortlist)
+    review_count = manifest.get("analysis_review_count", 0)
+    print(f"✅ [SUCCESS] {eligible_count} verified remote jobs are now tracked in the webapp.")
+    if review_count:
+        print(f"[DATA] {review_count} additional remote postings retained for analysis review.")
 
 
 def main():

@@ -14,12 +14,22 @@ from job_pipeline import json_file_lock, read_json, write_json
 logger = logging.getLogger(__name__)
 
 _RUN_ID = re.compile(r"^[a-zA-Z0-9_-]{1,100}$")
+ANALYSIS_METADATA_FIELDS = (
+    "analysis_engine", "analysis_warning", "analysis_missing", "analysis_total",
+    "analysis_failure_reasons", "analysis_review_count",
+    "analysis_cli", "analysis_model", "browser_cli", "browser_model", "agent_cli", "model",
+)
 _METADATA_FIELDS = (
     "run_id", "skill", "engine", "country", "guidance_prompt", "role_audit_file",
     "status", "started_at", "completed_at", "progress_snapshot", "token_usage",
     "saved_jobs", "batch_key", "exit_code", "owner_pid", "worker_pid",
     "stage_outcomes", "failed_stages", "source_coverage", "summary", "run_metrics",
+    *ANALYSIS_METADATA_FIELDS,
 )
+
+
+def analysis_metadata(run: dict[str, Any]) -> dict[str, Any]:
+    return {key: run[key] for key in ANALYSIS_METADATA_FIELDS if key in run}
 
 
 class DiscoveryRunStateStore:

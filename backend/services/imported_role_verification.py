@@ -67,6 +67,9 @@ class ImportedRoleVerificationService:
         if not isinstance(proposal, dict) or not isinstance(proposal.get("record"), dict):
             raise ImportedRoleVerificationError(503, "The eligibility audit returned an invalid result. No role data was changed.")
         proposed_record = proposal["record"]
+        audit = proposed_record.get("audit") or {}
+        if audit.get("result") in {"CHECK_FAILED", "REACHABLE"}:
+            raise ImportedRoleVerificationError(422, f"Verification could not establish eligibility. {audit.get('detail', '')}")
         if proposed_record.get("application_eligible") and proposed_record.get("link_quality") != "EXACT_REQUISITION":
             raise ImportedRoleVerificationError(503, "The audit tried to promote a non-exact posting. No role data was changed.")
         token = uuid.uuid4().hex

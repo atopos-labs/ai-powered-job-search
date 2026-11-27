@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
-import { useQueryRequest, useRequestMutation } from '../hooks/useRequests';
+import { useQueryRequest, useRequestMutation, useResourceQuery } from '../hooks/useRequests';
+import ProviderModelField from '../components/ProviderModelField';
+import { browserDiscoveryOptions, postingAnalysisOptions } from '../utils/discoveryPresentation';
 import {
   Accordion,
   Alert,
@@ -12,6 +14,7 @@ import {
   Group,
   Loader,
   Menu,
+  NativeSelect,
   NumberInput,
   Select,
   SimpleGrid,
@@ -27,6 +30,7 @@ import {
   Activity,
   AlertCircle,
   Check,
+  ChevronDown,
   Download,
   FileCheck,
   FileCode2,
@@ -84,6 +88,44 @@ const SEARCH_LISTS = [
   ['priority_languages', 'Priority languages'],
   ['exclude_unless_explicitly_transferable', 'Exclude unless transferable'],
   ['priority_channels', 'Preferred channels'],
+];
+
+const AI_PROVIDER_TASKS = [
+  {
+    key: 'default_analysis_engine',
+    label: 'Posting analysis',
+    description: 'Assess collected postings for fit, eligibility and sponsorship.',
+    options: postingAnalysisOptions,
+    defaultValue: 'jev',
+  },
+  {
+    key: 'default_engine',
+    label: 'Additional web discovery',
+    description: 'Use JEV Browser to look beyond employer listings. Every search checks employer listings.',
+    options: browserDiscoveryOptions,
+    defaultValue: 'direct',
+  },
+  {
+    key: 'default_url_audit_engine',
+    label: 'Saved link checks',
+    description: 'Assess imported link previews and recheck saved postings. Off still checks whether links open.',
+    options: postingAnalysisOptions,
+    defaultValue: 'jev',
+  },
+  {
+    key: 'repost_matching_engine',
+    label: 'Repost matching',
+    description: 'Compare similar postings when you choose Match likely reposts. Off keeps exact matching.',
+    options: postingAnalysisOptions,
+    defaultValue: 'jev',
+  },
+  {
+    key: 'default_autofill_engine',
+    label: 'Application preparation',
+    description: 'Draft missing answers and fill forms in Chrome for your review. You submit the application yourself.',
+    options: browserDiscoveryOptions.filter(({ value }) => value !== 'direct'),
+    defaultValue: 'gemini',
+  },
 ];
 
 export default function ConfigView({ demo, onSaved, onDirtyChange, onOpenSourceHealth, onOpenOutcomeFunnel, onOpenPreferenceFeedback }) {
@@ -181,7 +223,11 @@ export default function ConfigView({ demo, onSaved, onDirtyChange, onOpenSourceH
   };
 
   const updateSettings = (key, value) => {
-    updateDocument('app_settings', { ...documents.app_settings, [key]: value });
+    const changes = key === 'default_engine'
+      ? { default_engine: value, use_jev_browser: value !== 'direct' }
+      : { [key]: value };
+    setDocuments((current) => ({ ...current, app_settings: { ...current.app_settings, ...changes } }));
+    setNotice('');
   };
 
   const applyJsonDraft = (key) => {
@@ -229,7 +275,7 @@ export default function ConfigView({ demo, onSaved, onDirtyChange, onOpenSourceH
         setJsonDrafts(drafts);
         setSavedSnapshot(JSON.stringify({ documents: saved, drafts }));
         onSaved?.(result);
-        setNotice('Profile saved. New searches will use these defaults.');
+        setNotice('Settings saved.');
       },
     });
   };
@@ -270,7 +316,7 @@ export default function ConfigView({ demo, onSaved, onDirtyChange, onOpenSourceH
       <Group justify="space-between" align="flex-end" wrap="wrap" className="config-save-bar">
         <div>
           <Title order={1} size="h2">Settings {hasUnsavedChanges && <Text component="span" size="xs" c="orange">· Unsaved changes</Text>}</Title>
-          <Text size="sm" c="dimmed" mt={4}>Profile, search defaults and workspace diagnostics.</Text>
+          <Text size="sm" c="dimmed" mt={4}>Manage your profile, search defaults and AI providers.</Text>
         </div>
         <Group gap="xs">
           <Menu position="bottom-end" withinPortal>
@@ -288,12 +334,13 @@ export default function ConfigView({ demo, onSaved, onDirtyChange, onOpenSourceH
       {error && <Alert color="red" title="Not saved" icon={<AlertCircle size={16} />} withCloseButton onClose={() => setError('')}>{error}</Alert>}
       {notice && <Alert color="blue" title="Saved locally" icon={<Check size={16} />} withCloseButton onClose={() => setNotice('')}>{notice}</Alert>}
 
-      <p className="storage-note"><ShieldCheck size={16} />Your profile stays on this device. Discovery and AI preparation may contact external services.</p>
+      <p className="storage-note"><ShieldCheck size={16} />Your profile is stored on this device. AI tasks may send relevant posting or profile details to your chosen provider.</p>
 
       <Tabs defaultValue="candidate" keepMounted={false}>
         <Tabs.List aria-label="Settings sections">
           <Tabs.Tab value="candidate" leftSection={<UserRound size={15} />}>Profile & resume</Tabs.Tab>
           <Tabs.Tab value="scout">Search defaults</Tabs.Tab>
+          <Tabs.Tab value="ai-providers">AI providers</Tabs.Tab>
           <Tabs.Tab value="preferences">Preferences</Tabs.Tab>
           <Tabs.Tab value="advanced" leftSection={<FileCode2 size={15} />}>Advanced</Tabs.Tab>
         </Tabs.List>
@@ -413,59 +460,23 @@ export default function ConfigView({ demo, onSaved, onDirtyChange, onOpenSourceH
         <Tabs.Panel value="scout" pt="md">
           <Card withBorder>
             <Stack gap="md">
-              <SectionTitle title="Search & auto-fill defaults" detail="Used by Find jobs and application auto-fill unless you change a setting for one run." />
+              <SectionTitle title="Search defaults" detail="Used by Find jobs unless you change a setting for one run." />
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <Select label="Default market" data={COUNTRIES} value={settings.default_country} onChange={(value) => value && updateSettings('default_country', value)} />
                 <Select label="Default seniority" data={LEVELS} value={settings.default_level} onChange={(value) => value && updateSettings('default_level', value)} />
-                <Select
-                  label="Default discovery engine"
-                  description="CLI engine used during Stage 2 live job discovery."
-                  data={[
-                    { value: 'gemini', label: 'Gemini CLI (gemini-3.8-flash)' },
-                    { value: 'codex', label: 'Codex CLI (gpt-6-luna)' },
-                    { value: 'direct', label: 'Direct ATS only (No AI)' },
-                  ]}
-                  value={settings.default_engine}
-                  onChange={(value) => value && updateSettings('default_engine', value)}
-                />
-                <Select
-                  label="Default Application Auto-fill Engine"
-                  description="Gemini drafts missing answers; Job Search fills and verifies them in Chrome."
-                  data={[
-                    { value: 'gemini', label: 'Gemini CLI (gemini-3.8-flash)' },
-                    { value: 'codex', label: 'Codex CLI (gpt-6-luna)' },
-                  ]}
-                  value={settings.default_autofill_engine || 'gemini'}
-                  onChange={(value) => value && updateSettings('default_autofill_engine', value)}
-                />
                 <NumberInput label="Max roles per source" description="Collection cap per employer/source, not a total-result cap." min={1} max={100} value={settings.max_per_source} onChange={(value) => updateSettings('max_per_source', Number(value) || 1)} />
               </SimpleGrid>
               <Textarea label="Default search guidance" description="Optional; can still be changed for one search." minRows={2} autosize maxRows={5} maxLength={4000} value={settings.default_guidance || ''} onChange={(event) => updateSettings('default_guidance', event.currentTarget.value)} />
-              <SimpleGrid cols={{ base: 1, sm: 3 }}>
-                <Switch label="JEV Browser discovery" description="Use JEV by default for Gemini or Codex searches." checked={Boolean(settings.use_jev_browser)} onChange={(event) => updateSettings('use_jev_browser', event.currentTarget.checked)} />
+              <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <Switch label="Dry run by default" description="Do not save search results unless changed for a run." checked={Boolean(settings.dry_run)} onChange={(event) => updateSettings('dry_run', event.currentTarget.checked)} />
                 <Switch label="Role audit by default" description="Write per-role include/drop decisions to a local audit file." checked={Boolean(settings.audit_rejections)} onChange={(event) => updateSettings('audit_rejections', event.currentTarget.checked)} />
               </SimpleGrid>
-              <SectionTitle title="Model & CLI" detail="Leave executable paths blank to autodetect the installed command." />
-              <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <TextInput label="Gemini model" value={settings.gemini_model || ''} onChange={(event) => updateSettings('gemini_model', event.currentTarget.value)} />
-                <Select
-                  label="Gemini reasoning effort"
-                  description="Some Gemini models require an explicit, non-empty effort."
-                  data={[
-                    { value: 'low', label: 'Low' },
-                    { value: 'medium', label: 'Medium' },
-                    { value: 'high', label: 'High' },
-                  ]}
-                  value={settings.gemini_effort || 'medium'}
-                  onChange={(value) => value && updateSettings('gemini_effort', value)}
-                />
-                <TextInput label="Codex model" value={settings.codex_model || ''} onChange={(event) => updateSettings('codex_model', event.currentTarget.value)} />
-                <TextInput label="Gemini CLI executable path" placeholder="Auto-detect" value={settings.gemini_cli_path || ''} onChange={(event) => updateSettings('gemini_cli_path', event.currentTarget.value)} />
-                <TextInput label="Codex CLI executable path" placeholder="Auto-detect" value={settings.codex_cli_path || ''} onChange={(event) => updateSettings('codex_cli_path', event.currentTarget.value)} />
-              </SimpleGrid>
             </Stack>
           </Card>
+        </Tabs.Panel>
+
+        <Tabs.Panel value="ai-providers" pt="md">
+          <AIProviderSettings settings={settings} onChange={updateSettings} />
         </Tabs.Panel>
 
         <Tabs.Panel value="advanced" pt="md">
@@ -535,6 +546,92 @@ export default function ConfigView({ demo, onSaved, onDirtyChange, onOpenSourceH
 
 function SectionTitle({ title, detail }) {
   return <div className="settings-section-title"><Title order={2} size="h4">{title}</Title><Text size="sm" c="dimmed" mt={3}>{detail}</Text></div>;
+}
+
+function AIProviderSettings({ settings, onChange }) {
+  const [setupOpened, setSetupOpened] = useState(false);
+  const { data: modelOptions } = useResourceQuery('Could not load provider models', '/api/settings/model-options', {
+    enabled: setupOpened,
+  });
+
+  return (
+    <section className="ai-provider-settings" aria-labelledby="ai-provider-heading">
+      <Title id="ai-provider-heading" order={2} size="h4">Default providers by task</Title>
+      <div className="ai-provider-list">
+        {AI_PROVIDER_TASKS.map(({ key, label, description, options, defaultValue }) => (
+          <div className="ai-provider-row" key={key}>
+            <div>
+              <Text component="label" htmlFor={key} size="sm" fw={650}>{label}</Text>
+              <Text id={`${key}-description`} size="sm" c="dimmed">{description}</Text>
+            </div>
+            <NativeSelect
+              id={key}
+              aria-describedby={`${key}-description`}
+              data={options}
+              value={key === 'default_engine' && settings.use_jev_browser === false ? 'direct' : settings[key] || defaultValue}
+              onChange={(event) => onChange(key, event.currentTarget.value)}
+            />
+          </div>
+        ))}
+      </div>
+
+      <details className="ai-provider-setup" onToggle={(event) => {
+        if (event.currentTarget.open) setSetupOpened(true);
+      }}>
+        <summary>Provider setup <ChevronDown size={16} aria-hidden="true" /></summary>
+        <Stack gap="md" pb="md">
+          <Text size="sm" c="dimmed">Sign in to the selected CLI on the computer running Job Search. Leave executable paths blank for automatic detection.</Text>
+          <div>
+            <Title order={3} size="h6">Google Gemini CLI</Title>
+            <Text size="sm" c="dimmed">Uses the <code>gemini</code> command for posting analysis, saved link checks and repost matching.</Text>
+            <SimpleGrid cols={{ base: 1, sm: 2 }} mt="xs">
+              <ProviderModelField label="Google Gemini model" options={modelOptions?.gemini} value={settings.gemini_analysis_model} allowDefault onChange={(value) => onChange('gemini_analysis_model', value)} />
+              <TextInput label="Google Gemini executable path" placeholder="Auto-detect" value={settings.gemini_analysis_cli_path || ''} onChange={(event) => onChange('gemini_analysis_cli_path', event.currentTarget.value)} />
+            </SimpleGrid>
+          </div>
+          <div>
+            <Title order={3} size="h6">Gemini Antigravity</Title>
+            <Text size="sm" c="dimmed">Uses the <code>agy</code> command for additional web discovery and application preparation.</Text>
+            <SimpleGrid cols={{ base: 1, sm: 2 }} mt="xs">
+              <ProviderModelField label="Antigravity model" options={modelOptions?.antigravity} value={settings.gemini_model} onChange={(value) => onChange('gemini_model', value)} />
+              <TextInput label="Antigravity executable path" placeholder="Auto-detect" value={settings.gemini_cli_path || ''} onChange={(event) => onChange('gemini_cli_path', event.currentTarget.value)} />
+              <NativeSelect
+                label="Antigravity reasoning effort"
+                data={[
+                  { value: 'low', label: 'Low' },
+                  { value: 'medium', label: 'Medium' },
+                  { value: 'high', label: 'High' },
+                ]}
+                value={settings.gemini_effort || 'medium'}
+                onChange={(event) => onChange('gemini_effort', event.currentTarget.value)}
+              />
+            </SimpleGrid>
+          </div>
+          <div>
+            <Title order={3} size="h6">Codex CLI</Title>
+            <Text size="sm" c="dimmed">These settings apply to every task that uses Codex.</Text>
+            <SimpleGrid cols={{ base: 1, sm: 2 }} mt="xs">
+              <ProviderModelField label="Codex model" options={modelOptions?.codex} value={settings.codex_model} onChange={(value) => onChange('codex_model', value)} />
+              <TextInput label="Codex executable path" placeholder="Auto-detect" value={settings.codex_cli_path || ''} onChange={(event) => onChange('codex_cli_path', event.currentTarget.value)} />
+            </SimpleGrid>
+          </div>
+          <div>
+            <Title order={3} size="h6">JEV (Typesafe)</Title>
+            <Text size="sm" c="dimmed">Set <code>TYPESAFE_API_KEY</code> in the environment that starts Job Search for posting analysis, saved link checks and repost matching.</Text>
+            {Object.hasOwn(settings, 'jev_model') && (
+              <SimpleGrid cols={{ base: 1, sm: 2 }} mt="xs">
+                <ProviderModelField label="JEV model" options={modelOptions?.jev} value={settings.jev_model} onChange={(value) => onChange('jev_model', value)} />
+              </SimpleGrid>
+            )}
+          </div>
+          <div>
+            <Title order={3} size="h6">JEV Browser</Title>
+            <Text size="sm" c="dimmed">Additional web discovery uses the model set above for the selected CLI and requires its JEV Browser MCP server.</Text>
+          </div>
+        </Stack>
+      </details>
+    </section>
+  );
 }
 
 function JsonEditor({ title, description, value, onChange, onApply }) {

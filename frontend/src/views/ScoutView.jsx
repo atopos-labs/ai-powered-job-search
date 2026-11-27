@@ -1,7 +1,8 @@
 import { useRef } from 'react';
 import { Button, Code, Menu, Progress, ScrollArea, Select, Stack, Switch, Text, Textarea, Title } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { ArrowRight, Check, ChevronDown, CircleHelp, ListPlus, Search, SlidersHorizontal, Square, Telescope } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, CircleHelp, ListPlus, Minus, Search, SlidersHorizontal, Square, Telescope, X } from 'lucide-react';
+import { browserDiscoveryOptions, postingAnalysisOptions } from '../utils/discoveryPresentation';
 
 const SENIORITY_GUIDE = [
   {
@@ -106,6 +107,7 @@ export default function ScoutView({
       {traceEvents.length > 0 && <section aria-label="Call trace">
         <Title order={3} size="h4">Call trace</Title>
         <Text size="sm" c="dimmed">{traceAgent.cli} · {traceAgent.model} · {traceEvents.length} events</Text>
+        {traceAgent.analysis && <Text size="sm" c="dimmed">{traceAgent.analysis}</Text>}
         <ScrollArea.Autosize mah={330}><ol className="trace-list">
           {traceEvents.slice(-60).reverse().map(event => <li key={event.id}>
             <time>{event.time}</time><div><strong>{event.title}</strong><small>{event.source} · {event.state || 'Info'}</small>
@@ -123,12 +125,12 @@ const levelOptions = [
   { value: 'SDE_II', label: 'Mid-level · 2 to under 5 years' }, { value: 'SENIOR', label: 'Senior · 5 to under 8 years' },
   { value: 'STAFF', label: 'Lead or staff · 8 to under 12 years' }, { value: 'PRINCIPAL', label: 'Principal · 12+ years' },
 ];
-const engines = [
-  { value: 'direct', label: 'Direct employer search' }, { value: 'gemini', label: 'Gemini CLI' }, { value: 'codex', label: 'Codex CLI' },
-];
-
 function SearchForm({ countries, options, onChange, isRunning, demo, onLaunch, onBrowseHistory }) {
-  const { country, engine, guidance, level, dryRun, auditDrops, useJevBrowser } = options;
+  const { country, engineOverride, analysisOverride, savedBrowserEngine, savedAnalysisEngine, guidance, level, dryRun, auditDrops } = options;
+  const withSavedChoice = (choices, savedValue) => [
+    { value: 'settings', label: `Use Settings · ${choices.find(({ value }) => value === savedValue)?.label || savedValue}` },
+    ...choices,
+  ];
   const compact = useMediaQuery('(max-width: 59em)');
   const addPreset = (text, market) => onChange(current => ({
     ...(market && { country: market }), guidance: appendGuidance(current.guidance, text),
@@ -165,13 +167,17 @@ function SearchForm({ countries, options, onChange, isRunning, demo, onLaunch, o
       <details className="method-disclosure" key={compact ? 'compact' : 'wide'} open={!compact}>
         <summary>
           <span className="method-heading" id="method-heading"><Telescope size={20} />Search method</span>
-          {compact && <span className="method-selection">{engines.find(item => item.value === engine)?.label}</span>}
+          {compact && <span className="method-selection">{browserDiscoveryOptions.find(({ value }) => value === (engineOverride || savedBrowserEngine))?.label}</span>}
           <ChevronDown size={15} />
         </summary>
         <div className="method-controls">
-          <Select aria-label="Discovery engine" value={engine} data={engines} allowDeselect={false} onChange={value => value && onChange({ engine: value })} />
-          <Text size="sm" c="dimmed">Search employer listings directly. Gemini and Codex can also use JEV Browser to discover additional postings.</Text>
-          {engine !== 'direct' && <Switch label="JEV Browser discovery" checked={useJevBrowser} onChange={event => onChange({ useJevBrowser: event.currentTarget.checked })} />}
+          <Text size="sm" c="dimmed">Every search collects listings directly from employers.</Text>
+          <Select label="Posting analysis" description="Override the saved analysis provider for the next search."
+            value={analysisOverride || 'settings'} data={withSavedChoice(postingAnalysisOptions, savedAnalysisEngine)} allowDeselect={false} disabled={isRunning}
+            onChange={value => value && onChange({ analysisOverride: value === 'settings' ? null : value })} />
+          <Select label="Additional discovery" description="Override how JEV Browser looks for more postings in the next search."
+            value={engineOverride || 'settings'} data={withSavedChoice(browserDiscoveryOptions, savedBrowserEngine)} allowDeselect={false} disabled={isRunning}
+            onChange={value => value && onChange({ engineOverride: value === 'settings' ? null : value })} />
           <details className="disclosure search-options">
             <summary>Advanced options<ChevronDown size={15} /></summary>
             <Stack gap="sm">
@@ -203,12 +209,16 @@ function SearchActivity({ titleRef, progress, isRunning, status, batch, onReview
   const stages = progress?.stages || [];
   const overall = progress?.overall;
   const current = stages.find(stage => stage.status === 'running');
-  const pct = overall?.pct == null ? null : Math.min(100, Math.max(0, Number(overall.pct)));
+  const showProgress = isRunning || status === 'COMPLETED';
+  const pct = !showProgress || overall?.pct == null ? null : Math.min(100, Math.max(0, Number(overall.pct)));
   const failed = status?.startsWith('FAILED') || status?.startsWith('ERROR');
   const heading = isRunning ? 'Search in progress' : failed ? 'Search failed' : ({
     INTERRUPTED: 'Search interrupted', STOPPED: 'Search stopped', PARTIAL: 'Search partially complete', COMPLETED: 'Search complete',
   })[status] || (batch ? 'Search complete' : 'Search activity');
   const stats = batch?.metrics;
+  const terminalNotice = batch?.browserError || ((failed || status === 'PARTIAL') && (
+    errorMessage || (batch?.summary !== batch?.analysisWarning && batch?.summary) || batch?.sourceCoverage || (failed && 'Try starting a new search.')
+  ));
   return <section className="search-activity" aria-label="Search activity">
     <div className="activity-heading"><Title order={2} ref={titleRef} tabIndex={-1} aria-live="polite">{heading}</Title>
       {isRunning && <Button leftSection={<Square size={12} />} variant="default" disabled={!canStop || Boolean(stopRequest && !stopRequest.error)} onClick={onStop}>
@@ -220,22 +230,27 @@ function SearchActivity({ titleRef, progress, isRunning, status, batch, onReview
         {pct !== null && <div className="run-percent">{pct}<span>%</span></div>}
         {pct !== null && <Progress aria-label="Overall search progress" value={pct} size={4} />}
         {(isRunning || batch) && <Text fw={600} mt="sm">{isRunning ? stageNames[current?.key] || current?.label || 'Starting search…' : `${batch.count} eligible ${batch.count === 1 ? 'role' : 'roles'} ${batch.status === 'PARTIAL' ? 'retained' : 'saved'}`}</Text>}
-        {failed && <Text size="sm" role="alert">{errorMessage || batch?.summary || 'Try starting a new search.'}</Text>}
+        {terminalNotice && <Text size="sm" role="alert">{terminalNotice}</Text>}
+        {batch?.analysisWarning && <Text size="sm" role="status">{batch.analysisWarning}</Text>}
+        {batch?.reviewCount > 0 && <Text size="sm" c="dimmed">{batch.reviewCount} {batch.reviewCount === 1 ? 'posting needs' : 'postings need'} manual review.</Text>}
         {isRunning && stopRequest?.error && <Text size="sm" role="alert">{stopRequest.error}. You can try stopping the search again.</Text>}
         {isRunning && overall?.eta_seconds != null && <Text size="sm" c="dimmed">About {formatDuration(overall.eta_seconds)} remaining</Text>}
         {status === 'INTERRUPTED' && <Text size="sm" c="dimmed">The local server restarted. Previously saved roles are in My jobs and search history.</Text>}
-        {batch?.sourceCoverage && <Text size="sm" c="dimmed">{batch.sourceCoverage}</Text>}
-        {batch?.failedStages?.length > 0 && <Text size="sm" c="orange">Incomplete stages: {batch.failedStages.join(', ')}</Text>}
-        {batch?.count > 0 && <Button w="fit-content" mt="sm" rightSection={<ArrowRight size={15} />} onClick={onReview}>Review saved roles</Button>}
+        {status === 'COMPLETED' && batch?.sourceCoverage && <Text size="sm" c="dimmed">{batch.sourceCoverage}</Text>}
+        {(batch?.count > 0 || batch?.reviewCount > 0) && <Button w="fit-content" mt="sm" rightSection={<ArrowRight size={15} />} onClick={onReview}>Review saved {batch.reviewCount ? 'postings' : 'roles'}</Button>}
       </div>
       {stages.length > 0 && <ol className="run-timeline" aria-label="Search stages">
         {stages.map(stage => {
           const active = stage.status === 'running' && isRunning;
           const state = active ? 'Running' : stage.status === 'complete' ? 'Done' : stage.status === 'running' ? 'Incomplete' : stage.status === 'pending' && !isRunning ? 'Not started' : stage.status || 'Queued';
           return <li key={stage.key} data-state={active ? 'active' : stage.status} aria-current={active ? 'step' : undefined}>
-            <span className="stage-marker" aria-hidden="true">{stage.status === 'complete' && <Check size={12} strokeWidth={3} />}</span>
-            <div className="stage-copy"><strong>{stageNames[stage.key] || stage.label}</strong><small>{state}</small></div>
-            <span className="stage-count">{stage.total != null ? `${stage.done || 0} / ${stage.total}` : stage.done ? `${stage.done} events` : ''}
+            <span className="stage-marker" aria-hidden="true">
+              {stage.status === 'complete' && <Check size={12} strokeWidth={3} />}
+              {stage.status === 'failed' && <X size={12} strokeWidth={3} />}
+              {['partial', 'skipped'].includes(stage.status) && <Minus size={12} />}
+            </span>
+            <div className="stage-copy"><strong>{stageNames[stage.key] || stage.label}</strong><small>{state}{stage.note ? ` · ${stage.note}` : ''}</small></div>
+            <span className="stage-count">{stage.status === 'skipped' ? '' : stage.total != null ? `${stage.done || 0} / ${stage.total}` : stage.done ? `${stage.done} events` : ''}
               {active && (stage.eta_seconds != null || (stage.key === 'agent' && stage.elapsed_seconds != null)) &&
                 <small>{stage.eta_seconds != null ? `${formatDuration(stage.eta_seconds)} left` : `${formatDuration(stage.elapsed_seconds)} elapsed`}</small>}
             </span>
@@ -246,7 +261,7 @@ function SearchActivity({ titleRef, progress, isRunning, status, batch, onReview
     {stats && <dl className="run-totals" aria-label="Discovery run totals">
       {[
         ['Target', stats.requested_total ?? 'Open', `Up to ${stats.request_limit_per_source ?? '—'} per source`],
-        ['Inspected', stats.inspected_count], ['Unique', stats.unique_count], ['Verified', stats.verified_count],
+        ['Inspected', stats.inspected_count], ['Unique retained', stats.unique_count], ['Verified', stats.verified_count],
         ['Saved eligible', stats.saved_count ?? batch.count], ['Duration', formatDuration(stats.duration_seconds), formatUsage(stats.usage_metadata)],
       ].map(([label, value, detail]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd>{detail && <small>{detail}</small>}</div>)}
     </dl>}

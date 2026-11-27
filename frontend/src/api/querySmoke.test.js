@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { MantineProvider } from '@mantine/core';
 import { createServer } from 'vite';
 import { apiQueryKey, createQueryClient } from './queryClient.js';
 import { requestJson } from '../utils/apiRequest.js';
@@ -74,6 +75,14 @@ test('isolated paging and preset CRUD', async (t) => {
     const { default: App } = await vite.ssrLoadModule('/src/App.jsx');
     const html = renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(App)));
     assert(html.includes('My jobs'));
+    const { default: ExploreView } = await vite.ssrLoadModule('/src/views/ExploreView.jsx');
+    const renderComparison = (props) => renderToStaticMarkup(React.createElement(MantineProvider, null,
+      React.createElement(ExploreView, { step: 'deduped', countries: [], dedupedJobs: [], ...props })));
+    assert.match(renderComparison({ repostMatchingEngine: 'off' }), /Exact comparison/);
+    assert.match(renderComparison({
+      repostMatchingEngine: 'codex',
+      dedupedMeta: { fuzzy: true, repost_warning: 'Codex matching unavailable. Exact results shown.' },
+    }), /Codex matching unavailable. Exact results shown./);
   } finally {
     if (originalWindow === undefined) delete globalThis.window; else globalThis.window = originalWindow;
     if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage); else delete globalThis.localStorage;

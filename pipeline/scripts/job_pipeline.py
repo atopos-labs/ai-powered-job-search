@@ -44,6 +44,7 @@ import urllib.request
 from typing import Any, Iterable
 
 from contextlib import contextmanager
+from contextvars import ContextVar, copy_context
 from collections.abc import Callable, Iterator
 
 
@@ -297,11 +298,118 @@ def fetch_json(url: str, retries: int = 2) -> tuple[Any | None, str | None, str 
         return None, final_url, f"INVALID_JSON:{type(exc).__name__}"
 
 
+_ANALYSIS_SETTINGS: ContextVar[dict[str, str] | None] = ContextVar("analysis_settings", default=None)
+_ANALYSIS_NOTIFY: ContextVar[Callable[[str], None] | None] = ContextVar("analysis_notify", default=None)
+_ANALYSIS_CACHE: ContextVar[dict[str, dict[str, Any]] | None] = ContextVar("analysis_cache", default=None)
+_ANALYSIS_CANCELLED: ContextVar[Callable[[], bool] | None] = ContextVar("analysis_cancelled", default=None)
+_ANALYSIS_FAILURE: ContextVar[tuple[str, str | None, str | None] | None] = ContextVar("analysis_failure", default=None)
+CLI_ANALYSIS_PROVIDERS = {"gemini", "codex"}
+
+
+@contextmanager
+def analysis_settings(
+    settings: dict[str, str], *, notify: Callable[[str], None] | None = None,
+    cancelled: Callable[[], bool] | None = None,
+) -> Iterator[None]:
+    token = _ANALYSIS_SETTINGS.set(settings.copy())
+    notify_token = _ANALYSIS_NOTIFY.set(notify)
+    cache_token = _ANALYSIS_CACHE.set({})
+    cancelled_token = _ANALYSIS_CANCELLED.set(cancelled)
+    failure_token = _ANALYSIS_FAILURE.set(None)
+    try:
+        yield
+    finally:
+        _ANALYSIS_FAILURE.reset(failure_token)
+        _ANALYSIS_CANCELLED.reset(cancelled_token)
+        _ANALYSIS_CACHE.reset(cache_token)
+        _ANALYSIS_NOTIFY.reset(notify_token)
+        _ANALYSIS_SETTINGS.reset(token)
+
+
+def analysis_provider() -> str:
+    settings = _ANALYSIS_SETTINGS.get()
+    value = (settings if settings is not None else os.environ).get("JOB_SEARCH_ANALYSIS_PROVIDER", "")
+    provider = (value or "jev").strip().lower()
+    return provider if provider in CLI_ANALYSIS_PROVIDERS | {"jev", "off"} else "off"
+
+
+def jev_enabled() -> bool:
+    return analysis_provider() == "jev" and bool(os.environ.get("TYPESAFE_API_KEY"))
+
+
+def cli_posting_verdicts(
+    postings: list[dict[str, Any]], *, profile: dict | None, want: tuple[str, ...],
+) -> list[dict[str, Any]]:
+    if not postings:
+        return []
+    provider = analysis_provider()
+    if provider not in CLI_ANALYSIS_PROVIDERS:
+        return [{} for _ in postings]
+    settings = _ANALYSIS_SETTINGS.get()
+    settings = os.environ if settings is None else settings
+    cancelled = _ANALYSIS_CANCELLED.get()
+    if cancelled is not None and cancelled():
+        return [{} for _ in postings]
+    cache = _ANALYSIS_CACHE.get()
+    if cache is None:
+        cache = {}
+        _ANALYSIS_CACHE.set(cache)
+    import hashlib
+    connection = (provider, settings.get("JOB_SEARCH_ANALYSIS_MODEL"), settings.get("JOB_SEARCH_ANALYSIS_EXECUTABLE"))
+    scope = [*connection, profile, want]
+    scope_key = json.dumps(scope, sort_keys=True, default=str).encode()
+    keys = [
+        hashlib.sha256(scope_key + json.dumps(posting, sort_keys=True, default=str).encode()).hexdigest()
+        for posting in postings
+    ]
+    pending = {key: posting for key, posting in zip(keys, postings) if key not in cache}
+    if not pending:
+        return [cache[key] for key in keys]
+    if _ANALYSIS_FAILURE.get() == connection:
+        return [cache.get(key, {}) for key in keys]
+    failure = None
+    try:
+        try:
+            from . import cli_job_analysis
+        except ImportError:
+            import cli_job_analysis
+        cancellation_options = {"cancelled": cancelled} if cancelled is not None else {}
+        verdicts = cli_job_analysis.analyze_postings(
+            list(pending.values()), provider=provider, profile=profile, want=want,
+            model=settings.get("JOB_SEARCH_ANALYSIS_MODEL") or None,
+            executable=settings.get("JOB_SEARCH_ANALYSIS_EXECUTABLE") or None,
+            timeout_seconds=float(settings.get("JOB_SEARCH_ANALYSIS_TIMEOUT_SECONDS") or 90),
+            **cancellation_options,
+        )
+        failure = cli_job_analysis.analysis_failure()
+        if len(verdicts) != len(pending) or not all(isinstance(row, dict) for row in verdicts):
+            raise ValueError("Analysis response does not align with the posting batch")
+    except Exception:
+        verdicts = [{} for _ in pending]
+        failure = "cli_failed"
+    missing = sum(any(kind not in row for kind in want) for row in verdicts)
+    if failure and missing:
+        _ANALYSIS_FAILURE.set(connection)
+    status = "DEGRADED" if missing else "COMPLETE"
+    marker = f"[ANALYSIS] provider={provider} status={status} missing={missing} total={len(pending)}"
+    if failure and missing:
+        marker += f" reason={failure}"
+    notify = _ANALYSIS_NOTIFY.get()
+    if notify is None:
+        print(marker, flush=True)
+    else:
+        notify(marker)
+    results = dict(zip(pending, verdicts))
+    resolved = [cache[key] if key in cache else results[key] for key in keys]
+    cache.update(results)
+    return resolved
+
+
 def classify_job_family(title: str, description: str, *, precomputed_verdicts: dict[str, Any] | None = None) -> str:
     """Jev-decided job family. Without Jev the family is UNKNOWN (fail-closed)."""
     if precomputed_verdicts is not None:
         return precomputed_verdicts.get("family") or "UNKNOWN"
-    if os.environ.get("TYPESAFE_API_KEY"):
+    if jev_enabled() or analysis_provider() in CLI_ANALYSIS_PROVIDERS:
         family = classify_family_jev(title, description)
         if family:
             return family
@@ -420,7 +528,32 @@ def _jev_cache_touch() -> None:
 
 
 _JEV_API_URL = "https://api.typesafe.ai/v1/systemone"
-_JEV_MODEL = "jev-latest"
+_DEFAULT_JEV_MODEL = "jev-latest"
+
+
+def _jev_model(override: str | None = None) -> str:
+    settings = _ANALYSIS_SETTINGS.get()
+    settings = os.environ if settings is None else settings
+    configured = settings.get("JOB_SEARCH_ANALYSIS_MODEL") if analysis_provider() == "jev" else None
+    return (override or configured or "").strip() or _DEFAULT_JEV_MODEL
+
+
+def _jev_model_cache_key(key: str, model: str) -> str:
+    # Earlier cache entries were always produced with jev-latest.
+    if model == _DEFAULT_JEV_MODEL:
+        return key
+    import hashlib
+    return "model:" + hashlib.sha256(json.dumps([model, key]).encode("utf-8")).hexdigest()
+
+
+def _jev_candidate_profile(profile: dict | None) -> dict:
+    if profile is not None:
+        return profile
+    from candidate_config import load_candidate_profile
+    try:
+        return load_candidate_profile()
+    except (OSError, ValueError):
+        return {"candidate": {}}
 
 _SENIORITY_CRITERIA = {
     "SDE_I": "Requires less than 2 years of experience; if years are unstated, use explicit SDE I / Engineer I, junior, graduate, or entry-level titles.",
@@ -573,7 +706,7 @@ def _jev_post(payload: dict[str, Any], api_key: str, timeout_seconds: float) -> 
         return None
 
 
-def _jev_cache_keys(title: str, description: str = "", location: str | None = None, guidance: str | None = None, country_code: str | None = None, comp_text: str | None = None, apply_url: str | None = None, page_text: str | None = None, policy_text: str | None = None) -> dict[str, tuple[dict, str]]:
+def _jev_cache_keys(title: str, description: str = "", location: str | None = None, guidance: str | None = None, country_code: str | None = None, comp_text: str | None = None, apply_url: str | None = None, page_text: str | None = None, policy_text: str | None = None, *, model: str, profile: dict) -> dict[str, tuple[dict, str]]:
     """Map each verdict kind to its (store, key). Single source of truth for cache lookups."""
     import hashlib as _hl
     _t = title.strip().lower()
@@ -588,7 +721,7 @@ def _jev_cache_keys(title: str, description: str = "", location: str | None = No
     _pkey = f"{gkey}|{_hl.sha256(((policy_text or '')[:300]).encode('utf-8')).hexdigest()[:12]}"
     _urlkey = (_hl.sha256(f"{(apply_url or '').strip().lower()}|{(page_text or '')[:400].strip().lower()}".encode("utf-8")).hexdigest()[:24])
     _ckey = f"{skey}|{_hl.sha256(((comp_text or '')[:300]).encode('utf-8')).hexdigest()[:12]}"
-    return {
+    keys = {
         "seniority": (_JEV_SENIORITY_CACHE, f"yoe-bands-v2|{skey}"), "fit": (_JEV_FIT_CACHE, fkey),
         "engagement": (_JEV_ENGAGEMENT_CACHE, ekey), "blocks": (_JEV_BLOCKS_CACHE, skey),
         "family": (_JEV_FAMILY_CACHE, skey), "geo": (_JEV_GEO_CACHE, _pkey),
@@ -599,6 +732,12 @@ def _jev_cache_keys(title: str, description: str = "", location: str | None = No
         "page_status": (_JEV_LINK_CACHE, _urlkey + "|page"),
         "comp": (_JEV_COMP_CACHE, _ckey),
         "country": (_JEV_MISC_CACHE, ckey + "|country"), "guidance": (_JEV_MISC_CACHE, ckey + "|guidance"),
+    }
+    candidate_context = json.dumps(profile.get("candidate", {}), sort_keys=True)
+    context_key = _hl.sha256(candidate_context.encode()).hexdigest()[:16]
+    return {
+        kind: (store, _jev_model_cache_key(f"{key}|candidate:{context_key}", model))
+        for kind, (store, key) in keys.items()
     }
 
 
@@ -625,22 +764,26 @@ def jev_verdicts(
     HTTP call no matter how many verdicts are needed. Returns the verdicts
     that are available (cached or freshly answered).
     """
-    import hashlib as _hl
+    provider = analysis_provider()
+    if provider == "off":
+        return {}
+    if provider in CLI_ANALYSIS_PROVIDERS:
+        return cli_posting_verdicts([{
+            "title": title, "description": description, "location": location,
+            "source_name": source_name, "company": company, "country_code": country_code,
+            "guidance": guidance, "comp_text": comp_text or description, "apply_url": apply_url,
+            "page_text": page_text, "policy_text": policy_text,
+        }], profile=profile, want=want)[0]
     _jev_cache_load()
-    if profile is None:
-        from candidate_config import load_candidate_profile
-        try: profile = load_candidate_profile()
-        except (OSError, ValueError): profile = {"candidate": {}}
-    candidate_context = json.dumps(profile.get("candidate", {}), sort_keys=True)
-    context_key = _hl.sha256(candidate_context.encode()).hexdigest()[:16]
+    profile = _jev_candidate_profile(profile)
+    model = _jev_model()
     api_key = os.environ.get("TYPESAFE_API_KEY")
     out: dict[str, Any] = {}
     if not api_key:
         return out
     if not (comp_text or "").strip():
         comp_text = description
-    _cache_of = _jev_cache_keys(title, description, location, guidance, country_code, comp_text, apply_url, page_text)
-    _cache_of = {kind: (store, key + "|candidate:" + context_key) for kind, (store, key) in _cache_of.items()}
+    _cache_of = _jev_cache_keys(title, description, location, guidance, country_code, comp_text, apply_url, page_text, model=model, profile=profile)
     for kind in want:
         store, key = _cache_of[kind]
         if key in store:
@@ -753,7 +896,7 @@ def jev_verdicts(
         state_text += f"Company hiring policy:\n{str(policy_text).strip()[:800]}\n"
     if ("link" in missing or "page_status" in missing) and apply_url:
         state_text += f"Application URL: {apply_url.strip()}\n"
-    answers = _jev_post({"model": _JEV_MODEL, "state": state_text, "questions": questions}, api_key, timeout_seconds)
+    answers = _jev_post({"model": model, "state": state_text, "questions": questions}, api_key, timeout_seconds)
     if not answers:
         return out
 
@@ -912,10 +1055,11 @@ def preclassify_roles_jev(
     wanted verdicts are already cached (memory or 48h disk cache) are skipped.
     """
     import concurrent.futures as _cf
-    import os as _os2
-    if not _os2.environ.get("TYPESAFE_API_KEY") or not items:
+    if not jev_enabled() or not items:
         return
     _jev_cache_load()
+    profile = _jev_candidate_profile(profile)
+    model = _jev_model()
     pending: list[tuple] = []
     seen: set[tuple[str, str, str]] = set()
     for item in items:
@@ -928,7 +1072,7 @@ def preclassify_roles_jev(
         if dedupe in seen:
             continue
         seen.add(dedupe)
-        _keys = _jev_cache_keys(title, desc, loc, guidance, country_code, comp or desc)
+        _keys = _jev_cache_keys(title, desc, loc, guidance, country_code, comp or desc, model=model, profile=profile)
         if any(kind in want and _keys[kind][1] not in _keys[kind][0] for kind in want):
             pending.append((title, desc, loc, src, comp))
     if not pending:
@@ -936,7 +1080,7 @@ def preclassify_roles_jev(
     print(f"[JEV] Unified verdicts for {len(pending)} roles (workers={max_workers}, 1 call/role)...", flush=True)
     with _cf.ThreadPoolExecutor(max_workers=max_workers) as ex:
         futs = [
-            ex.submit(jev_verdicts, title, desc, location=loc, source_name=src, profile=profile, want=want, timeout_seconds=timeout_seconds, country_code=country_code, guidance=guidance, comp_text=(comp or desc))
+            ex.submit(copy_context().run, jev_verdicts, title, desc, location=loc, source_name=src, profile=profile, want=want, timeout_seconds=timeout_seconds, country_code=country_code, guidance=guidance, comp_text=(comp or desc))
             for title, desc, loc, src, comp in pending
         ]
         done, not_done = _cf.wait(futs, timeout=min(180, timeout_seconds * 4))
@@ -958,7 +1102,7 @@ def classify_level(
     """
     if precomputed_verdicts is not None:
         return precomputed_verdicts.get("seniority") or "UNKNOWN"
-    if use_jev and os.environ.get("TYPESAFE_API_KEY"):
+    if use_jev and (jev_enabled() or analysis_provider() in CLI_ANALYSIS_PROVIDERS):
         jev_choice = classify_level_jev(title, description)
         if jev_choice:
             return jev_choice
@@ -991,7 +1135,7 @@ def evaluate_eligibility(
             barriers = {}
     if not isinstance(barriers, dict):
         barriers = {}
-    reason = str(barriers.get("reason", "Jev: no posting barrier stated."))
+    reason = str(barriers.get("reason", "Posting barriers could not be determined."))
     reasons: list[str] = []
     gate_evidence: list[dict[str, Any]] = []
 
@@ -1011,6 +1155,15 @@ def evaluate_eligibility(
     aliases = {"united kingdom": "UK", "gb": "UK", "canada": "CA", "germany": "DE", "netherlands": "NL", "ireland": "IE", "australia": "AU", "india": "IN"}
     residence = aliases.get(str(residence).lower(), str(residence).upper())
     location = _fail("candidate_location", "LOCAL_CANDIDATE_REQUIRED") if barriers.get("location") is True and residence != country_code else "PASS"
+    if analysis_provider() != "jev":
+        if not isinstance(barriers.get("work"), bool) and authorized is not True:
+            work = _fail("work_authorization", "WORK_RIGHTS_REQUIREMENTS_UNVERIFIED")
+        if not isinstance(barriers.get("visa"), bool) and authorized is not True and visa == "PASS":
+            visa = _fail("visa_sponsorship", "VISA_RESTRICTIONS_UNVERIFIED")
+        if not isinstance(barriers.get("clearance"), bool):
+            clearance = _fail("clearance_or_nationality", "CLEARANCE_REQUIREMENTS_UNVERIFIED")
+        if not isinstance(barriers.get("location"), bool) and residence != country_code:
+            location = _fail("candidate_location", "LOCATION_REQUIREMENTS_UNVERIFIED")
     targets = (profile or {}).get("candidate", {}).get("employment", {}).get("target_levels") or list(TARGET_LEVELS)
     target_levels = {normalize_level(item) for item in targets}
     if "ALL" in targets: target_levels = TARGET_LEVELS
@@ -1114,7 +1267,7 @@ def assess_sponsorship(
         offshore_status = "DENIED"
         offshore_reason = (signals.get("offshore_signal") or {}).get("reason", "")
         if offshore_reason:
-            evidence_items.append(evidence("exact_job_posting", posting_url, checked_at, "Jev flags a local-candidate restriction; verify against the posting.", offshore_reason, "offshore_hiring"))
+            evidence_items.append(evidence("exact_job_posting", posting_url, checked_at, "Posting analysis flags a local-candidate restriction.", offshore_reason, "offshore_hiring"))
     elif offshore_choice == "ACCEPTS":
         offshore_status = "ACCEPTS"
     else:
@@ -1122,10 +1275,10 @@ def assess_sponsorship(
 
     if relocation_choice == "NOT_PROVIDED":
         relocation_status = "NOT_PROVIDED"
-        evidence_items.append(evidence("exact_job_posting", posting_url, checked_at, "Jev: posting does not provide relocation assistance; this does not by itself deny visa sponsorship.", (signals.get("relocation_signal") or {}).get("reason", ""), "relocation_assistance"))
+        evidence_items.append(evidence("exact_job_posting", posting_url, checked_at, "Posting states that relocation assistance is unavailable.", (signals.get("relocation_signal") or {}).get("reason", ""), "relocation_assistance"))
     elif relocation_choice == "PROVIDED":
         relocation_status = "PROVIDED"
-        evidence_items.append(evidence("exact_job_posting", posting_url, checked_at, "Jev: posting offers relocation assistance.", (signals.get("relocation_signal") or {}).get("reason", ""), "relocation_assistance"))
+        evidence_items.append(evidence("exact_job_posting", posting_url, checked_at, "Posting offers relocation assistance.", (signals.get("relocation_signal") or {}).get("reason", ""), "relocation_assistance"))
     else:
         relocation_status = "UNKNOWN"
 
@@ -1203,7 +1356,7 @@ def score_record(
     if jev_fit is not None:
         role_score, jev_reason = jev_fit
     else:
-        role_score, jev_reason = 0, "Jev unavailable: no role-fit evidence."
+        role_score, jev_reason = 0, "Role-fit analysis unavailable."
     family = record["job_family"]
     if family not in TARGET_FAMILIES:
         role_score = 0
@@ -1262,11 +1415,18 @@ def make_record(
     posted_at: str | None = None,
     salary: dict[str, Any] | None = None,
     precomputed_verdicts: dict[str, Any] | None = None,
+    analysis_unverified: bool = False,
 ) -> dict[str, Any]:
     checked_at = iso_now()
     # One unified Jev call warms every verdict the construction below needs;
     # classify/evaluate/score then hit cache. Jev decides, keywords don't.
-    if precomputed_verdicts is None and os.environ.get("TYPESAFE_API_KEY"):
+    if precomputed_verdicts is None and analysis_provider() in CLI_ANALYSIS_PROVIDERS:
+        precomputed_verdicts = cli_posting_verdicts([{
+            "title": title, "description": description, "location": location, "company": company,
+            "country_code": country_code, "apply_url": apply_url, "source_name": source_name,
+        }], profile=profile, want=("seniority", "blocks", "family", "visa_signal", "offshore_signal", "relocation_signal", "fit"))[0]
+        analysis_unverified = not {"seniority", "blocks", "family", "fit"}.issubset(precomputed_verdicts)
+    elif precomputed_verdicts is None and jev_enabled():
         try:
             jev_verdicts(title, description, want=("seniority", "blocks", "family", "visa_signal", "offshore_signal", "relocation_signal", "fit"))
         except Exception:
@@ -1282,6 +1442,9 @@ def make_record(
         sponsor_source, capability_source_type, title=title,
         precomputed_verdicts=precomputed_verdicts,
     )
+    if analysis_unverified:
+        eligibility["overall"] = "FAIL"
+        eligibility["reasons"].append("POSTING_ANALYSIS_UNVERIFIED")
     hard_disqualifiers = list(eligibility["reasons"])
     from workspace_runtime import authorization_context
     authorized, needs_sponsor = authorization_context(profile, country_code)
@@ -1356,6 +1519,13 @@ def load_registry(path: Path) -> dict[str, Any]:
 
 
 def merge_into_registry(registry: dict[str, Any], record: dict[str, Any]) -> dict[str, Any]:
+    existing = (registry.get("records") or {}).get(record["canonical_key"])
+    if (
+        existing and existing.get("application_eligible") is True
+        and "POSTING_ANALYSIS_UNVERIFIED" in (record.get("hard_disqualifiers") or [])
+        and record.get("posting_status") not in {"CLOSED", "EXPIRED", "RESTRICTED"}
+    ):
+        return existing
     return merge_record(registry, record, updated_at=iso_now())
 
 
@@ -1397,7 +1567,12 @@ def _pair_key(key_a: str, key_b: str) -> str:
     return "pair|" + _hl.sha256(f"{first}||{second}".encode("utf-8")).hexdigest()[:24]
 
 
-def same_role_jev(rec_a: dict[str, Any], rec_b: dict[str, Any], timeout_seconds: float = 8.0) -> str | None:
+class _RepostProviderUnavailable(Exception):
+    pass
+
+
+def same_role_jev(rec_a: dict[str, Any], rec_b: dict[str, Any], timeout_seconds: float = 8.0, *,
+                  model: str | None = None, raise_on_unavailable: bool = False) -> str | None:
     """Pair verdict SAME_ROLE/DIFFERENT_ROLE, cached order-independently (disk-persisted)."""
 
     def _brief(rec: dict[str, Any]) -> str:
@@ -1407,15 +1582,19 @@ def same_role_jev(rec_a: dict[str, Any], rec_b: dict[str, Any], timeout_seconds:
             f"Req: {rec.get('requisition_id', '')}\n{(rec.get('description_text') or '')[:800]}"
         )
 
-    _jev_cache_load()
     api_key = os.environ.get("TYPESAFE_API_KEY")
     if not api_key:
         return None
+    model = _jev_model(model)
+    _jev_cache_load()
     pkey = _pair_key(rec_a.get("canonical_key") or rec_a.get("job_id", ""), rec_b.get("canonical_key") or rec_b.get("job_id", ""))
+    pkey = _jev_model_cache_key(pkey, model)
     if pkey in _JEV_MISC_CACHE:
         return _JEV_MISC_CACHE[pkey]
     state = f"Posting A:\n{_brief(rec_a)}\n\nPosting B:\n{_brief(rec_b)}\n"
-    answers = _jev_post({"model": _JEV_MODEL, "state": state, "questions": {"same_role": {"type": "choice", "instructions": "Are these two postings the same role, allowing for reposts with reworded titles or new requisition IDs?", "criteria": _SAME_ROLE_CRITERIA}}}, api_key, timeout_seconds)
+    answers = _jev_post({"model": model, "state": state, "questions": {"same_role": {"type": "choice", "instructions": "Are these two postings the same role, allowing for reposts with reworded titles or new requisition IDs?", "criteria": _SAME_ROLE_CRITERIA}}}, api_key, timeout_seconds)
+    if answers is None and raise_on_unavailable:
+        raise _RepostProviderUnavailable
     choice = (answers or {}).get("same_role", {}).get("choice")
     if choice in _SAME_ROLE_CRITERIA:
         _JEV_MISC_CACHE[pkey] = choice
@@ -1425,26 +1604,52 @@ def same_role_jev(rec_a: dict[str, Any], rec_b: dict[str, Any], timeout_seconds:
 
 
 _SKIP_FUZZY_EMPLOYERS = {"?", "unknown", "unknowncompany"}
+_REPOST_FAILURE_MESSAGES = {
+    "cli_not_found": "The selected CLI could not be found.",
+    "unsupported_client": "The selected CLI cannot compare postings.",
+    "authentication_failed": "Sign in to the selected CLI before comparing reposts.",
+    "timeout": "The provider timed out.",
+    "invalid_response": "The provider returned an unusable comparison.",
+}
 
 
-def cluster_repost_keys(entries: dict[str, dict[str, Any]], *, max_calls: int = 200, timeout_seconds: float = 8.0) -> dict[str, list[str]]:
+def cluster_repost_keys(entries: dict[str, dict[str, Any]], *, max_calls: int = 200,
+                        timeout_seconds: float | None = None, repost_provider: str | None = None,
+                        repost_model: str | None = None, repost_executable: str | None = None,
+                        on_warning: Callable[[str], None] | None = None) -> dict[str, list[str]]:
     """Greedy single-pass clustering of canonical keys by employer.
 
     Each key is compared only against existing cluster representatives
-    (newest-first), capped at max_calls HTTP verdicts; past the cap keys stay
-    separate, so output is never lost. Pair verdicts are disk-cached, making
-    repeat builds free. Returns {rep_key: [member_keys]}.
+    (newest-first), capped at max_calls comparisons. Past the cap, keys stay
+    separate. Pair verdicts are disk-cached. Returns {rep_key: [member_keys]}.
     """
-    import os as _os
-    if not _os.environ.get("TYPESAFE_API_KEY"):
+    provider = repost_provider if repost_provider is not None else ("jev" if jev_enabled() else "off")
+    if provider not in CLI_ANALYSIS_PROVIDERS | {"jev"}:
         return {key: [key] for key in entries}
     groups: dict[str, list[str]] = {}
     for key, entry in entries.items():
         record = entry.get("record", {}) if isinstance(entry, dict) else {}
         employer = (record.get("canonical_employer_key") or normalize_entity_name(record.get("company")) or "?").lower()
         groups.setdefault(employer, []).append(key)
+    if not any(len(keys) > 1 for employer, keys in groups.items() if employer not in _SKIP_FUZZY_EMPLOYERS):
+        return {key: [key] for key in entries}
+    use_cli = provider in CLI_ANALYSIS_PROVIDERS
+    if use_cli:
+        try:
+            from . import cli_job_analysis
+        except ImportError:
+            import cli_job_analysis
+    elif not os.environ.get("TYPESAFE_API_KEY"):
+        if on_warning:
+            on_warning("Repost matching needs a Typesafe API key. Only exact matches are shown.")
+        return {key: [key] for key in entries}
+
+    deadline = time.monotonic() + 45
+    if timeout_seconds is None:
+        timeout_seconds = 20.0 if use_cli else 8.0
     clusters: dict[str, list[str]] = {}
     calls = 0
+    stop_reason = ""
     for employer, keys in groups.items():
         if employer in _SKIP_FUZZY_EMPLOYERS or len(keys) < 2:
             for key in keys:
@@ -1455,33 +1660,58 @@ def cluster_repost_keys(entries: dict[str, dict[str, Any]], *, max_calls: int = 
         for key in keys:
             placed = None
             for rep in reps:
+                if stop_reason:
+                    break
                 if calls >= max_calls:
+                    stop_reason = "Repost matching reached the comparison limit."
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    stop_reason = "Repost matching reached the time limit."
                     break
                 calls += 1
                 try:
-                    verdict = same_role_jev(entries[key]["record"], entries[rep]["record"], timeout_seconds)
+                    first, second = entries[key]["record"], entries[rep]["record"]
+                    if use_cli:
+                        verdict = cli_job_analysis.compare_repost_pair(
+                            first, second, provider=provider, model=repost_model, executable=repost_executable,
+                            timeout_seconds=min(timeout_seconds, remaining),
+                        )
+                        failure = cli_job_analysis.analysis_failure()
+                        if failure:
+                            stop_reason = _REPOST_FAILURE_MESSAGES.get(failure, "The selected provider could not compare postings.")
+                    else:
+                        verdict = same_role_jev(first, second, min(timeout_seconds, remaining), model=repost_model, raise_on_unavailable=True)
                 except Exception:
                     verdict = None
+                    stop_reason = "The selected provider could not compare postings."
                 if verdict == "SAME_ROLE":
                     placed = rep
                     break
             if placed is None:
-                if calls >= max_calls:
-                    clusters[key] = [key]
-                else:
+                if not stop_reason:
                     reps.append(key)
-                    clusters[key] = [key]
+                clusters[key] = [key]
             else:
                 clusters[placed].append(key)
-    jev_cache_save()
+    if not use_cli:
+        jev_cache_save()
+    if stop_reason and on_warning:
+        on_warning(f"{stop_reason} Some reposts may still appear separately.")
     return clusters
 
 
-def _merge_repost_clusters(merged: dict[str, dict], newest_key: str, max_calls: int = 200) -> dict[str, dict]:
+def _merge_repost_clusters(merged: dict[str, dict], newest_key: str, max_calls: int = 200, *,
+                           repost_provider: str | None = None, repost_model: str | None = None,
+                           repost_executable: str | None = None,
+                           on_warning: Callable[[str], None] | None = None) -> dict[str, dict]:
     """Collapse fuzzy repost clusters: newest record wins, histories concatenate,
     runs_seen unions, merged member keys are preserved. Nothing is deleted —
     every member key stays listed on its representative."""
-    clusters = cluster_repost_keys(merged, max_calls=max_calls)
+    clusters = cluster_repost_keys(
+        merged, max_calls=max_calls, repost_provider=repost_provider, repost_model=repost_model,
+        repost_executable=repost_executable, on_warning=on_warning,
+    )
     collapsed: dict[str, dict] = {}
     for rep_key, members in clusters.items():
         if len(members) == 1:
@@ -1512,7 +1742,9 @@ def _merge_repost_clusters(merged: dict[str, dict], newest_key: str, max_calls: 
     return collapsed
 
 
-def build_deduped_view(country_slug: str, jobs_dir: Path, *, fuzzy: bool = False, max_fuzzy_calls: int = 200) -> dict:
+def build_deduped_view(country_slug: str, jobs_dir: Path, *, fuzzy: bool = False, max_fuzzy_calls: int = 200,
+                       repost_provider: str | None = None, repost_model: str | None = None,
+                       repost_executable: str | None = None) -> dict:
     """Merge ALL dated batches for a country slug, newest record wins per canonical_key.
 
     Returns {"batches": [batch_keys oldest->newest], "newest": key, "records": {key: merged_entry}}.
@@ -1520,11 +1752,12 @@ def build_deduped_view(country_slug: str, jobs_dir: Path, *, fuzzy: bool = False
     history [(run, posting_status, sponsorship_status, fit_score, eligible)], and delta label.
     Delta labels: NEW, CARRIED, RESCORED, REOPENED, REPOSTED, CLOSED, DROPPED_FROM_LATEST.
 
-    With fuzzy=True, a Jev pair-verdict pass additionally collapses reposts
+    With fuzzy=True, a provider pair-verdict pass additionally collapses reposts
     (same role, new requisition ID) within one employer. Merged clusters keep
     the newest record, concatenate histories, union runs_seen, and list
     merged_keys; their delta becomes REPOSTED when the newest sighting is in
-    the latest batch. Pair verdicts are disk-cached, so repeat builds are free.
+    the latest batch. Pair verdicts are disk-cached. A partial comparison may
+    include a repost_warning alongside the records.
     """
     slug = country_slug.lower()
     files = sorted(jobs_dir.glob(f"{slug}_jobs_*.json"))
@@ -1579,8 +1812,12 @@ def build_deduped_view(country_slug: str, jobs_dir: Path, *, fuzzy: bool = False
                             newest_keys.add(k)
         except Exception:
             pass
+    repost_warnings: list[str] = []
     if fuzzy and len(merged) > 1:
-        merged = _merge_repost_clusters(merged, newest_key, max_calls=max_fuzzy_calls)
+        merged = _merge_repost_clusters(
+            merged, newest_key, max_calls=max_fuzzy_calls, repost_provider=repost_provider,
+            repost_model=repost_model, repost_executable=repost_executable, on_warning=repost_warnings.append,
+        )
     for key, e in merged.items():
         hist = e["history"]
         last = hist[-1]
@@ -1601,7 +1838,10 @@ def build_deduped_view(country_slug: str, jobs_dir: Path, *, fuzzy: bool = False
             e["delta"] = "RESCORED"
         else:
             e["delta"] = "CARRIED"
-    return {"batches": batch_keys, "newest": newest_key, "records": merged, "fuzzy": fuzzy}
+    result = {"batches": batch_keys, "newest": newest_key, "records": merged, "fuzzy": fuzzy}
+    if repost_warnings:
+        result["repost_warning"] = repost_warnings[0]
+    return result
 
 
 def registry_records(registry: dict[str, Any], country_code: str | None = None) -> list[dict[str, Any]]:

@@ -11,7 +11,6 @@ from __future__ import annotations
 from workspace_runtime import runtime_pipeline
 
 import datetime as dt
-import os
 import urllib.parse
 from pathlib import Path
 from typing import Any
@@ -58,7 +57,12 @@ def classify_link_quality(url: str, final_url: str | None = None) -> str:
     if not value:
         return "UNKNOWN"
     try:
-        verdict = jp.link_quality_jev(url or "", final_url)
+        if jp.analysis_provider() in jp.CLI_ANALYSIS_PROVIDERS:
+            verdict = jp.cli_posting_verdicts(
+                [{"apply_url": url, "final_url": final_url}], profile=None, want=("link",),
+            )[0].get("link")
+        else:
+            verdict = jp.link_quality_jev(url or "", final_url)
     except Exception:
         verdict = None
     return verdict if verdict in ("EXACT_REQUISITION", "GENERIC_CAREER_PAGE") else "UNKNOWN"
@@ -71,40 +75,80 @@ def audit_remote_url(url: str) -> dict[str, Any]:
     (capped) so gates can run on the full requisition instead of short
     aggregator snippets.
     """
+    return audit_remote_urls([url])[0]
+
+
+def _fetch_remote_audit(url: str) -> dict[str, Any]:
     checked_at = jp.iso_now()
     if not url or not urllib.parse.urlsplit(url).scheme:
-        return {"status": "UNVERIFIED", "link_quality": "UNKNOWN", "checked_at": checked_at, "final_url": url or "", "detail": "Missing or invalid application URL.", "page_text": ""}
+        return {"status": "UNVERIFIED", "checked_at": checked_at, "final_url": url or "", "detail": "Missing or invalid application URL.", "page_text": ""}
     body, final_url, error = jp.fetch_url(url, accept="text/html, application/json;q=0.9, */*;q=0.8", retries=0, timeout_seconds=15)
     final = jp.canonicalize_url(final_url or url)
-    quality = classify_link_quality(url, final)
     if error:
-        return {"status": "CLOSED" if error in {"HTTP_404", "HTTP_410"} else "CHECK_FAILED", "link_quality": quality, "checked_at": checked_at, "final_url": final, "detail": error, "page_text": ""}
+        return {"status": "CLOSED" if error in {"HTTP_404", "HTTP_410"} else "CHECK_FAILED", "checked_at": checked_at, "final_url": final, "detail": error, "page_text": ""}
     if body is None:
-        return {"status": "CHECK_FAILED", "link_quality": quality, "checked_at": checked_at, "final_url": final, "detail": "Empty audit response.", "page_text": ""}
+        return {"status": "CHECK_FAILED", "checked_at": checked_at, "final_url": final, "detail": "Empty audit response.", "page_text": ""}
     page_text = jp.strip_html(body.decode("utf-8", errors="replace"))[:30000]
+    return {"checked_at": checked_at, "final_url": final, "page_text": page_text}
+
+
+def audit_remote_urls(urls: list[str]) -> list[dict[str, Any]]:
+    provider = jp.analysis_provider()
+    if provider in jp.CLI_ANALYSIS_PROVIDERS:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            observations = list(pool.map(_fetch_remote_audit, urls))
+        candidates = [(index, url, row) for index, (url, row) in enumerate(zip(urls, observations)) if "status" not in row]
+        verdicts = jp.cli_posting_verdicts(
+            [{"apply_url": url, "final_url": row["final_url"], "page_text": row["page_text"]} for _, url, row in candidates],
+            profile=None, want=("link", "page_status"),
+        )
+        by_index = {index: verdict for (index, _, _), verdict in zip(candidates, verdicts)}
+        return [
+            _finish_remote_audit(url, row, by_index.get(index, {}))
+            for index, (url, row) in enumerate(zip(urls, observations))
+        ]
+    return [_finish_remote_audit(url, _fetch_remote_audit(url)) for url in urls]
+
+
+def _finish_remote_audit(url: str, observation: dict[str, Any], verdicts: dict[str, Any] | None = None) -> dict[str, Any]:
+    provider = jp.analysis_provider()
+    final = observation["final_url"]
+    page_text = observation["page_text"]
+    if provider == "jev" and url and urllib.parse.urlsplit(url).scheme:
+        quality = classify_link_quality(url, final)
+    else:
+        quality = (verdicts or {}).get("link", "UNKNOWN")
+    observation["link_quality"] = quality
+    if observation.get("status"):
+        return observation
+    page_verdict = (verdicts or {}).get("page_status")
+    checked_at = observation["checked_at"]
     if quality != "EXACT_REQUISITION":
-        return {"status": "UNVERIFIED", "link_quality": quality, "checked_at": checked_at, "final_url": final, "detail": "URL is not a stable exact requisition.", "page_text": page_text}
+        detail = "Posting analysis could not verify an exact requisition." if quality == "UNKNOWN" else "URL resolved to a generic careers page."
+        return {**observation, "status": "UNVERIFIED", "detail": detail, "analysis_unverified": provider != "jev" and quality == "UNKNOWN"}
     # Open vs closed is decided by Jev reading the page; without Jev a
     # fetched exact page counts as OPEN (HTTP errors already handled above).
-    try:
-        page_verdict = jp.page_status_jev(page_text, final)
-    except Exception:
-        page_verdict = None
+    if provider == "jev":
+        try:
+            page_verdict = jp.page_status_jev(page_text, final)
+        except Exception:
+            page_verdict = None
     if page_verdict == "CLOSED":
-        return {"status": "CLOSED", "link_quality": quality, "checked_at": checked_at, "final_url": final, "detail": "Jev: closed marker found on exact requisition.", "page_text": page_text}
-    if page_verdict is None and not os.environ.get("TYPESAFE_API_KEY"):
+        return {"status": "CLOSED", "link_quality": quality, "checked_at": checked_at, "final_url": final, "detail": "Posting analysis found a closure marker on the requisition.", "page_text": page_text}
+    if page_verdict is None and provider == "jev" and not jp.jev_enabled():
         return {"status": "OPEN", "link_quality": quality, "checked_at": checked_at, "final_url": final, "detail": "Exact requisition fetched successfully (Jev unavailable; openness assumed from HTTP 200).", "page_text": page_text}
     if page_verdict != "OPEN":
-        return {"status": "UNVERIFIED", "link_quality": quality, "checked_at": checked_at, "final_url": final, "detail": "Jev could not confirm the requisition is open.", "page_text": page_text}
+        return {**observation, "status": "UNVERIFIED", "detail": "Posting analysis could not confirm the requisition is open.", "analysis_unverified": provider != "jev"}
     return {"status": "OPEN", "link_quality": quality, "checked_at": checked_at, "final_url": final, "detail": "Exact requisition fetched successfully.", "page_text": page_text}
 
 
-def evaluate_geo_eligibility(*, description: str, location_str: str | None, posting_url: str, checked_at: str, company_global_policy: str | dict[str, str] | None = None, profile: dict[str, Any] | None = None) -> dict[str, Any]:
+def evaluate_geo_eligibility(*, description: str, location_str: str | None, posting_url: str, checked_at: str, company_global_policy: str | dict[str, str] | None = None, profile: dict[str, Any] | None = None, precomputed_verdicts: dict[str, Any] | None = None) -> dict[str, Any]:
     """Jev-decided configured-residence compatibility. Without Jev the verdict is UNKNOWN (fail-closed)."""
     policy_text = company_global_policy.get("text", "") if isinstance(company_global_policy, dict) else (company_global_policy or "")
     policy_url = company_global_policy.get("url", posting_url) if isinstance(company_global_policy, dict) else posting_url
     try:
-        verdict = jp.geo_verdict_jev(description and f"{location_str or ''}\n{description}" or "", description or "", location_str, policy_text or None, profile=profile) or {}
+        verdict = (precomputed_verdicts.get("geo") if precomputed_verdicts is not None else jp.geo_verdict_jev(description and f"{location_str or ''}\n{description}" or "", description or "", location_str, policy_text or None, profile=profile)) or {}
     except Exception:
         verdict = {}
     status = verdict.get("status", "UNKNOWN") if isinstance(verdict, dict) else "UNKNOWN"
@@ -121,12 +165,12 @@ def evaluate_geo_eligibility(*, description: str, location_str: str | None, post
         status = "UNKNOWN"
     summaries = {
         "RESIDENCE_CONFIRMED": "Exact role includes the configured residence.",
-        "INDIA_CONFIRMED": "Jev: exact role explicitly includes India.",
-        "GLOBAL_CONFIRMED": "Jev: exact role explicitly supports global or worldwide remote work.",
-        "GLOBAL_POLICY_CONFIRMED": "Jev: unrestricted remote role with global hiring context.",
-        "APAC_ELIGIBLE": "Jev: exact role supports APAC with no conflicting restriction.",
-        "REGION_RESTRICTED": "Jev: exact role has an incompatible location or work-mode restriction.",
-        "UNKNOWN": "Jev: geography eligibility cannot be determined.",
+        "INDIA_CONFIRMED": "Exact role explicitly includes India.",
+        "GLOBAL_CONFIRMED": "Exact role explicitly supports global or worldwide remote work.",
+        "GLOBAL_POLICY_CONFIRMED": "Unrestricted remote role with global hiring context.",
+        "APAC_ELIGIBLE": "Exact role supports APAC with no conflicting restriction.",
+        "REGION_RESTRICTED": "Exact role has an incompatible location or work-mode restriction.",
+        "UNKNOWN": "Geographic eligibility could not be determined.",
     }
     confidence = {"INDIA_CONFIRMED": "HIGH", "GLOBAL_CONFIRMED": "HIGH", "REGION_RESTRICTED": "HIGH"}.get(status, "MODERATE" if status != "UNKNOWN" else "LOW")
     evidence = []
@@ -141,10 +185,12 @@ def evaluate_geo_eligibility(*, description: str, location_str: str | None, post
             "timezone_requirements": [], "evidence": evidence}
 
 
-def classify_engagement(*, description: str, location_str: str | None, posting_url: str, checked_at: str, source_name: str, platform_contract: bool = False, title: str = "", use_jev: bool = True) -> dict[str, Any]:
+def classify_engagement(*, description: str, location_str: str | None, posting_url: str, checked_at: str, source_name: str, platform_contract: bool = False, title: str = "", use_jev: bool = True, precomputed_verdicts: dict[str, Any] | None = None) -> dict[str, Any]:
     """Classify engagement via Jev only. No regex fallback."""
     try:
-        _jev = jp.classify_engagement_jev(title or "", description or "", location_str, source_name) if use_jev else None
+        _jev = precomputed_verdicts.get("engagement") if precomputed_verdicts is not None else (
+            jp.classify_engagement_jev(title or "", description or "", location_str, source_name) if use_jev else None
+        )
     except Exception:
         _jev = None
     if _jev is not None:
@@ -152,7 +198,8 @@ def classify_engagement(*, description: str, location_str: str | None, posting_u
         _low = f"{location_str or ' '} {description or ' '}".lower()
         _inv = "invoic" in _low
         _pay = any(k in _low for k in ("usd", "eur", "gbp", "cad", "aud", "sgd", "chf", "$", "\u20ac", "\u00a3"))
-        return {"status": _status, "confidence": _conf, "invoicing_confirmed": _inv, "payment_currency_confirmed": _pay, "evidence": [_evidence(posting_url, checked_at, _summary, None, "remote_engagement_jev")]}
+        evidence_type = "remote_engagement_jev" if jp.analysis_provider() == "jev" else "remote_engagement_analysis"
+        return {"status": _status, "confidence": _conf, "invoicing_confirmed": _inv, "payment_currency_confirmed": _pay, "evidence": [_evidence(posting_url, checked_at, _summary, None, evidence_type)]}
     if platform_contract:
         return {"status": "PLATFORM_CONTRACT_CONFIRMED", "confidence": "MODERATE", "invoicing_confirmed": False, "payment_currency_confirmed": False, "evidence": [_evidence(posting_url, checked_at, f"Authoritative contract platform source: {source_name}.", None, "remote_engagement")]}
     return {"status": "UNKNOWN", "confidence": "LOW", "invoicing_confirmed": False, "payment_currency_confirmed": False, "evidence": []}
@@ -196,10 +243,10 @@ def extract_amounts(text: str) -> list[float]:
     return sorted(values)
 
 
-def parse_currency_and_numbers(text: str) -> tuple[str | None, list[float], str]:
+def parse_currency_and_numbers(text: str, *, precomputed_verdicts: dict[str, Any] | None = None) -> tuple[str | None, list[float], str]:
     """Currency/interval from Jev; amounts from the deterministic tokenizer."""
     try:
-        verdict = jp.comp_verdict_jev(text or "") or {}
+        verdict = (precomputed_verdicts.get("comp") if precomputed_verdicts is not None else jp.comp_verdict_jev(text or "")) or {}
     except Exception:
         verdict = {}
     currency = verdict.get("currency")
@@ -207,12 +254,12 @@ def parse_currency_and_numbers(text: str) -> tuple[str | None, list[float], str]
     if interval not in ("HOURLY", "MONTHLY", "ANNUAL"):
         interval = "UNKNOWN"
     values = extract_amounts(text or "")
-    if values and interval == "UNKNOWN":
+    if values and interval == "UNKNOWN" and jp.analysis_provider() == "jev":
         interval = "HOURLY" if max(values) <= 500 else "ANNUAL"
     return currency, values, interval
 
 
-def calculate_gross_compensation(comp_text: str | None, stated_currency: str | None = None, stated_interval: str | None = None, min_amt: float | None = None, max_amt: float | None = None, is_localized: bool = False, geographic_scope: str | None = None, policy: dict[str, Any] | None = None, description: str | None = None) -> dict[str, Any]:
+def calculate_gross_compensation(comp_text: str | None, stated_currency: str | None = None, stated_interval: str | None = None, min_amt: float | None = None, max_amt: float | None = None, is_localized: bool = False, geographic_scope: str | None = None, policy: dict[str, Any] | None = None, description: str | None = None, *, precomputed_verdicts: dict[str, Any] | None = None) -> dict[str, Any]:
     """Normalize stated compensation without turning missing data into USD.
 
     Currency/interval are Jev verdicts over the comp snippet (or full posting
@@ -221,7 +268,7 @@ def calculate_gross_compensation(comp_text: str | None, stated_currency: str | N
     """
     policy = policy or load_remote_policy(); rules = policy["compensation_rules"]
     extract_source = comp_text if (comp_text or "").strip() else (description or "")
-    detected_currency, numbers, detected_interval = parse_currency_and_numbers(extract_source or "")
+    detected_currency, numbers, detected_interval = parse_currency_and_numbers(extract_source or "", precomputed_verdicts=precomputed_verdicts)
     currency = (stated_currency or detected_currency or None)
     currency = currency.upper() if currency else None
     interval = stated_interval or detected_interval
@@ -361,9 +408,9 @@ def _is_india_based_role(*, company: str, location_str: str | None, description:
     return False, ""
 
 
-def evaluate_remote_eligibility(title: str, description: str, company: str, company_hq_country: str | None, location_str: str | None, compensation: dict[str, Any], is_open: bool, geo_eligibility: dict[str, Any] | None = None, compensation_text: str | None = None, profile: dict[str, Any] | None = None) -> dict[str, Any]:
+def evaluate_remote_eligibility(title: str, description: str, company: str, company_hq_country: str | None, location_str: str | None, compensation: dict[str, Any], is_open: bool, geo_eligibility: dict[str, Any] | None = None, compensation_text: str | None = None, profile: dict[str, Any] | None = None, *, precomputed_verdicts: dict[str, Any] | None = None) -> dict[str, Any]:
     policy = load_remote_policy()
-    geo = geo_eligibility or evaluate_geo_eligibility(description=description, location_str=location_str, posting_url="https://invalid.local", checked_at=jp.iso_now())
+    geo = geo_eligibility or evaluate_geo_eligibility(description=description, location_str=location_str, posting_url="https://invalid.local", checked_at=jp.iso_now(), precomputed_verdicts=precomputed_verdicts, profile=profile)
     reasons: list[str] = []
     if policy["hard_gates"].get("require_non_india_hq") and _is_india_hq(company_hq_country): reasons.append("INDIAN_HQ_EMPLOYER_EXCLUDED")
     india_based, india_reason = _is_india_based_role(company=company, location_str=location_str, description=description, comp_text=compensation_text)
@@ -375,7 +422,8 @@ def evaluate_remote_eligibility(title: str, description: str, company: str, comp
     if cur is not None and policy["hard_gates"].get("require_foreign_currency") and cur not in allowed_currencies:
         reasons.append("FOREIGN_CURRENCY_UNVERIFIED")
     unresolved_questions = ["Confirm foreign-currency compensation with employer."] if cur is None else []
-    family, level = classify_remote_role_family(title, description), jp.classify_level(title, description)
+    family = classify_remote_role_family(title, description) if precomputed_verdicts is None else precomputed_verdicts.get("family") or "UNKNOWN"
+    level = jp.classify_level(title, description, precomputed_verdicts=precomputed_verdicts)
     if family not in TARGET_REMOTE_FAMILIES: reasons.append(f"NON_TARGET_JOB_FAMILY:{family}")
     targets = (profile or {}).get("candidate", {}).get("employment", {}).get("target_levels") or list(TARGET_REMOTE_LEVELS)
     if level not in {jp.normalize_level(x) for x in targets} and "ALL" not in targets: reasons.append(f"SENIORITY_NOT_TARGETED:{level}")
@@ -394,19 +442,21 @@ def _freshness_score(posted_at: str | None) -> int:
     return 10 if age <= 7 else 7 if age <= 30 else 4 if age <= 60 else 1
 
 
-def score_remote_record(record: dict[str, Any], profile: dict[str, Any], policy: dict[str, Any] | None = None, use_jev: bool = True) -> dict[str, Any]:
+def score_remote_record(record: dict[str, Any], profile: dict[str, Any], policy: dict[str, Any] | None = None, use_jev: bool = True, *, precomputed_verdicts: dict[str, Any] | None = None) -> dict[str, Any]:
     text = f"{record['title']} {record.get('description_text', '')}".lower()
     matched = [term for term in jp._candidate_terms(profile) if len(term) >= 3 and term.lower() in text]
     claims = [claim["claim_id"] for claim in profile["candidate"]["verified_claims"] if any(term.lower() in text for term in claim.get("technologies", []) if len(term) >= 3)]
     jev_fit = None
     try:
-        jev_fit = jp.score_role_fit_jev(record.get('title',''), record.get('description_text',''), profile) if use_jev else None
+        jev_fit = precomputed_verdicts.get("fit") if precomputed_verdicts is not None else (
+            jp.score_role_fit_jev(record.get('title',''), record.get('description_text',''), profile) if use_jev else None
+        )
     except Exception:
         jev_fit = None
     if jev_fit is not None:
         role_score, jev_reason = jev_fit
     else:
-        role_score, jev_reason = 0, "Jev unavailable: no role-fit evidence."
+        role_score, jev_reason = 0, "Role-fit analysis unavailable."
     geo, engagement, comp = record.get("geo_eligibility") or {}, record.get("engagement") or {}, record.get("compensation_details") or {}
     geo_score = {"RESIDENCE_CONFIRMED": 18, "INDIA_CONFIRMED": 18, "GLOBAL_CONFIRMED": 18, "GLOBAL_POLICY_CONFIRMED": 14, "APAC_ELIGIBLE": 12}.get(geo.get("status"), 0)
     eng_score = {"B2B_CONFIRMED": 7, "EOR_CONFIRMED": 6, "PLATFORM_CONTRACT_CONFIRMED": 5, "DIRECT_EMPLOYMENT_CONFIRMED": 4}.get(engagement.get("status"), 0)
@@ -426,11 +476,42 @@ def score_remote_record(record: dict[str, Any], profile: dict[str, Any], policy:
     return {"score": sum(item["score"] for item in components.values()), "components": components, "matched_claim_ids": sorted(set(claims)), "matched_terms": matched, "resume_similarity": similarity}
 
 
-def make_remote_record(*, company: str, company_hq_country: str | None, requisition_id: str | None, title: str, location_str: str | None, apply_url: str, description: str, profile: dict[str, Any], source_name: str, compensation_text: str | None = None, stated_currency: str | None = None, stated_interval: str | None = None, min_amount: float | None = None, max_amount: float | None = None, is_localized_band: bool = False, posted_at: str | None = None, company_global_policy: str | dict[str, str] | None = None, audit_override: dict[str, Any] | None = None, opportunity_type: str = "EXACT_REQUISITION", platform_contract: bool = False) -> dict[str, Any]:
+REMOTE_VERDICTS = ("seniority", "fit", "engagement", "family", "geo", "comp")
+
+
+def analyze_remote_postings(leads: list[dict[str, Any]], profile: dict[str, Any], *, include_link: bool = False) -> list[dict[str, Any] | None]:
+    provider = jp.analysis_provider()
+    if provider == "off":
+        return [{} for _ in leads]
+    if provider not in jp.CLI_ANALYSIS_PROVIDERS:
+        return [None for _ in leads]
+    postings = []
+    for lead in leads:
+        description = lead.get("description") or ""
+        policy = lead.get("company_global_policy")
+        postings.append({
+            "title": lead.get("title", "Software Engineer"), "description": description,
+            "company": lead.get("company"), "location": lead.get("location", "Remote"),
+            "source_name": lead.get("source_name"), "apply_url": lead.get("apply_url"),
+            "comp_text": lead.get("compensation_text") or description,
+            "policy_text": policy.get("text", "") if isinstance(policy, dict) else policy,
+        })
+    want = REMOTE_VERDICTS + (("link",) if include_link else ())
+    return jp.cli_posting_verdicts(postings, profile=profile, want=want)
+
+
+def make_remote_record(*, company: str, company_hq_country: str | None, requisition_id: str | None, title: str, location_str: str | None, apply_url: str, description: str, profile: dict[str, Any], source_name: str, compensation_text: str | None = None, stated_currency: str | None = None, stated_interval: str | None = None, min_amount: float | None = None, max_amount: float | None = None, is_localized_band: bool = False, posted_at: str | None = None, company_global_policy: str | dict[str, str] | None = None, audit_override: dict[str, Any] | None = None, opportunity_type: str = "EXACT_REQUISITION", platform_contract: bool = False, precomputed_verdicts: dict[str, Any] | None = None) -> dict[str, Any]:
     """Construct a canonical remote record without fabricating evidence."""
     policy = load_remote_policy(); audit = audit_override or audit_remote_url(apply_url)
-    # One unified Jev call warms every verdict the construction below needs.
-    if os.environ.get("TYPESAFE_API_KEY"):
+    provider = jp.analysis_provider()
+    if precomputed_verdicts is None and provider in jp.CLI_ANALYSIS_PROVIDERS:
+        policy_text = company_global_policy.get("text", "") if isinstance(company_global_policy, dict) else company_global_policy
+        precomputed_verdicts = jp.cli_posting_verdicts([{
+            "title": title, "description": description, "company": company, "location": location_str,
+            "source_name": source_name, "apply_url": apply_url, "comp_text": compensation_text or description,
+            "policy_text": policy_text,
+        }], profile=profile, want=REMOTE_VERDICTS)[0]
+    elif jp.jev_enabled():
         try:
             jp.jev_verdicts(title, description, location=location_str, source_name=source_name, profile=profile, company=company, comp_text=(compensation_text or description), want=("seniority", "fit", "engagement", "family", "geo", "comp"))
         except Exception:
@@ -438,12 +519,19 @@ def make_remote_record(*, company: str, company_hq_country: str | None, requisit
     checked = audit.get("checked_at") or jp.iso_now(); final_url = audit.get("final_url") or jp.canonicalize_url(apply_url)
     quality = audit.get("link_quality") or classify_link_quality(apply_url, final_url)
     if opportunity_type != "EXACT_REQUISITION": quality = "GENERIC_CAREER_PAGE" if opportunity_type == "GENERIC_CAREER_PAGE" else "UNKNOWN"
-    geo = evaluate_geo_eligibility(description=description, location_str=location_str, posting_url=final_url, checked_at=checked, company_global_policy=company_global_policy, profile=profile)
-    engagement = classify_engagement(description=description, location_str=location_str, posting_url=final_url, checked_at=checked, source_name=source_name, platform_contract=platform_contract, title=title)
-    comp = calculate_gross_compensation(compensation_text, stated_currency, stated_interval, min_amount, max_amount, is_localized_band or geo["status"] == "REGION_RESTRICTED", geo["status"], policy, description)
+    geo = evaluate_geo_eligibility(description=description, location_str=location_str, posting_url=final_url, checked_at=checked, company_global_policy=company_global_policy, profile=profile, precomputed_verdicts=precomputed_verdicts)
+    engagement = classify_engagement(description=description, location_str=location_str, posting_url=final_url, checked_at=checked, source_name=source_name, platform_contract=platform_contract, title=title, precomputed_verdicts=precomputed_verdicts)
+    comp = calculate_gross_compensation(compensation_text, stated_currency, stated_interval, min_amount, max_amount, is_localized_band or geo["status"] == "REGION_RESTRICTED", geo["status"], policy, description, precomputed_verdicts=precomputed_verdicts)
     is_open = audit.get("status") == "OPEN" and quality == "EXACT_REQUISITION"
-    eligibility = evaluate_remote_eligibility(title, description, company, company_hq_country, location_str, comp, is_open, geo, compensation_text, profile=profile)
-    family, level = classify_remote_role_family(title, description), jp.classify_level(title, description)
+    eligibility = evaluate_remote_eligibility(title, description, company, company_hq_country, location_str, comp, is_open, geo, compensation_text, profile=profile, precomputed_verdicts=precomputed_verdicts)
+    family = classify_remote_role_family(title, description) if precomputed_verdicts is None else precomputed_verdicts.get("family") or "UNKNOWN"
+    level = jp.classify_level(title, description, precomputed_verdicts=precomputed_verdicts)
+    if provider != "jev" and (
+        audit.get("analysis_unverified")
+        or not {"seniority", "fit", "family", "geo"}.issubset(precomputed_verdicts or {})
+    ):
+        eligibility["overall"] = "FAIL"
+        eligibility["reasons"].append("POSTING_ANALYSIS_UNVERIFIED")
     record = JobRecord.observation(
         identity=remote_identity(company, company_hq_country, final_url),
         company=company, legal_employer_name=None, requisition_id=requisition_id,
@@ -466,7 +554,7 @@ def make_remote_record(*, company: str, company_hq_country: str | None, requisit
             "compensation_details": comp,
         },
     )
-    fit = score_remote_record(record, profile, policy)
+    fit = score_remote_record(record, profile, policy, precomputed_verdicts=precomputed_verdicts)
     eligible = bool(opportunity_type == "EXACT_REQUISITION" and quality == "EXACT_REQUISITION" and record["posting_status"] == "OPEN" and eligibility["overall"] == "PASS" and not record["hard_disqualifiers"] and fit["score"] >= float(policy["application_thresholds"]["minimum_fit_score"]))
     return JobRecord.finalize(
         record, fit=fit, eligible=eligible, reasons=record["hard_disqualifiers"], source=source_name,
@@ -503,9 +591,9 @@ def verify_stage2_appends(records: list[dict[str, Any]], profile: dict[str, Any]
     if not targets:
         return records, stats
 
-    def _verify(rec: dict[str, Any]) -> str:
+    def _verify(rec: dict[str, Any], prepared_audit: dict[str, Any] | None = None, verdicts: dict[str, Any] | None = None) -> str:
         url = rec.get("exact_apply_url") or ""
-        audit = audit_remote_url(url)
+        audit = prepared_audit if prepared_audit is not None else audit_remote_url(url)
         checked = audit.get("checked_at") or jp.iso_now()
         final_url = audit.get("final_url") or jp.canonicalize_url(url)
         rec["audit"] = {"checked_at": checked, "result": audit.get("status", "UNVERIFIED"), "source": "stage2-verification", "final_url": final_url, "detail": audit.get("detail", "")}
@@ -519,19 +607,22 @@ def verify_stage2_appends(records: list[dict[str, Any]], profile: dict[str, Any]
         if status != "OPEN" or not text:
             # An inconclusive audit or absent posting text cannot establish eligibility.
             JobRecord.mark_unavailable(rec, status, checked)
+            if audit.get("analysis_unverified"):
+                rec["hard_disqualifiers"].append("POSTING_ANALYSIS_UNVERIFIED")
             return "closed" if status == "CLOSED" else "unverified"
         # One unified Jev call warms seniority+fit+engagement for everything below.
-        try:
-            jp.jev_verdicts(title, text, location=location, source_name=source, profile=profile, want=("seniority", "fit", "engagement"))
-        except Exception:
-            pass
+        if verdicts is None and jp.jev_enabled():
+            try:
+                jp.jev_verdicts(title, text, location=location, source_name=source, profile=profile, want=("seniority", "fit", "engagement"))
+            except Exception:
+                pass
         rec["description_text"] = text
-        geo = evaluate_geo_eligibility(description=text, location_str=location, posting_url=final_url, checked_at=checked)
+        geo = evaluate_geo_eligibility(description=text, location_str=location, posting_url=final_url, checked_at=checked, precomputed_verdicts=verdicts, profile=profile)
         rec["geo_eligibility"] = geo
-        engagement = classify_engagement(description=text, location_str=location, posting_url=final_url, checked_at=checked, source_name=source, title=title)
+        engagement = classify_engagement(description=text, location_str=location, posting_url=final_url, checked_at=checked, source_name=source, title=title, precomputed_verdicts=verdicts)
         rec["engagement"] = engagement
-        family = classify_remote_role_family(title, text)
-        level = jp.classify_level(title, text)
+        family = classify_remote_role_family(title, text) if verdicts is None else verdicts.get("family") or "UNKNOWN"
+        level = jp.classify_level(title, text, precomputed_verdicts=verdicts)
         rec["job_family"] = family
         rec["level"] = level
         comp = rec.get("compensation_details") or {}
@@ -540,10 +631,13 @@ def verify_stage2_appends(records: list[dict[str, Any]], profile: dict[str, Any]
         is_open = audit.get("status") == "OPEN" and quality == "EXACT_REQUISITION"
         rec["posting_status"] = "OPEN" if is_open else audit.get("status", "UNVERIFIED")
         comp_text = (rec.get("compensation_details") or {}).get("stated_rate") or ""
-        eligibility = evaluate_remote_eligibility(title, text, company, rec.get("company_hq_country"), location, comp, is_open, geo, comp_text)
+        eligibility = evaluate_remote_eligibility(title, text, company, rec.get("company_hq_country"), location, comp, is_open, geo, comp_text, profile=profile, precomputed_verdicts=verdicts)
+        if verdicts is not None and not {"seniority", "fit", "family", "geo"}.issubset(verdicts):
+            eligibility["overall"] = "FAIL"
+            eligibility["reasons"].append("POSTING_ANALYSIS_UNVERIFIED")
         rec["eligibility"] = JobRecord.remote_eligibility(eligibility)
         rec["remote_details"] = {"remote_type": _remote_type(geo["status"], engagement["status"]), "engagement_model": _legacy_engagement(engagement["status"]), "india_eligible": geo["status"] in eligible_geo, "company_hq_country": rec.get("company_hq_country") or "UNKNOWN", "category": classify_remote_category(title, text, company)}
-        rec["fit"] = score_remote_record(rec, profile, policy)
+        rec["fit"] = score_remote_record(rec, profile, policy, precomputed_verdicts=verdicts)
         hard = sorted(set(eligibility["reasons"]))
         rec["hard_disqualifiers"] = hard
         eligible = bool(is_open and eligibility["overall"] == "PASS" and not hard and rec["fit"]["score"] >= threshold)
@@ -555,8 +649,21 @@ def verify_stage2_appends(records: list[dict[str, Any]], profile: dict[str, Any]
         ))
         return "verified" if eligible else "failed_gates"
 
+    audits = [None for _ in targets]
+    assessments = [None for _ in targets]
+    if jp.analysis_provider() != "jev":
+        audits = audit_remote_urls([rec.get("exact_apply_url") or "" for rec in targets])
+        open_rows = [index for index, audit in enumerate(audits) if audit.get("status") == "OPEN" and audit.get("page_text")]
+        verdict_rows = analyze_remote_postings([
+            {**targets[index], "description": audits[index]["page_text"], "apply_url": audits[index]["final_url"]}
+            for index in open_rows
+        ], profile)
+        for index, row in zip(open_rows, verdict_rows):
+            assessments[index] = row
+
+    from contextvars import copy_context
     with _cf.ThreadPoolExecutor(max_workers=max_workers) as ex:
-        futs = {ex.submit(_verify, rec): rec for rec in targets}
+        futs = {ex.submit(copy_context().run, _verify, rec, audit, verdicts): rec for rec, audit, verdicts in zip(targets, audits, assessments)}
         for fut in _cf.as_completed(futs):
             try:
                 outcome = fut.result()
@@ -564,8 +671,6 @@ def verify_stage2_appends(records: list[dict[str, Any]], profile: dict[str, Any]
                 outcome = "unverified"
             stats["checked"] += 1
             stats[outcome] = stats.get(outcome, 0) + 1
-    try:
+    if jp.jev_enabled():
         jp.jev_cache_save()
-    except Exception:
-        pass
     return records, stats

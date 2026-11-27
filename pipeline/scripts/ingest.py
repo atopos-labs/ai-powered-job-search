@@ -31,17 +31,20 @@ from __future__ import annotations
 from workspace_runtime import runtime_pipeline
 
 import json
-import os
 import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 import uuid
 
 from job_pipeline import (
+    CLI_ANALYSIS_PROVIDERS,
+    analysis_provider,
     canonical_key,
     canonicalize_url,
+    cli_posting_verdicts,
     explicit_visa_sponsorship_excerpt,
     iso_now,
+    jev_enabled,
     make_record,
     preclassify_roles_jev,
     jev_verdicts,
@@ -615,7 +618,19 @@ def gate_leads(
             continue
         country_matched.append(lead)
 
-    if os.environ.get("TYPESAFE_API_KEY") and country_matched:
+    selected_provider = analysis_provider()
+    cli_verdicts = None
+    if selected_provider in CLI_ANALYSIS_PROVIDERS:
+        wants = tuple(kind for kind in GATE_JEV_WANT if kind != "guidance" or guidance)
+        cli_verdicts = cli_posting_verdicts([
+            {
+                "title": lead["title"], "description": lead["description"], "location": lead["location"],
+                "company": lead["company"], "apply_url": lead["apply_url"], "country_code": country_code,
+                "guidance": guidance,
+            }
+            for lead in country_matched
+        ], profile=profile, want=wants)
+    elif jev_enabled() and country_matched:
         try:
             preclassify_roles_jev(
                 [(lead.get("title", ""), lead.get("description", ""), lead.get("location", "")) for lead in country_matched],
@@ -636,7 +651,7 @@ def gate_leads(
     min_score = record_policy.get("application_thresholds", {}).get("minimum_fit_score", 0)
     allowed_sponsorship = set(record_policy.get("application_thresholds", {}).get("allowed_sponsorship_statuses", []))
 
-    for lead in country_matched:
+    for index, lead in enumerate(country_matched):
         title = lead["title"]
         desc = lead["description"]
         company = lead["company"]
@@ -648,16 +663,28 @@ def gate_leads(
         # The batch prewarm above asks all Stage-1 verdicts in one request per
         # role. Read those exact cache keys here so successful warmups don't
         # turn into serial one-question Jev requests inside the gate loop.
-        try:
-            verdicts = jev_verdicts(
-                title, desc, location=location, profile=profile,
-                country_code=country_code, guidance=guidance,
-                want=GATE_JEV_WANT,
-            )
-        except Exception:
-            verdicts = {}
+        if cli_verdicts is not None:
+            verdicts = cli_verdicts[index]
+        else:
+            try:
+                verdicts = jev_verdicts(
+                    title, desc, location=location, profile=profile,
+                    country_code=country_code, guidance=guidance,
+                    want=GATE_JEV_WANT,
+                )
+            except Exception:
+                verdicts = {}
 
         audit_verdicts = dict(verdicts)
+        analysis_unverified = selected_provider == "off" or (
+            cli_verdicts is not None and (
+                not {"blocks", "family", "seniority", "fit"}.issubset(verdicts)
+                or (guidance and verdicts.get("guidance") not in {"FITS_GUIDANCE", "OFF_GUIDANCE"})
+            )
+        )
+        if selected_provider != "jev":
+            audit_verdicts["analysis_provider"] = selected_provider
+            audit_verdicts["analysis_status"] = "UNVERIFIED" if analysis_unverified else "COMPLETE"
         audit_verdicts["country_model"] = verdicts.get("country")
         audit_verdicts["country"] = "MATCH"
         audit_verdicts["country_source"] = "location_normalizer"
@@ -705,7 +732,12 @@ def gate_leads(
             salary=lead.get("salary"),
             original_url=lead.get("original_apply_url"),
             precomputed_verdicts=verdicts,
+            analysis_unverified=analysis_unverified,
         )
+        if analysis_unverified:
+            item = dict(lead)
+            item["resolution_reasons"] = ["posting_analysis_unverified"]
+            resolution_queue.append(item)
         evaluated.append(rec)
         if rec.get("application_eligible"):
             eligible.append(rec)
@@ -734,10 +766,11 @@ def gate_leads(
                 "level": rec.get("level"), "family": rec.get("job_family"),
                 "reasons": reasons,
             }
-            rejected.append(rejection)
+            if not analysis_unverified:
+                rejected.append(rejection)
             audit_count += int(append_role_audit(
                 audit_path, run_id=audit_run_id, country_code=country_code, lead=lead,
-                decision="DROPPED", stage="eligibility_gate", reasons=reasons,
+                decision="DEFERRED" if analysis_unverified else "DROPPED", stage="eligibility_gate", reasons=reasons,
                 verdicts=audit_verdicts, record=rec,
             ))
         _mark_completed()
@@ -791,6 +824,30 @@ def verify_liveness(
 
     checked = records[:max(0, limit)]
     verified = closed = check_failed = 0
+    batch_pages = analysis_provider() != "jev"
+    queued = []
+
+    def apply_audit(rec: Dict[str, Any], error: str | None) -> None:
+        nonlocal verified, closed, check_failed
+        if error in LIVENESS_CLOSED_SIGNALS or error == "POSTING_ANALYSIS_UNVERIFIED":
+            is_closed = error in LIVENESS_CLOSED_SIGNALS
+            reason = f"AUDIT_{error}" if is_closed else error
+            status = "CLOSED" if is_closed else "UNVERIFIED"
+            rec["posting_status"] = status
+            rec["application_eligible"] = False
+            rec["hard_disqualifiers"] = sorted(set([*(rec.get("hard_disqualifiers") or []), reason]))
+            history = rec.get("decision_history")
+            if isinstance(history, list):
+                history.append({"at": iso_now(), "application_eligible": False,
+                                "posting_status": status, "reasons": [reason],
+                                "source": "ingest.verify_liveness"})
+            closed += int(is_closed)
+            check_failed += int(not is_closed)
+        elif error:
+            check_failed += 1
+        else:
+            verified += 1
+
     for index, rec in enumerate(checked):
         if progress is not None:
             try:
@@ -801,24 +858,32 @@ def verify_liveness(
             check_failed += 1
             continue
         try:
-            _, _, _, error = fetch_details(rec)
+            queue_length = len(queued)
+
+            def observe(final_url: str, text: str) -> None:
+                queued.append((rec, {"apply_url": rec["exact_apply_url"], "final_url": final_url, "page_text": text}))
+
+            if batch_pages:
+                _, _, _, error = fetch_details(rec, page_observer=observe)
+            else:
+                _, _, _, error = fetch_details(rec)
         except Exception:
             check_failed += 1
             continue
-        if error in LIVENESS_CLOSED_SIGNALS:
-            rec["posting_status"] = "CLOSED"
-            rec["application_eligible"] = False
-            rec["hard_disqualifiers"] = sorted(set([*(rec.get("hard_disqualifiers") or []), f"AUDIT_{error}"]))
-            history = rec.get("decision_history")
-            if isinstance(history, list):
-                history.append({"at": iso_now(), "application_eligible": False,
-                                "posting_status": "CLOSED", "reasons": [f"AUDIT_{error}"],
-                                "source": "ingest.verify_liveness"})
-            closed += 1
-        elif error:
-            check_failed += 1
+        if len(queued) == queue_length:
+            apply_audit(rec, error)
+
+    verdicts = cli_posting_verdicts([posting for _, posting in queued], profile=None, want=("link", "page_status"))
+    for (rec, _), verdict in zip(queued, verdicts):
+        if verdict.get("page_status") == "CLOSED":
+            error = "CLOSED_TEXT"
+        elif verdict.get("link") == "GENERIC_CAREER_PAGE":
+            error = "GENERIC_REDIRECT"
+        elif verdict.get("link") == "EXACT_REQUISITION" and verdict.get("page_status") == "OPEN":
+            error = None
         else:
-            verified += 1
+            error = "POSTING_ANALYSIS_UNVERIFIED"
+        apply_audit(rec, error)
     if progress is not None:
         try:
             progress(len(checked), len(checked))

@@ -64,14 +64,13 @@ export default function JobCard({
   onStatusChange,
   onRoleDispositionChange,
   onOutreach,
-  onAutofillV2,
-  onAutofillGemini,
+  onPrepareAlternate,
+  onPrepareDefault,
+  defaultAutofillLabel = 'Prepare application',
   alternateAutofillLabel = 'Prepare with Codex',
   onTrackApplication,
-  autofillV2Loading = false,
-  autofillV2Disabled = false,
-  autofillGeminiLoading = false,
-  autofillGeminiDisabled = false,
+  preparationLoading = false,
+  preparationDisabled = false,
   onMarkSubmitted,
   shortlistMode = false,
   selectable = false,
@@ -112,7 +111,7 @@ export default function JobCard({
   const primaryAction = hasRecordedApplication
     ? { label: 'Track response', color: JOB_ACTION_COLORS.track, icon: <ClipboardList size={14} />, run: (event) => onTrackApplication?.(job, event.currentTarget) }
     : canPrepare && !alreadyApplied
-      ? { label: 'Fill with Gemini (interactive)', color: JOB_ACTION_COLORS.prepare, icon: <Zap size={14} />, run: () => onAutofillGemini?.(job), loading: autofillGeminiLoading, disabled: autofillGeminiDisabled || !onAutofillGemini }
+      ? { label: defaultAutofillLabel, color: JOB_ACTION_COLORS.prepare, icon: <Zap size={14} />, run: () => onPrepareDefault?.(job), loading: preparationLoading, disabled: preparationDisabled || !onPrepareDefault }
       : importedUnverified
         ? { label: 'Verify role', color: JOB_ACTION_COLORS.verify, icon: <ShieldCheck size={14} />, run: () => onInspect?.(job) }
         : { label: 'Review role', color: JOB_ACTION_COLORS.review, icon: <ClipboardList size={14} />, run: () => onInspect?.(job) };
@@ -136,11 +135,10 @@ export default function JobCard({
         needsPostingRecheck={needsPostingRecheck} selected={selected} selectable={selectable}
         isKeyboardActive={isKeyboardActive} onToggleSelect={onToggleSelect} onInspect={onInspect}
         onSignalFilter={onSignalFilter} onStatusChange={onStatusChange} onRoleDispositionChange={onRoleDispositionChange}
-        onOutreach={onOutreach} onAutofillV2={onAutofillV2} onAutofillGemini={onAutofillGemini}
-        alternateAutofillLabel={alternateAutofillLabel}
-        onTrackApplication={onTrackApplication} autofillV2Loading={autofillV2Loading}
-        autofillV2Disabled={autofillV2Disabled} autofillGeminiLoading={autofillGeminiLoading}
-        autofillGeminiDisabled={autofillGeminiDisabled} onMarkSubmitted={onMarkSubmitted}
+        onOutreach={onOutreach} onPrepareAlternate={onPrepareAlternate} onPrepareDefault={onPrepareDefault}
+        defaultAutofillLabel={defaultAutofillLabel} alternateAutofillLabel={alternateAutofillLabel}
+        onTrackApplication={onTrackApplication} preparationLoading={preparationLoading}
+        preparationDisabled={preparationDisabled} onMarkSubmitted={onMarkSubmitted}
       />
     );
   }
@@ -254,10 +252,10 @@ export default function JobCard({
                   {roleDisposition !== 'EXPIRED' && <Menu.Item leftSection={<Clock size={15} />} onClick={() => onRoleDispositionChange?.(job, 'EXPIRED')}>Mark expired</Menu.Item>}
                   {roleDisposition !== 'INVALID' && <Menu.Item leftSection={<Ban size={15} />} onClick={() => onRoleDispositionChange?.(job, 'INVALID')}>Mark invalid</Menu.Item>}
                   {roleDisposition !== 'ACTIVE' && <Menu.Item leftSection={<RotateCcw size={15} />} onClick={() => onRoleDispositionChange?.(job, 'ACTIVE')}>Restore to active roles</Menu.Item>}
-                  {(onAutofillV2 || onMarkSubmitted || onTrackApplication || onOutreach) && <Menu.Divider />}
-                  {!alreadyApplied && onAutofillV2 && (
-                    <Menu.Item leftSection={<Terminal size={15} />} disabled={autofillV2Disabled || autofillV2Loading} onClick={() => onAutofillV2(job)}>
-                      {autofillV2Loading ? 'Preparing…' : alternateAutofillLabel}
+                  {(onPrepareAlternate || onMarkSubmitted || onTrackApplication || onOutreach) && <Menu.Divider />}
+                  {!alreadyApplied && onPrepareAlternate && (
+                    <Menu.Item leftSection={<Terminal size={15} />} disabled={preparationDisabled} onClick={() => onPrepareAlternate(job)}>
+                      {preparationLoading ? 'Preparing…' : alternateAutofillLabel}
                     </Menu.Item>
                   )}
                   {!alreadyApplied && onMarkSubmitted && (
@@ -321,14 +319,14 @@ function PipelineRoleRow({
   job, id, url, score, fitAssessed, currentStatus, statusMeta, roleDisposition, alreadyApplied,
   hasRecordedApplication, canPrepare, location, compensation, pipelineDate, displayDate,
   needsPostingRecheck, selected, selectable, isKeyboardActive, onToggleSelect, onInspect,
-  onSignalFilter, onStatusChange, onRoleDispositionChange, onOutreach, onAutofillV2,
-  onAutofillGemini, onTrackApplication, autofillV2Loading, autofillV2Disabled,
-  autofillGeminiLoading, autofillGeminiDisabled, onMarkSubmitted, alternateAutofillLabel,
+  onSignalFilter, onStatusChange, onRoleDispositionChange, onOutreach, onPrepareAlternate,
+  onPrepareDefault, onTrackApplication, preparationLoading, preparationDisabled,
+  onMarkSubmitted, defaultAutofillLabel, alternateAutofillLabel,
 }) {
   const primary = hasRecordedApplication
     ? { label: 'Track application', color: JOB_ACTION_COLORS.track, run: (event) => onTrackApplication?.(job, event.currentTarget) }
     : canPrepare && !alreadyApplied
-      ? { label: autofillGeminiLoading ? 'Preparing…' : 'Prepare application', color: JOB_ACTION_COLORS.prepare, run: () => onAutofillGemini?.(job), loading: autofillGeminiLoading, disabled: autofillGeminiDisabled || !onAutofillGemini }
+      ? { label: preparationLoading ? 'Preparing…' : defaultAutofillLabel, color: JOB_ACTION_COLORS.prepare, run: () => onPrepareDefault?.(job), loading: preparationLoading, disabled: preparationDisabled || !onPrepareDefault }
       : { label: 'Review role', color: JOB_ACTION_COLORS.review, run: () => onInspect?.(job) };
 
   return (
@@ -382,8 +380,8 @@ function PipelineRoleRow({
             {roleDisposition !== 'EXPIRED' && <Menu.Item leftSection={<Clock size={14} />} onClick={() => onRoleDispositionChange?.(job, 'EXPIRED')}>Mark expired</Menu.Item>}
             {roleDisposition !== 'INVALID' && <Menu.Item leftSection={<Ban size={14} />} onClick={() => onRoleDispositionChange?.(job, 'INVALID')}>Mark invalid</Menu.Item>}
             {roleDisposition !== 'ACTIVE' && <Menu.Item leftSection={<RotateCcw size={14} />} onClick={() => onRoleDispositionChange?.(job, 'ACTIVE')}>Restore active role</Menu.Item>}
-            {(onAutofillV2 || onMarkSubmitted || onTrackApplication || onOutreach) && <Menu.Divider />}
-            {!alreadyApplied && onAutofillV2 && <Menu.Item leftSection={<Terminal size={14} />} disabled={autofillV2Disabled || autofillV2Loading} onClick={() => onAutofillV2(job)}>{autofillV2Loading ? 'Preparing…' : alternateAutofillLabel}</Menu.Item>}
+            {(onPrepareAlternate || onMarkSubmitted || onTrackApplication || onOutreach) && <Menu.Divider />}
+            {!alreadyApplied && onPrepareAlternate && <Menu.Item leftSection={<Terminal size={14} />} disabled={preparationDisabled} onClick={() => onPrepareAlternate(job)}>{preparationLoading ? 'Preparing…' : alternateAutofillLabel}</Menu.Item>}
             {!alreadyApplied && onMarkSubmitted && <Menu.Item leftSection={<BadgeCheck size={14} />} onClick={() => onMarkSubmitted(job)}>Mark as applied</Menu.Item>}
             {onTrackApplication && <Menu.Item leftSection={<ClipboardList size={14} />} onClick={(event) => {
               onTrackApplication(job, menuTriggerFromEvent(event));
