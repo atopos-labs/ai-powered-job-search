@@ -109,8 +109,9 @@ tests/fixtures/never-created-application-state.json.lock
 *.db
 
 /tmp*/
-# Only the visually reviewed fictional-demo screenshot is releasable.
+# Reviewed screenshots from the fictional test workspaces.
 !/docs/demo.png
+!/docs/search-progress.png
 
 # Private runtime layout (created on first launch).
 /workspace/

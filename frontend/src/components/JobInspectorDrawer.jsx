@@ -28,7 +28,7 @@ import {
 import { Camera, ChevronLeft, ChevronRight, ExternalLink, Lock, MapPin, MessageSquareText, ShieldCheck } from 'lucide-react';
 import AppFeedback from './AppFeedback';
 import JobDescription, { jobDescriptionAsText } from './JobDescription';
-import { APPLICATION_STATUSES, JOB_ACTION_COLORS, formatJobLocation, getApplicationStatusMeta, getJobId, getJobUrl, sponsorshipColor, sponsorshipLabel } from '../utils/jobPresentation';
+import { APPLICATION_STATUSES, JOB_ACTION_COLORS, formatJobLocation, formatJobPay, getApplicationStatusMeta, getJobId, getJobUrl, sponsorshipColor, sponsorshipLabel } from '../utils/jobPresentation';
 
 const safeExternalUrl = (value) => {
   try {
@@ -96,7 +96,7 @@ export default function JobInspectorDrawer({
     reviewUnknowns.unshift(`Role-level sponsorship is ${sponsorshipStatus === 'UNKNOWN' ? 'unknown' : 'not indicated'}.`);
   }
   const compensationDetails = job?.compensation_details;
-  if (!job?.salary && compensationDetails?.evidence_status !== 'STATED') {
+  if ((!job?.salary || job.is_salary_posted === false) && compensationDetails?.evidence_status !== 'STATED') {
     reviewUnknowns.push('No stated numeric compensation range is recorded.');
   }
   const uniqueReviewUnknowns = [...new Set(reviewUnknowns)];
@@ -113,7 +113,7 @@ export default function JobInspectorDrawer({
     ...APPLICATION_STATUSES,
   ];
   const copied = Boolean(job && copiedFor === getJobId(job));
-  const canVerify = job?.country_code === 'UK' && Boolean(job?.exact_apply_url) && !job?.application_eligible;
+  const canVerify = Boolean(onVerificationSaved) && job?.country_code === 'UK' && Boolean(job?.exact_apply_url) && !job?.application_eligible;
   const roleSessions = preparationSessions.filter((session) => session.job_id === getJobId(job));
 
   const previewVerification = async () => {
@@ -246,7 +246,7 @@ export default function JobInspectorDrawer({
           </Stack>
 
           <SimpleGrid cols={2}>
-            <Metric label="Compensation" value={job.salary || job.expected_tc || 'Not listed'} />
+            <Metric label="Compensation" value={formatJobPay(job) || 'Not listed'} />
             <Metric label="Work mode" value={job.work_mode || 'Not specified'} />
             <Metric label="Posting" value={job.posting_status || 'Unverified'} />
             <Metric label="Required experience" value={job.required_years_experience || 'Missing / unstated'} />

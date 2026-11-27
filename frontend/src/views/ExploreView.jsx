@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  ActionIcon,
   Alert,
   Anchor,
   Accordion,
@@ -12,7 +13,6 @@ import {
   Pagination,
   SegmentedControl,
   Select,
-  SimpleGrid,
   Stack,
   Switch,
   Text,
@@ -79,7 +79,7 @@ export default function ExploreView({
     return (
       <Stack gap="md">
         <Group justify="space-between" align="flex-end" wrap="wrap">
-          <PageHeading title="Search history" description="Browse past discoveries by market and run date. New searches start in Find jobs." />
+          <PageHeading title="Search history" description="Choose a market to review its saved runs." />
           <Button leftSection={<Upload size={15} />} onClick={() => { setImportOutcome(null); setManualImportOpened(true); }}>Upload jobs</Button>
         </Group>
         <ManualJobImportModal
@@ -90,59 +90,32 @@ export default function ExploreView({
           onImported={handleManualImport}
         />
         {loadingCountries ? <CenterLoader /> : countries.length === 0 ? <EmptyState title="No markets loaded" text="The backend did not return country data." onRetry={() => setCurrentView('find')} action="Find jobs" /> : (
-          <SimpleGrid cols={{ base: 1, sm: 2, xl: 4 }}>
-            {countries.map((item) => {
-              const hasJobs = Number(item.total_jobs || 0) > 0;
-              return (
-                <Card key={item.code} withBorder radius="lg" padding="md">
-                  <Stack gap="sm">
-                    <Group justify="space-between" align="flex-start">
-                      <div>
-                        <Text size="xs" fw={700} tt="uppercase" c="dimmed">{item.code}</Text>
-                        <Title order={3} size="h4" mt={3}>{item.name}</Title>
-                      </div>
-                      <Badge variant="light" color={hasJobs ? 'blue' : 'gray'}>{Number(item.total_jobs || 0)} roles</Badge>
-                    </Group>
-                    <Stack gap={3}>
-                      <Text size="sm" fw={600}>{item.visa_type || 'Work pathway'}</Text>
-                      <Text size="xs" c="dimmed" lineClamp={2}>{item.description || 'No pathway details provided.'}</Text>
-                    </Stack>
-                    <Group gap="xs" wrap="wrap">
-                      <Badge variant="outline" color="gray">{item.confirmed_sponsors || 0} confirmed sponsors</Badge>
-                      <Badge variant="outline" color="gray">{item.dates?.length || 0} runs</Badge>
-                    </Group>
-                    <Group grow>
-                      <Button
-                        variant={hasJobs ? 'filled' : 'default'}
-                        rightSection={<ArrowRight size={15} />}
-                        onClick={() => {
-                          if (hasJobs) {
-                            setCountry(item.code);
-                            setStep('dates');
-                          } else {
-                            setSearchCountry(item.code);
-                            setCurrentView('find');
-                          }
-                        }}
-                      >
-                        {hasJobs ? 'Browse runs' : 'Find jobs'}
-                      </Button>
-                      {hasJobs && (
-                        <Menu position="bottom-end" withinPortal>
-                          <Menu.Target>
-                            <Button variant="default" leftSection={<MoreHorizontal size={15} />}>More</Button>
-                          </Menu.Target>
-                          <Menu.Dropdown>
-                            <Menu.Item leftSection={<Files size={15} />} onClick={() => { setDedupedSearch(''); setDedupedPage(1); loadDedupedView(item.code); }}>Compare reposts</Menu.Item>
-                          </Menu.Dropdown>
-                        </Menu>
-                      )}
-                    </Group>
-                  </Stack>
-                </Card>
-              );
+          <ul className="market-history">
+            {countries.map(item => {
+              const roleCount = Number(item.total_jobs || 0);
+              const runCount = item.dates?.length || 0;
+              const hasJobs = roleCount > 0;
+              return <li key={item.code}>
+                <div className="market-title"><span>{item.code}</span><h3>{item.name}</h3></div>
+                <div className="market-stats"><strong>{roleCount} {roleCount === 1 ? 'role' : 'roles'}</strong><span>{runCount} {runCount === 1 ? 'run' : 'runs'}</span></div>
+                <Group gap={4} justify="flex-end">
+                  <Button variant="subtle" rightSection={<ArrowRight size={15} />} onClick={() => {
+                    if (hasJobs) { setCountry(item.code); setStep('dates'); }
+                    else { setSearchCountry(item.code); setCurrentView('find'); }
+                  }}>{hasJobs ? 'Browse runs' : 'Find jobs'}</Button>
+                  <Menu position="bottom-end" withinPortal>
+                    <Menu.Target><ActionIcon aria-label={`Market details for ${item.name}`} variant="subtle"><MoreHorizontal size={17} /></ActionIcon></Menu.Target>
+                    <Menu.Dropdown>
+                      <Menu.Label>{item.visa_type || 'Work pathway'}</Menu.Label>
+                      {item.description && <Text size="sm" px="sm" maw={300}>{item.description}</Text>}
+                      <Menu.Label>{item.confirmed_sponsors || 0} confirmed sponsors</Menu.Label>
+                      {hasJobs && <Menu.Item leftSection={<Files size={15} />} onClick={() => { setDedupedSearch(''); setDedupedPage(1); loadDedupedView(item.code); }}>Compare reposts</Menu.Item>}
+                    </Menu.Dropdown>
+                  </Menu>
+                </Group>
+              </li>;
             })}
-          </SimpleGrid>
+          </ul>
         )}
       </Stack>
     );
@@ -170,14 +143,14 @@ export default function ExploreView({
                   <Text size="sm" fw={700}>{week.label}</Text>
                   <Badge variant="light" color="gray">{week.total_jobs} roles</Badge>
                 </Group>
-                <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }}>
+                <div className="run-history">
                   {(week.dates || []).map((date) => <RunCard key={date.date} date={date} country={country} countryName={selectedCountry.name} onOpen={openBatch} />)}
-                </SimpleGrid>
+                </div>
               </section>
             )) : (
-              <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }}>
+              <div className="run-history">
                 {allDates.map((date) => <RunCard key={date.date} date={date} country={country} countryName={selectedCountry.name} onOpen={openBatch} />)}
-              </SimpleGrid>
+              </div>
             )}
           </Stack>
         )}
@@ -381,33 +354,21 @@ const HIRE_TYPE_OPTIONS = [
 
 function RunCard({ date, country, countryName, onOpen }) {
   return (
-    <Card withBorder radius="lg" padding="md">
-      <Stack gap="sm">
-        <Group justify="space-between" align="flex-start">
-          <div>
-            <Text fw={700}>{date.display_label || date.date}</Text>
-            <Text size="xs" c="dimmed">{date.prompt || 'Saved discovery run'}</Text>
-          </div>
-          <Badge variant="light" color={date.manual_import ? 'blue' : 'gray'}>
-            {date.manual_import ? `${date.imported_count || date.jobs_count || 0} imported` : `${date.jobs_count || 0} eligible`}
-          </Badge>
-        </Group>
-        <Group gap="xs" wrap="wrap">
-          {!date.manual_import && <Badge variant="outline" color="gray">{date.confirmed_sponsors || 0} confirmed</Badge>}
-          <Badge variant="outline" color="gray">{date.total_inspected || 0} inspected</Badge>
-          {date.shortlisted_count > 0 && <Badge variant="outline" color="yellow">{date.shortlisted_count} saved</Badge>}
-        </Group>
-        <Button size="xs" variant="default" rightSection={<ArrowRight size={14} />} onClick={() => onOpen(country, date.date, `${countryName} · ${date.display_label || date.date}`)}>Open this run</Button>
-      </Stack>
-    </Card>
+    <article className="history-entry">
+      <div><h3>{date.display_label || date.date}</h3><Text size="sm" c="dimmed">{date.prompt || 'Saved discovery run'}</Text></div>
+      <div className="history-counts">
+        <strong>{date.manual_import ? `${date.imported_count || date.jobs_count || 0} imported` : `${date.jobs_count || 0} eligible`}</strong>
+        <small>{date.total_inspected || 0} inspected{!date.manual_import && ` · ${date.confirmed_sponsors || 0} confirmed`}{date.shortlisted_count > 0 && ` · ${date.shortlisted_count} saved`}</small>
+      </div>
+      <Button variant="subtle" rightSection={<ArrowRight size={15} />} onClick={() => onOpen(country, date.date, `${countryName} · ${date.display_label || date.date}`)}>Open this run</Button>
+    </article>
   );
 }
 
 function PageHeading({ title, description }) {
   return (
     <Stack gap={4}>
-      <Text size="xs" fw={700} tt="uppercase">SEARCH HISTORY</Text>
-      <Title order={1} size="h2">{title}</Title>
+      <Title order={2} size="h3">{title}</Title>
       <Text size="sm">{description}</Text>
     </Stack>
   );

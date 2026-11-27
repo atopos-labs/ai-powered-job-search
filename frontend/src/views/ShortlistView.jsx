@@ -20,7 +20,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { Bookmark, BookmarkPlus, Download, Keyboard, Link2, MoreHorizontal, Search, Sparkles, X } from 'lucide-react';
+import { Bookmark, BookmarkPlus, Briefcase, Download, Keyboard, Plus, MoreHorizontal, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import JobCard from '../components/JobCard';
 import JobInspectorDrawer from '../components/JobInspectorDrawer';
 import SavedSearchLibraryModal from '../components/SavedSearchLibraryModal';
@@ -110,6 +110,7 @@ export default function ShortlistView({
   onTrackApplication,
   onMarkSubmitted,
   onAddByLink,
+  addJobLabel = 'Add a job',
   selectedJobIds = [],
   setSelectedJobIds,
   onBulkStatus,
@@ -145,7 +146,9 @@ export default function ShortlistView({
   const [statusNote, setStatusNote] = useState('');
   const [savingStatus, setSavingStatus] = useState(false);
   const [keyboardActiveIndex, setKeyboardActiveIndex] = useState(0);
+  const [usingRowShortcuts, setUsingRowShortcuts] = useState(false);
   const [viewMode, setViewMode] = useState('list');
+  const [filtersOpened, setFiltersOpened] = useState(false);
   const [companies, setCompanies] = useState([]);
   const [companiesTotal, setCompaniesTotal] = useState({ roles: 0, firms: 0 });
   const [companiesLoadedQueryKey, setCompaniesLoadedQueryKey] = useState('');
@@ -299,9 +302,11 @@ export default function ShortlistView({
       }
 
       if (visibleJobs.length === 0) return;
+      if (viewMode !== 'list') return;
 
       if (e.key === 'j' || e.key === 'ArrowDown') {
         e.preventDefault();
+        setUsingRowShortcuts(true);
         setKeyboardActiveIndex((prev) => {
           const next = Math.min(visibleJobs.length - 1, prev + 1);
           rowRefs.current[next]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -312,6 +317,7 @@ export default function ShortlistView({
         });
       } else if (e.key === 'k' || e.key === 'ArrowUp') {
         e.preventDefault();
+        setUsingRowShortcuts(true);
         setKeyboardActiveIndex((prev) => {
           const next = Math.max(0, prev - 1);
           rowRefs.current[next]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -351,7 +357,7 @@ export default function ShortlistView({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [visibleJobs, keyboardActiveIndex, onOpenHelpSheet, onStatusChange, onInspect, pendingStatusChange, pendingSubmit, toggleSelectJob, isSplitActive, selectedJob]);
+  }, [visibleJobs, viewMode, keyboardActiveIndex, onOpenHelpSheet, onStatusChange, onInspect, pendingStatusChange, pendingSubmit, toggleSelectJob, isSplitActive, selectedJob]);
 
   useEffect(() => {
     const lastPage = Math.max(1, Math.ceil(total / JOBS_PER_PAGE));
@@ -403,17 +409,18 @@ export default function ShortlistView({
   return (
     <Stack gap="md" className="pipeline-workspace">
       <Group justify="space-between" align="center" wrap="wrap" className="workspace-page-heading">
-        <div><Title order={1} size="h2">My jobs</Title><Text size="sm" c="dimmed" mt={4}>Your roles, applications and next steps.</Text></div>
+        <div><Title order={1} size="h2">My jobs</Title>
+          <Text size="sm" c="dimmed" aria-live="polite">{loading ? 'Loading jobs…' : error ? 'Job list unavailable' : total === 1 ? '1 matching job' : `${total.toLocaleString()} matching jobs`}</Text>
+        </div>
         <Group gap="xs" wrap="wrap">
-          <Text size="xs" c="dimmed">{total ? `${(activePage - 1) * JOBS_PER_PAGE + 1}–${Math.min(activePage * JOBS_PER_PAGE, total)} of ${total}` : '0'} roles</Text>
           {pageCount > 1 && <Pagination size="xs" total={pageCount} value={activePage} onChange={setPage} />}
-          {onGoToday && <Button size="compact-xs" variant="subtle" onClick={onGoToday}>Follow-ups {(followUpSummary.overdue || 0) + (followUpSummary.dueToday || 0)}</Button>}
-          <Button size="xs" leftSection={<Link2 size={14} />} onClick={onAddByLink}>Add role</Button>
+          <Button size="sm" leftSection={<Plus size={16} />} disabled={!onAddByLink} onClick={onAddByLink}>{addJobLabel}</Button>
           <Menu position="bottom-end" withinPortal>
             <Menu.Target>
-              <Button size="xs" variant="default" leftSection={<MoreHorizontal size={14} />}>More</Button>
+              <ActionIcon size="lg" variant="default" aria-label="More job actions"><MoreHorizontal size={17} /></ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
+              {onGoToday && <Menu.Item onClick={onGoToday}>Follow-ups ({(followUpSummary.overdue || 0) + (followUpSummary.dueToday || 0)} due)</Menu.Item>}
               <Menu.Item leftSection={<Download size={15} />} onClick={onExport}>Export filtered roles as CSV</Menu.Item>
               <Menu.Item leftSection={<Keyboard size={15} />} onClick={onOpenHelpSheet}>Keyboard shortcuts</Menu.Item>
               <Menu.Item leftSection={<Sparkles size={15} />} onClick={() => setSearchDiffModalOpen(true)}>What's new</Menu.Item>
@@ -423,11 +430,9 @@ export default function ShortlistView({
       </Group>
 
       <Stack gap={6} className="pipeline-controls">
-        <Group gap="xs" wrap="nowrap" align="center" className="pipeline-filter-row">
-          <TextInput className="pipeline-search" aria-label="Search roles" placeholder="Search roles…" value={search} onChange={(event) => onFilterChange({ search: event.currentTarget.value })} leftSection={<Search size={14} />} size="sm" />
-          <Select aria-label="Market" data={countryOptions} value={country} onChange={(value) => value && onFilterChange({ country: value })} searchable size="sm" />
-          <Select aria-label="Signal" data={SIGNAL_OPTIONS} value={signal} onChange={(value) => value && onFilterChange({ signal: value })} searchable size="sm" />
-          <Select aria-label="Sort by" data={SORT_OPTIONS} value={sortBy} onChange={(value) => value && onFilterChange({ sortBy: value })} size="sm" />
+        <div className="jobs-toolbar">
+          <TextInput className="pipeline-search" aria-label="Search roles" placeholder="Search jobs or companies" value={search} onChange={(event) => onFilterChange({ search: event.currentTarget.value })} leftSection={<Search size={16} />} size="sm" />
+          <Button variant="default" onClick={() => setFiltersOpened(!filtersOpened)} aria-expanded={filtersOpened} aria-controls="jobs-filter-panel" leftSection={<SlidersHorizontal size={15} />}>Filters</Button>
           <Menu position="bottom-end" withinPortal>
             <Menu.Target><Button size="sm" variant="default" leftSection={<Bookmark size={14} />}>Saved views</Button></Menu.Target>
             <Menu.Dropdown>
@@ -438,39 +443,34 @@ export default function ShortlistView({
               <Menu.Item leftSection={<Bookmark size={14} />} onClick={() => setLibraryModalOpen(true)}>Manage saved views ({presets.length})</Menu.Item>
             </Menu.Dropdown>
           </Menu>
-        </Group>
-        <Group justify="flex-end">
           <SegmentedControl
-            w={{ base: '100%', sm: 210 }}
             size="xs"
             aria-label="Pipeline results view"
             value={viewMode}
             onChange={setViewMode}
             data={[{ label: 'Roles', value: 'list' }, { label: 'Companies', value: 'companies' }]}
           />
-        </Group>
-        <Accordion variant="default" className="pipeline-more-filters">
-          <Accordion.Item value="more-filters">
-            <Accordion.Control>More filters</Accordion.Control>
-            <Accordion.Panel>
-              <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }}>
-                <Select label="Seniority" data={LEVEL_FILTERS} value={level} onChange={(value) => value && onFilterChange({ level: value })} />
-                <Select label="Engagement type" data={HIRE_TYPE_FILTERS} value={hireType} onChange={(value) => value && onFilterChange({ hireType: value })} />
-                <Select label="Minimum fit score" data={[{ value: '0', label: 'Any fit' }, ...[60, 70, 80, 90].map((value) => ({ value: String(value), label: `${value}+` }))]} value={String(minimumScore)} onChange={(value) => onFilterChange({ minimumScore: Number(value || 0) })} />
-                <Select label="Role validity" data={[{ value: 'ACTIVE', label: 'Active roles' }, { value: 'EXPIRED', label: 'Expired roles' }, { value: 'INVALID', label: 'Invalid roles' }, { value: 'ALL', label: 'All roles' }]} value={roleDisposition} onChange={(value) => value && onFilterChange({ roleDisposition: value })} />
-                <Select label="Date type" data={DATE_TYPE_OPTIONS} value={dateType} onChange={(value) => value && onFilterChange({ dateType: value })} />
-                <TextInput label="From" type="date" value={dateFrom} onChange={(event) => onFilterChange({ dateFrom: event.currentTarget.value })} />
-                <TextInput label="To" type="date" value={dateTo} onChange={(event) => onFilterChange({ dateTo: event.currentTarget.value })} />
-              </SimpleGrid>
-            </Accordion.Panel>
-          </Accordion.Item>
-        </Accordion>
-        <Group justify="space-between" gap="xs" wrap="wrap">
+        </div>
+        <div id="jobs-filter-panel" hidden={!filtersOpened}>
+          <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} className="jobs-filter-fields">
+            <Select label="Market" data={countryOptions} value={country} onChange={(value) => value && onFilterChange({ country: value })} searchable />
+            <Select label="Signal" data={SIGNAL_OPTIONS} value={signal} onChange={(value) => value && onFilterChange({ signal: value })} searchable />
+            <Select label="Sort by" data={SORT_OPTIONS} value={sortBy} onChange={(value) => value && onFilterChange({ sortBy: value })} />
+            <Select label="Seniority" data={LEVEL_FILTERS} value={level} onChange={(value) => value && onFilterChange({ level: value })} />
+            <Select label="Engagement type" data={HIRE_TYPE_FILTERS} value={hireType} onChange={(value) => value && onFilterChange({ hireType: value })} />
+            <Select label="Minimum fit score" data={[{ value: '0', label: 'Any fit' }, ...[60, 70, 80, 90].map((value) => ({ value: String(value), label: `${value}+` }))]} value={String(minimumScore)} onChange={(value) => onFilterChange({ minimumScore: Number(value || 0) })} />
+            <Select label="Role validity" data={[{ value: 'ACTIVE', label: 'Active roles' }, { value: 'EXPIRED', label: 'Expired roles' }, { value: 'INVALID', label: 'Invalid roles' }, { value: 'ALL', label: 'All roles' }]} value={roleDisposition} onChange={(value) => value && onFilterChange({ roleDisposition: value })} />
+            <Select label="Date type" data={DATE_TYPE_OPTIONS} value={dateType} onChange={(value) => value && onFilterChange({ dateType: value })} />
+            <TextInput label="From" type="date" value={dateFrom} onChange={(event) => onFilterChange({ dateFrom: event.currentTarget.value })} />
+            <TextInput label="To" type="date" value={dateTo} onChange={(event) => onFilterChange({ dateTo: event.currentTarget.value })} />
+          </SimpleGrid>
+        </div>
+        {hasFilters && <Group justify="space-between" gap="xs" wrap="wrap">
           <Group gap={5} wrap="wrap" aria-label="Active filters">
             {activeFilters.map(([label, value, patch]) => <Badge key={label} variant="light" color="gray" rightSection={<ActionIcon size="xs" variant="transparent" aria-label={`Remove ${label} filter`} onClick={() => onFilterChange(patch)}><X size={11} /></ActionIcon>}>{label}: {value}</Badge>)}
             {hasFilters && <Button size="compact-xs" variant="subtle" onClick={resetFilters}>Clear filters</Button>}
           </Group>
-        </Group>
+        </Group>}
         <Group gap="xs" wrap="nowrap" role="group" aria-label="Filter pipeline by stage" className="pipeline-stage-filters">
             {PIPELINE_STAGES.map((stage) => {
               const selected = status === stage.value;
@@ -489,6 +489,10 @@ export default function ShortlistView({
               );
             })}
         </Group>
+        <Select className="jobs-mobile-stage" label="Application stage" value={status}
+          allowDeselect={false} onChange={value => value && onFilterChange({ status: value })}
+          data={[...PIPELINE_STAGES.map(stage => ({ value: stage.value, label: `${stage.value === 'ALL' ? 'All stages' : stage.label} (${stage.count(stageCounts) ?? '…'})` })),
+            ...(!PIPELINE_STAGES.some(stage => stage.value === status) ? [{ value: status, label: activeFilters.find(([name]) => name === 'Stage')?.[1]?.replaceAll('_', ' ') || status }] : [])]} />
       </Stack>
 
 
@@ -549,10 +553,10 @@ export default function ShortlistView({
           {companiesError && <Text size="sm" c="red" role="alert">{companiesError}</Text>}
           {companiesLoading ? (
             <Group justify="center" py="lg"><Loader size="sm" /><Text size="sm" c="dimmed">Loading employers and matching role counts…</Text></Group>
-          ) : companies.length === 0 ? (
+          ) : companiesError && companies.length === 0 ? null : companies.length === 0 ? (
             <Stack align="center" gap="xs" py="lg">
-              <Text fw={600}>No companies match these filters.</Text>
-              <Text size="sm" c="dimmed">Clear a filter or find more roles.</Text>
+              <Text fw={600}>{hasFilters ? 'No matching companies' : 'No companies to show yet'}</Text>
+              <Button variant="default" disabled={!hasFilters && !onAddByLink} onClick={hasFilters ? resetFilters : onAddByLink}>{hasFilters ? 'Clear filters' : addJobLabel}</Button>
             </Stack>
           ) : (
           <>
@@ -637,12 +641,13 @@ export default function ShortlistView({
         </Stack>
       ) : loading && shownJobs.length === 0 ? (
         <Card withBorder radius="lg" padding="md"><Group justify="center"><Loader size="sm" /><Text size="sm" c="dimmed">Loading your roles…</Text></Group></Card>
-      ) : shownJobs.length === 0 ? (
+      ) : error && shownJobs.length === 0 ? null : shownJobs.length === 0 ? (
         <Card withBorder radius="lg" padding="md">
-          <Stack align="center" gap="xs">
-            <Text fw={700}>{status === 'applied' ? 'No applied roles match this view.' : 'No roles match this view.'}</Text>
-            <Text size="sm" c="dimmed">{status === 'applied' && (dateFrom || dateTo) ? 'Clear the date filters to include applications with unknown or earlier applied dates.' : status === 'applied' ? 'After you submit on the employer site, mark the role as Applied here.' : 'Try clearing a filter, or find new roles in Find jobs.'}</Text>
-            {hasFilters && <Button variant="default" onClick={resetFilters}>Clear filters</Button>}
+          <Stack align="center" gap="xs" py="lg" ta="center">
+            <Briefcase size={26} aria-hidden="true" />
+            <Title order={2} size="h4">{hasFilters ? 'No jobs match this view' : 'Add your first job'}</Title>
+            <Text size="sm" c="dimmed">{hasFilters ? status === 'applied' ? 'After you submit on the employer’s site, mark the job as Applied here.' : 'Try a different search or clear your filters.' : 'Save a posting to track its application stage and your next follow-up.'}</Text>
+            <Button variant="default" disabled={!hasFilters && !onAddByLink} onClick={hasFilters ? resetFilters : onAddByLink}>{hasFilters ? 'Clear filters' : addJobLabel}</Button>
           </Stack>
         </Card>
       ) : (
@@ -706,7 +711,7 @@ export default function ShortlistView({
                         onSignalFilter={(value) => onFilterChange({ signal: value })}
                         selectable
                         selected={selectedJobIds.includes(getJobId(job))}
-                        isKeyboardActive={idx === keyboardActiveIndex}
+                        isKeyboardActive={usingRowShortcuts && idx === keyboardActiveIndex}
                         onToggleSelect={toggleSelectJob}
                         onInspect={onInspect}
                         onStatusChange={(jobId, nextStatus, targetJob) => {

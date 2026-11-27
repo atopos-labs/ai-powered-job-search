@@ -7,11 +7,18 @@ This is a release aid, not proof that all possible sensitive data is absent.
 """
 from __future__ import annotations
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
+
+
+REVIEWED_SCREENSHOTS = {
+    "docs/demo.png": "bc1007a4ae9b6a862731fb806da6825a5e41f6b331aed354721f25850b343e53",
+    "docs/search-progress.png": "4436d8a98976b0808af2b82b217435f0447431c678f82d63c6bcf3a710285c36",
+}
 
 
 def git(*args: str) -> bytes:
@@ -64,7 +71,8 @@ def main() -> int:
             findings.append((name, "private/runtime path"))
         blob = path.read_bytes() if args.working_tree else git("show", f":{name}" if args.staged else f"{args.commit}:{name}")
         if b"\0" in blob or name.lower().endswith((".png", ".jpg", ".pdf", ".docx", ".zip", ".db")):
-            if name != "docs/demo.png": findings.append((name, "unreviewed binary"))
+            if REVIEWED_SCREENSHOTS.get(name) != hashlib.sha256(blob).hexdigest():
+                findings.append((name, "unreviewed binary"))
             continue
         text = blob.decode("utf-8-sig", errors="replace")
         lower = text.casefold()

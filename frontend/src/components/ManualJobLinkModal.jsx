@@ -124,10 +124,10 @@ export default function ManualJobLinkModal({ opened, onClose, countries, default
     });
   };
   return (
-    <Modal opened={opened} onClose={close} title="Add a job from its link" centered size="lg">
+    <Modal opened={opened} onClose={close} title="Add a job" centered size="lg">
       <Stack gap="md">
-        <Text size="sm" c="dimmed">Paste the exact job posting link. We’ll try to extract the role details; review and correct them before saving.</Text>
-        <SegmentedControl value={intakeMode} onChange={(value) => { cancelPreview(); setIntakeMode(value); setFields(null); setBulkResults(null); setError(''); }} data={[{ label: 'One link', value: 'single' }, { label: 'Paste job text', value: 'text' }, { label: 'Multiple links', value: 'bulk' }]} />
+        <Text size="sm" c="dimmed">Use a posting link or paste the job description. You’ll review the details before saving.</Text>
+        <SegmentedControl aria-label="How to add a job" value={intakeMode} onChange={(value) => { cancelPreview(); setIntakeMode(value); setFields(null); setBulkResults(null); setError(''); }} data={[{ label: 'One link', value: 'single' }, { label: 'Paste job text', value: 'text' }, { label: 'Multiple links', value: 'bulk' }]} />
         {hasRestoredDraft && (
           <AppFeedback tone="info" title="Restored unsaved draft">
             <Group justify="space-between" align="center" wrap="wrap">
@@ -145,10 +145,10 @@ export default function ManualJobLinkModal({ opened, onClose, countries, default
         )}
         <Select label="Market" data={countries.map((item) => ({ value: item.code, label: item.name }))}
           value={countryCode} onChange={(value) => { cancelPreview(); setCountryCode(value || 'UK'); setFields(null); setBulkResults(null); }} searchable allowDeselect={false} />
-        {(intakeMode === 'single' || intakeMode === 'text') && <TextInput label={intakeMode === 'text' ? 'Job posting URL (optional)' : 'Job posting URL'} placeholder="https://jobs.example.com/roles/123" value={url}
+        {(intakeMode === 'single' || intakeMode === 'text') && <TextInput required={intakeMode === 'single'} label={intakeMode === 'text' ? 'Job posting URL (optional)' : 'Job posting URL'} placeholder="https://jobs.example.com/roles/123" value={url}
           onChange={(event) => { cancelPreview(); setUrl(event.currentTarget.value); setFields(null); setError(''); }} leftSection={<Link2 size={15} />} />
         }
-        {intakeMode === 'text' && !fields && <Textarea label="Paste job posting text" description="Paste the job description or an email excerpt. Suggested fields must be reviewed. The original pasted text is not stored." minRows={7} maxRows={12} maxLength={20000} value={captureText} onChange={(event) => setCaptureText(event.currentTarget.value)} />}
+        {intakeMode === 'text' && !fields && <Textarea label="Paste job posting text" description="Paste at least 20 characters from the posting. Review the suggested fields before saving." minRows={7} maxRows={12} maxLength={20000} value={captureText} onChange={(event) => setCaptureText(event.currentTarget.value)} />}
         {intakeMode === 'bulk' && <>
           <Textarea label="Job posting links" description="Paste one URL per line (up to 20). Each link is previewed independently." minRows={5} maxRows={10} value={bulkText} onChange={(event) => { cancelPreview(); setBulkText(event.currentTarget.value); setBulkResults(null); }} placeholder="https://jobs.example.com/role/123" />
           {bulkResults && <Stack gap="xs">
@@ -177,11 +177,11 @@ export default function ManualJobLinkModal({ opened, onClose, countries, default
             {fields.possible_duplicates?.length > 0 && <AppFeedback tone="warning" title="Possible existing roles">{fields.possible_duplicates.map((item) => `${item.company} — ${item.title}`).join(' · ')}</AppFeedback>}
           </>}
           {fields.final_url && fields.final_url !== fields.original_apply_url && <Text size="xs" c="dimmed" style={{ overflowWrap: 'anywhere' }}>Resolved posting link: {fields.final_url}</Text>}
-          <Group grow><TextInput label="Company" value={fields.company || ''} onChange={(event) => update('company', event.currentTarget.value)} />
-            <TextInput label="Job title" value={fields.title || ''} onChange={(event) => update('title', event.currentTarget.value)} /></Group>
+          <Group grow><TextInput required label="Company" value={fields.company || ''} onChange={(event) => update('company', event.currentTarget.value)} />
+            <TextInput required label="Job title" value={fields.title || ''} onChange={(event) => update('title', event.currentTarget.value)} /></Group>
           <TextInput label="Location (optional)" value={fields.location || ''} onChange={(event) => update('location', event.currentTarget.value)} />
           {fields.requisition_id && <TextInput label="Requisition ID (optional)" value={fields.requisition_id} onChange={(event) => update('requisition_id', event.currentTarget.value)} />}
-          <Textarea label="Job description" minRows={5} maxRows={10} value={fields.description || ''} onChange={(event) => update('description', event.currentTarget.value)} />
+          <Textarea required label="Job description" minRows={5} maxRows={10} value={fields.description || ''} onChange={(event) => update('description', event.currentTarget.value)} />
           {!fields.captureText && <Checkbox checked={alreadyApplied} onChange={(event) => setAlreadyApplied(event.currentTarget.checked)}
             label="I already submitted an application for this role" />}
           {!fields.captureText && <Text size="xs" c="dimmed">Checking this adds it directly to Applied and creates a follow-up reminder. Otherwise, it’s saved as a new role to apply to.</Text>}
@@ -196,7 +196,7 @@ export default function ManualJobLinkModal({ opened, onClose, countries, default
             <Button onClick={previewCapture} loading={previewLoading} disabled={captureText.trim().length < 20 || previewLoading}>Review pasted text</Button>
           </> : !fields ? <>
             <Button variant="default" onClick={close} disabled={saving}>Cancel</Button>
-            <Button variant="light" onClick={enterManually} disabled={previewLoading}>Enter manually</Button>
+            <Button variant="light" onClick={enterManually} disabled={previewLoading || !url.trim()}>Enter manually</Button>
             {previewLoading && <Button variant="default" onClick={cancelPreview}>Cancel reading</Button>}
             <Button onClick={preview} loading={previewLoading} disabled={!url.trim() || previewLoading}>Read link</Button>
           </> : <>

@@ -31,7 +31,6 @@ export default function KeyboardShortcutsModal({ opened, onClose }) {
       centered
       size="md"
       radius="lg"
-      aria-label="Keyboard shortcuts help sheet"
     >
       <Stack gap="md">
         <Text size="xs" c="dimmed">

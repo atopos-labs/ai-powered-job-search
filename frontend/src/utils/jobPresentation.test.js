@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getJobDisplayDate } from './jobPresentation.js';
+import { formatJobPay, getJobDisplayDate } from './jobPresentation.js';
+
+test('pay labels distinguish posted ranges, estimates, and older records with unknown provenance', () => {
+  assert.equal(formatJobPay({ salary: '£50k', is_salary_posted: true }), '£50k');
+  assert.equal(formatJobPay({ salary: '£50k', is_salary_posted: false }), 'Estimated pay · £50k');
+  assert.equal(formatJobPay({ expected_tc: '£50k' }), 'Estimated pay · £50k');
+  assert.equal(formatJobPay({ salary: '£50k' }), 'Unverified pay · £50k');
+  assert.equal(formatJobPay({ salary: 'Not posted (no benchmark configured for this level)' }), '');
+  assert.equal(formatJobPay({}), '');
+});
 
 test('saved and applied dates take precedence over discovery and checks', () => {
   for (const label of ['Added', 'Applied']) {

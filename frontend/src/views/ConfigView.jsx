@@ -86,7 +86,7 @@ const SEARCH_LISTS = [
   ['priority_channels', 'Preferred channels'],
 ];
 
-export default function ConfigView({ onSaved, onDirtyChange, onOpenSourceHealth, onOpenOutcomeFunnel, onOpenPreferenceFeedback }) {
+export default function ConfigView({ demo, onSaved, onDirtyChange, onOpenSourceHealth, onOpenOutcomeFunnel, onOpenPreferenceFeedback }) {
   const [documents, setDocuments] = useState(null);
   const [jsonDrafts, setJsonDrafts] = useState({});
   const [loading, setLoading] = useState(true);
@@ -125,7 +125,7 @@ export default function ConfigView({ onSaved, onDirtyChange, onOpenSourceHealth,
     }
   }, []);
 
-  useEffect(() => { void refreshExtensionPairings(); }, [refreshExtensionPairings]);
+  useEffect(() => { if (!demo) void refreshExtensionPairings(); }, [demo, refreshExtensionPairings]);
 
   const createExtensionPairingCode = async () => {
     setExtensionPairingBusy(true);
@@ -281,47 +281,17 @@ export default function ConfigView({ onSaved, onDirtyChange, onOpenSourceHealth,
               <Menu.Item onClick={onOpenPreferenceFeedback}>Preference feedback</Menu.Item>
             </Menu.Dropdown>
           </Menu>
-          <Button size="xs" onClick={save} loading={saving} leftSection={saving ? undefined : <Save size={15} />}>Save changes</Button>
+          <Button size="xs" onClick={save} disabled={!hasUnsavedChanges} loading={saving} leftSection={saving ? undefined : <Save size={15} />}>Save changes</Button>
         </Group>
       </Group>
 
       {error && <Alert color="red" title="Not saved" icon={<AlertCircle size={16} />} withCloseButton onClose={() => setError('')}>{error}</Alert>}
       {notice && <Alert color="blue" title="Saved locally" icon={<Check size={16} />} withCloseButton onClose={() => setNotice('')}>{notice}</Alert>}
 
-      <Alert className="config-privacy-note" color="cyan" title="Candidate-specific settings stay local" icon={<ShieldCheck size={17} />}>
-        Candidate details and search defaults stay on this device. Editing relocation policy or visa rules changes shared workspace settings.
-      </Alert>
-
-      <Card withBorder>
-        <Stack gap="sm">
-          <SectionTitle title="Chrome application preparation" detail="Pair the local extension to start AGY or Codex preparation from a job posting." />
-          <Text size="sm" c="dimmed">Install the unpacked extension from the repository's <code>extension</code> folder. The local backend must be running. Pairing authorizes this browser extension to create and monitor preparation sessions.</Text>
-          <Text size="sm" c="dimmed">Current Chrome tab mode uses Chrome DevTools MCP. In Chrome 144+, enable remote debugging at <code>chrome://inspect/#remote-debugging</code> and approve the agent connection. No companion extension or browser token is required.</Text>
-          {extensionPairingError && <Alert color="red" title="Extension pairing" icon={<AlertCircle size={16} />}>{extensionPairingError}</Alert>}
-          {extensionPairingCode ? (
-            <Alert color="blue" title="Enter this code in the extension popup" icon={<ShieldCheck size={16} />}>
-              <Text size="xl" fw={700} ff="monospace">{extensionPairingCode.code}</Text>
-              <Text size="xs">Expires {new Date(extensionPairingCode.expires_at).toLocaleTimeString()} · one use</Text>
-              <Button mt="xs" size="compact-xs" variant="subtle" onClick={createExtensionPairingCode} loading={extensionPairingBusy}>Generate a new code</Button>
-            </Alert>
-          ) : (
-            <Button size="xs" w="fit-content" onClick={createExtensionPairingCode} loading={extensionPairingBusy}>Generate pairing code</Button>
-          )}
-          {extensionPairings.length > 0 && <Stack gap={6}>
-            <Group justify="space-between">
-              <Text size="sm" fw={600}>Paired extensions</Text>
-              <Button size="compact-xs" variant="subtle" onClick={refreshExtensionPairings}>Refresh</Button>
-            </Group>
-            {extensionPairings.map((pairing) => <Group key={pairing.id} justify="space-between" gap="xs">
-              <Text size="xs">Chrome extension · paired {new Date(pairing.created_at).toLocaleString()}</Text>
-              <Button size="compact-xs" variant="subtle" color="red" onClick={() => revokeExtensionPairing(pairing.id)} loading={extensionPairingBusy}>Revoke</Button>
-            </Group>)}
-          </Stack>}
-        </Stack>
-      </Card>
+      <p className="storage-note"><ShieldCheck size={16} />Your profile stays on this device. Discovery and AI preparation may contact external services.</p>
 
       <Tabs defaultValue="candidate" keepMounted={false}>
-        <Tabs.List grow>
+        <Tabs.List aria-label="Settings sections">
           <Tabs.Tab value="candidate" leftSection={<UserRound size={15} />}>Profile & resume</Tabs.Tab>
           <Tabs.Tab value="scout">Search defaults</Tabs.Tab>
           <Tabs.Tab value="preferences">Preferences</Tabs.Tab>
@@ -335,25 +305,30 @@ export default function ConfigView({ onSaved, onDirtyChange, onOpenSourceHealth,
                 <SectionTitle title="Personal details" detail="Used to assess location eligibility and personalize application material." />
                 <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
                   <TextInput label="Full name" value={identity.full_name || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'full_name'], event.currentTarget.value)} />
-                  <TextInput label="First name" description="Used for First Name / Given Name ATS fields." value={identity.first_name || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'first_name'], event.currentTarget.value)} />
-                  <TextInput label="Last name" description="Used for Last Name / Family Name ATS fields." value={identity.last_name || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'last_name'], event.currentTarget.value)} />
-                  <TextInput label="Email" value={identity.email || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'email'], event.currentTarget.value)} />
-                  <TextInput label="Phone" value={identity.phone || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'phone'], event.currentTarget.value)} />
+                  <TextInput type="email" label="Email" value={identity.email || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'email'], event.currentTarget.value)} />
+                  <TextInput type="tel" label="Phone" value={identity.phone || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'phone'], event.currentTarget.value)} />
                   <TextInput label="Current city" value={identity.current_city || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'current_city'], event.currentTarget.value)} />
                   <TextInput label="Current country" value={identity.current_country || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'current_country'], event.currentTarget.value)} />
-                  <TextInput label="Citizenship" value={identity.citizenship || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'citizenship'], event.currentTarget.value)} />
-                  <TextInput label="Street address" description="Used for Address ATS fields." value={identity.address_line1 || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'address_line1'], event.currentTarget.value)} />
-                  <TextInput label="City" description="Used for City ATS fields." value={identity.city || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'city'], event.currentTarget.value)} />
-                  <TextInput label="Postcode / ZIP" description="Used for Postcode / ZIP ATS fields." value={identity.postcode || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'postcode'], event.currentTarget.value)} />
-                  <TextInput label="Country of residence" description="Used for Country ATS fields." value={identity.country || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'country'], event.currentTarget.value)} />
-                  <TextInput label="Date of birth" description="YYYY-MM-DD. Only filled when the form asks." value={identity.dob || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'dob'], event.currentTarget.value)} />
-                  <TextInput label="Gender" description="Used for Gender ATS fields." value={identity.gender || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'gender'], event.currentTarget.value)} />
                   <Select label="Willing to relocate" data={[{ value: 'unknown', label: 'Unknown' }, { value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} value={identity.willing_to_relocate === true ? 'yes' : identity.willing_to_relocate === false ? 'no' : 'unknown'} onChange={value => updateProfile(['candidate', 'identity', 'willing_to_relocate'], value === 'yes' ? true : value === 'no' ? false : null)} />
                 </SimpleGrid>
-                <ResumeDropzone
+                <details className="profile-extra">
+                  <summary>Additional details for application forms</summary>
+                  <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
+                      <TextInput label="First name" value={identity.first_name || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'first_name'], event.currentTarget.value)} />
+                      <TextInput label="Last name" value={identity.last_name || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'last_name'], event.currentTarget.value)} />
+                      <TextInput label="Citizenship" value={identity.citizenship || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'citizenship'], event.currentTarget.value)} />
+                      <TextInput label="Street address" value={identity.address_line1 || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'address_line1'], event.currentTarget.value)} />
+                      <TextInput label="City" value={identity.city || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'city'], event.currentTarget.value)} />
+                      <TextInput label="Postcode / ZIP" value={identity.postcode || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'postcode'], event.currentTarget.value)} />
+                      <TextInput label="Country of residence" value={identity.country || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'country'], event.currentTarget.value)} />
+                      <TextInput label="Date of birth" description="YYYY-MM-DD. Only filled when the form asks." value={identity.dob || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'dob'], event.currentTarget.value)} />
+                      <TextInput label="Gender" value={identity.gender || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'gender'], event.currentTarget.value)} />
+                  </SimpleGrid>
+                </details>
+                {demo ? <Text size="sm" c="dimmed">Resume uploads are available in your personal workspace.</Text> : <ResumeDropzone
                   resumePath={identity.resume_path || ''}
                   onPathChange={(val) => updateProfile(['candidate', 'identity', 'resume_path'], val)}
-                />
+                />}
                 <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
                   <TextInput label="LinkedIn" value={links.linkedin || ''} onChange={(event) => updateProfile(['candidate', 'links', 'linkedin'], event.currentTarget.value)} />
                   <TextInput label="GitHub" value={links.github || ''} onChange={(event) => updateProfile(['candidate', 'links', 'github'], event.currentTarget.value)} />
@@ -406,11 +381,14 @@ export default function ConfigView({ onSaved, onDirtyChange, onOpenSourceHealth,
                       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
                         <Select label="Requires visa sponsorship" data={[{ value: 'unknown', label: 'Unknown' }, { value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} value={screening.requires_visa_sponsorship === true ? 'yes' : screening.requires_visa_sponsorship === false ? 'no' : 'unknown'} onChange={value => updateProfile(['candidate', 'ats_screening_assertions', 'requires_visa_sponsorship'], value === 'yes' ? true : value === 'no' ? false : null)} />
                         <Select label="Has domestic work authorization" data={[{ value: 'unknown', label: 'Unknown' }, { value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} value={screening.has_domestic_work_authorization_without_sponsorship === true ? 'yes' : screening.has_domestic_work_authorization_without_sponsorship === false ? 'no' : 'unknown'} onChange={value => updateProfile(['candidate', 'ats_screening_assertions', 'has_domestic_work_authorization_without_sponsorship'], value === 'yes' ? true : value === 'no' ? false : null)} />
-                                                <TextInput label="Salary expectation" description="Used for Salary / Compensation ATS fields." value={String(screening.salary_expectation?.preferred_display ?? screening.salary_expectation?.target ?? screening.salary_expectation?.amount ?? '')} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'salary_expectation'], { ...(screening.salary_expectation || {}), amount: event.currentTarget.value === '' ? '' : Number(event.currentTarget.value) || event.currentTarget.value, preferred_display: event.currentTarget.value })} />
-                        <TextInput label="EEO gender" description="Used for Gender / EEO ATS fields." value={screening.eeo_choices?.gender ?? screening.eeo_demographic_preference ?? ''} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'eeo_choices'], { ...(screening.eeo_choices || {}), gender: event.currentTarget.value })} />
-                        <TextInput label="EEO race / ethnicity" description="Used for Race / Ethnicity ATS fields." value={screening.eeo_choices?.race_ethnicity ?? ''} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'eeo_choices'], { ...(screening.eeo_choices || {}), race_ethnicity: event.currentTarget.value })} />
-                        <TextInput label="EEO veteran status" description="Used for Veteran Status ATS fields." value={screening.eeo_choices?.veteran_status ?? ''} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'eeo_choices'], { ...(screening.eeo_choices || {}), veteran_status: event.currentTarget.value })} />
-                        <TextInput label="EEO disability status" description="Used for Disability / EEO ATS fields." value={screening.eeo_choices?.disability_status ?? ''} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'eeo_choices'], { ...(screening.eeo_choices || {}), disability_status: event.currentTarget.value })} />
+                        <TextInput label="Salary expectation" description="Used for Salary / Compensation ATS fields." value={String(screening.salary_expectation?.preferred_display ?? screening.salary_expectation?.target ?? screening.salary_expectation?.amount ?? '')} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'salary_expectation'], { ...(screening.salary_expectation || {}), amount: event.currentTarget.value === '' ? '' : Number(event.currentTarget.value) || event.currentTarget.value, preferred_display: event.currentTarget.value })} />
+                      </SimpleGrid>
+                      <SectionTitle title="Equal Employment Opportunity (EEO)" detail="Optional answers for employer demographic questionnaires. Leave any field blank to keep it unspecified." />
+                      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                        <TextInput label="Gender for EEO questions" value={screening.eeo_choices?.gender ?? screening.eeo_demographic_preference ?? ''} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'eeo_choices'], { ...(screening.eeo_choices || {}), gender: event.currentTarget.value })} />
+                        <TextInput label="Race or ethnicity" value={screening.eeo_choices?.race_ethnicity ?? ''} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'eeo_choices'], { ...(screening.eeo_choices || {}), race_ethnicity: event.currentTarget.value })} />
+                        <TextInput label="Veteran status" value={screening.eeo_choices?.veteran_status ?? ''} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'eeo_choices'], { ...(screening.eeo_choices || {}), veteran_status: event.currentTarget.value })} />
+                        <TextInput label="Disability status" value={screening.eeo_choices?.disability_status ?? ''} onChange={(event) => updateProfile(['candidate', 'ats_screening_assertions', 'eeo_choices'], { ...(screening.eeo_choices || {}), disability_status: event.currentTarget.value })} />
                       </SimpleGrid>
                     </Stack>
                   </Card>
@@ -464,7 +442,7 @@ export default function ConfigView({ onSaved, onDirtyChange, onOpenSourceHealth,
               </SimpleGrid>
               <Textarea label="Default search guidance" description="Optional; can still be changed for one search." minRows={2} autosize maxRows={5} maxLength={4000} value={settings.default_guidance || ''} onChange={(event) => updateSettings('default_guidance', event.currentTarget.value)} />
               <SimpleGrid cols={{ base: 1, sm: 3 }}>
-                <Switch label="AI browser discovery" description="Run Stage 2 using the selected CLI and Jev MCP." checked={Boolean(settings.use_jev_browser)} onChange={(event) => updateSettings('use_jev_browser', event.currentTarget.checked)} />
+                <Switch label="JEV Browser discovery" description="Use JEV by default for Gemini or Codex searches." checked={Boolean(settings.use_jev_browser)} onChange={(event) => updateSettings('use_jev_browser', event.currentTarget.checked)} />
                 <Switch label="Dry run by default" description="Do not save search results unless changed for a run." checked={Boolean(settings.dry_run)} onChange={(event) => updateSettings('dry_run', event.currentTarget.checked)} />
                 <Switch label="Role audit by default" description="Write per-role include/drop decisions to a local audit file." checked={Boolean(settings.audit_rejections)} onChange={(event) => updateSettings('audit_rejections', event.currentTarget.checked)} />
               </SimpleGrid>
@@ -493,6 +471,37 @@ export default function ConfigView({ onSaved, onDirtyChange, onOpenSourceHealth,
         <Tabs.Panel value="advanced" pt="md">
           <Stack gap="md">
             <Accordion variant="separated">
+              <Accordion.Item value="chrome-preparation">
+                <Accordion.Control>Chrome extension pairing</Accordion.Control>
+                <Accordion.Panel>
+                  {demo ? <Text size="sm">Pairing is available in your personal workspace.</Text> : (
+                    <Stack gap="sm">
+                      <Text size="sm" c="dimmed">Install the unpacked extension from the repository's <code>extension</code> folder. The local backend must be running. Pairing authorizes this browser extension to create and monitor preparation sessions.</Text>
+                      <Text size="sm" c="dimmed">Current Chrome tab mode uses Chrome DevTools MCP. In Chrome 144+, enable remote debugging at <code>chrome://inspect/#remote-debugging</code> and approve the agent connection. No companion extension or browser token is required.</Text>
+                      {extensionPairingError && <Alert color="red" title="Extension pairing" icon={<AlertCircle size={16} />}>{extensionPairingError}</Alert>}
+                      {extensionPairingCode ? (
+                        <Alert color="blue" title="Enter this code in the extension popup" icon={<ShieldCheck size={16} />}>
+                          <Text size="xl" fw={700} ff="monospace">{extensionPairingCode.code}</Text>
+                          <Text size="xs">Expires {new Date(extensionPairingCode.expires_at).toLocaleTimeString()} · one use</Text>
+                          <Button mt="xs" size="compact-xs" variant="subtle" onClick={createExtensionPairingCode} loading={extensionPairingBusy}>Generate a new code</Button>
+                        </Alert>
+                      ) : (
+                        <Button size="xs" w="fit-content" onClick={createExtensionPairingCode} loading={extensionPairingBusy}>Generate pairing code</Button>
+                      )}
+                      {extensionPairings.length > 0 && <Stack gap={6}>
+                        <Group justify="space-between">
+                          <Text size="sm" fw={600}>Paired extensions</Text>
+                          <Button size="compact-xs" variant="subtle" onClick={refreshExtensionPairings}>Refresh</Button>
+                        </Group>
+                        {extensionPairings.map((pairing) => <Group key={pairing.id} justify="space-between" gap="xs">
+                          <Text size="xs">Chrome extension · paired {new Date(pairing.created_at).toLocaleString()}</Text>
+                          <Button size="compact-xs" variant="subtle" color="red" onClick={() => revokeExtensionPairing(pairing.id)} loading={extensionPairingBusy}>Revoke</Button>
+                        </Group>)}
+                      </Stack>}
+                    </Stack>
+                  )}
+                </Accordion.Panel>
+              </Accordion.Item>
               <Accordion.Item value="candidate-json">
                 <Accordion.Control>Complete candidate profile JSON</Accordion.Control>
                 <Accordion.Panel><JsonEditor title="Complete candidate profile" description="Edit candidate_profile.json. Keep verified claims evidence-backed." value={jsonDrafts.candidate_profile} onChange={(value) => setJsonDrafts((current) => ({ ...current, candidate_profile: value }))} onApply={() => applyJsonDraft('candidate_profile')} /></Accordion.Panel>
@@ -525,7 +534,7 @@ export default function ConfigView({ onSaved, onDirtyChange, onOpenSourceHealth,
 }
 
 function SectionTitle({ title, detail }) {
-  return <div><Text fw={750}>{title}</Text><Text size="xs" c="dimmed" mt={3}>{detail}</Text></div>;
+  return <div className="settings-section-title"><Title order={2} size="h4">{title}</Title><Text size="sm" c="dimmed" mt={3}>{detail}</Text></div>;
 }
 
 function JsonEditor({ title, description, value, onChange, onApply }) {

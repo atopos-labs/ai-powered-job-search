@@ -33,7 +33,7 @@ import {
   Zap,
   ShieldCheck,
 } from 'lucide-react';
-import { APPLICATION_STATUSES, JOB_ACTION_COLORS, formatJobLocation, getApplicationStatusMeta, getJobDisplayDate, getJobId, getJobUrl, getSeniorityLabel, hasUsableApplicationUrl, postingCheckIsFresh, sponsorshipColor } from '../utils/jobPresentation';
+import { APPLICATION_STATUSES, JOB_ACTION_COLORS, formatJobLocation, formatJobPay, getApplicationStatusMeta, getJobDisplayDate, getJobId, getJobUrl, getSeniorityLabel, hasUsableApplicationUrl, postingCheckIsFresh, sponsorshipColor } from '../utils/jobPresentation';
 
 import { getJobSignal, jobSignalLabel } from '../utils/jobSignals';
 
@@ -120,7 +120,7 @@ export default function JobCard({
   const remote = job?.track === 'GLOBAL_REMOTE' || job?.country_code === 'REMOTE';
   const needsPostingRecheck = shortlistMode && !alreadyApplied && job?.application_eligible === true && !postingCheckIsFresh(job);
   const location = formatJobLocation(job, remote ? 'Global remote' : 'Location unverified');
-  const compensation = job?.salary || job?.expected_tc;
+  const compensation = formatJobPay(job);
   const displayDate = getJobDisplayDate(job);
   const pipelineDate = displayDate
     ? new Date(displayDate.value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })

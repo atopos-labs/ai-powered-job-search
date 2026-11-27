@@ -53,23 +53,17 @@ export default function FollowUpQueue({ queue, loading, onEdit, onComplete, onSn
   const visibleItems = showAll ? filteredItems : filteredItems.slice(0, 5);
 
   return (
-    <Accordion variant="separated" defaultValue={defaultOpen ? 'follow-ups' : undefined}>
+    <Accordion className="agenda" variant="default" defaultValue={defaultOpen ? 'follow-ups' : undefined}>
       <Accordion.Item value="follow-ups">
         <Accordion.Control>
           <Group justify="space-between" wrap="wrap">
             <Group gap="sm">
               <ListTodo size={18} aria-hidden="true" />
               <Stack gap={2}>
-                <Text fw={600}>Follow-ups</Text>
-                <Text size="xs" c="dimmed">Due dates and next steps</Text>
+                <Text component="span" className="agenda-title">Follow-ups</Text>
               </Stack>
             </Group>
-            <Group gap="xs">
-              {queue?.overdue_count > 0 && <Badge color="red" variant="light">{queue.overdue_count} overdue</Badge>}
-              {queue?.due_today_count > 0 && <Badge color="orange" variant="light">{queue.due_today_count} due today</Badge>}
-              {queue?.upcoming_count > 0 && <Badge color="blue" variant="light">{queue.upcoming_count} upcoming</Badge>}
-              <Badge color="gray" variant="light">{loading ? 'Loading' : `${allItems.length} open`}</Badge>
-            </Group>
+            <Text component="span" size="sm" c="dimmed">{loading ? 'Loading' : `${allItems.length} open`}</Text>
           </Group>
         </Accordion.Control>
         <Accordion.Panel>
@@ -79,8 +73,9 @@ export default function FollowUpQueue({ queue, loading, onEdit, onComplete, onSn
           <Text size="sm" c="dimmed">No open follow-ups. Add a next action from a saved role.</Text>
         ) : (
           <Stack gap="xs">
-            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+            <Group className="follow-up-filters" justify="space-between" align="center" wrap="wrap" gap="xs">
               <SegmentedControl
+                aria-label="Filter follow-ups by due date"
                 size="xs"
                 value={filter}
                 onChange={setFilter}

@@ -8,6 +8,7 @@ import {
   Button,
   Checkbox,
   Container,
+  Drawer,
   Group,
   Kbd,
   MantineProvider,
@@ -16,6 +17,7 @@ import {
   Stack,
   Tabs,
   Text,
+  Title,
   ThemeIcon,
   Tooltip,
   Menu,
@@ -34,6 +36,7 @@ import JobInspectorDrawer from './components/JobInspectorDrawer';
 import OutreachComposer from './components/OutreachComposer';
 import ApplicationTrackerModal from './components/ApplicationTrackerModal';
 import ManualJobLinkModal from './components/ManualJobLinkModal';
+const ManualJobImportModal = lazy(() => import('./components/ManualJobImportModal'));
 import CommandPaletteModal from './components/CommandPaletteModal';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal';
 import SourceHealthModal from './components/SourceHealthModal';
@@ -47,7 +50,7 @@ import { useQueryRequest, useRequestMutation, useResourceQuery } from './hooks/u
 import { parseUrlState, serializeUrlState, PRESETS, DEFAULT_FILTERS, presetFilters } from './utils/shortlistUrlState';
 
 const colorSchemeManager = localStorageColorSchemeManager({ key: 'foreign-job-search-theme-v2' });
-const WORKSPACE_BLUE = ['#eef4ff', '#dce8ff', '#bfd4fa', '#97b8f2', '#739ee9', '#5085df', '#3974d4', '#2e62b8', '#295396', '#254675'];
+const WORKSPACE_ACCENT = ['#f5f1ff', '#ebe4ff', '#d6c9ff', '#c1adfc', '#ac90f2', '#8d6ddd', '#684abb', '#583da5', '#47338a', '#39296d'];
 const NEUTRAL_GRAY = ['#fafafa', '#f2f2f2', '#e5e5e5', '#d4d4d4', '#b8b8b8', '#969696', '#767676', '#616161', '#404040', '#262626'];
 const SURFACE_EASING = 'cubic-bezier(.16, 1, .3, 1)';
 const DIALOG_TRANSITION = {
@@ -82,27 +85,26 @@ export default function App() {
   return <MantineProvider colorSchemeManager={colorSchemeManager} defaultColorScheme="dark" theme={{
     fontFamily: '"Segoe UI Variable", "Segoe UI", system-ui, sans-serif',
     headings: { fontFamily: 'inherit', fontWeight: '600' },
-    primaryColor: 'azure',
+    primaryColor: 'violet',
     primaryShade: 6,
     respectReducedMotion: true,
     components: {
-      Modal: { defaultProps: { transitionProps: { transition: DIALOG_TRANSITION, duration: 220, exitDuration: 140, timingFunction: SURFACE_EASING } } },
-      Drawer: { defaultProps: { transitionProps: { transition: DRAWER_TRANSITION, duration: 240, exitDuration: 160, timingFunction: SURFACE_EASING } } },
+      Modal: { defaultProps: { closeButtonProps: { 'aria-label': 'Close dialog' }, transitionProps: { transition: DIALOG_TRANSITION, duration: 220, exitDuration: 140, timingFunction: SURFACE_EASING } } },
+      Drawer: { defaultProps: { closeButtonProps: { 'aria-label': 'Close panel' }, transitionProps: { transition: DRAWER_TRANSITION, duration: 240, exitDuration: 160, timingFunction: SURFACE_EASING } } },
       Accordion: { defaultProps: { transitionDuration: 220 } },
       Menu: { defaultProps: { transitionProps: { transition: 'fade', duration: 140, exitDuration: 90, timingFunction: SURFACE_EASING } } },
     },
     defaultRadius: 'md',
-    radius: { xs: '6px', sm: '8px', md: '10px', lg: '16px', xl: '22px' },
+    radius: { xs: '4px', sm: '5px', md: '7px', lg: '10px', xl: '14px' },
     colors: {
-      azure: WORKSPACE_BLUE,
-      blue: WORKSPACE_BLUE,
+      violet: WORKSPACE_ACCENT,
+      blue: WORKSPACE_ACCENT,
       indigo: NEUTRAL_GRAY,
       grape: NEUTRAL_GRAY,
       cyan: NEUTRAL_GRAY,
       teal: NEUTRAL_GRAY,
       green: NEUTRAL_GRAY,
       gray: NEUTRAL_GRAY,
-      red: NEUTRAL_GRAY,
       dark: ['#f3f3f3', '#d5d6d7', '#b5b7b9', '#95989b', '#6f7376', '#424547', '#303234', '#232526', '#1b1d1e', '#171819'],
     },
   }}><Workspace /></MantineProvider>;
@@ -124,9 +126,15 @@ function Workspace() {
   }, [currentView]);
   const [myJobsTab, setMyJobsTab] = useState(() => initialUrlState.tab === 'history' || ['explore', 'scout'].includes(initialUrlState.view) ? 'history' : 'pipeline');
   const [settingsDirty, setSettingsDirty] = useState(false);
+  const workspaceInfo = useResourceQuery('Could not load workspace information', '/api/workspace');
+  const demo = workspaceInfo.data?.demo === true;
+  const addJobLabel = demo ? 'Import CSV' : 'Add a job';
   const { colorScheme, toggleColorScheme } = useMantineColorScheme();
   const isDarkMode = colorScheme === 'dark';
   const [mobileNavOpened, mobileNav] = useDisclosure(false);
+  const desktopNav = useMediaQuery('(min-width: 48em)');
+  const closeMobileNav = mobileNav.close;
+  useEffect(() => { if (desktopNav) closeMobileNav(); }, [desktopNav, closeMobileNav]);
   const [workspaceRefreshing, setWorkspaceRefreshing] = useState({ countries: false, shortlist: false, queue: false });
 
   const countriesQuery = useResourceQuery('Countries request failed', '/api/countries', { strictJson: true, statusOnly: true, initialOnlyLoading: true });
@@ -146,6 +154,7 @@ function Workspace() {
   const [traceEvents, setTraceEvents] = useState([]);
   const [agentConfig, setAgentConfig] = useState(null);
   const [activeRunId, setActiveRunId] = useState(null);
+  const [stopRequest, setStopRequest] = useState(null);
   const eventSourceRef = useRef(null);
   const restoredDiscoveryRef = useRef(false);
 
@@ -334,6 +343,7 @@ function Workspace() {
   useEffect(() => {
     const handleKeyDown = (event) => {
       const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+      if (!commandPaletteOpen && document.querySelector('[role="dialog"]')) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setCommandPaletteOpen((prev) => !prev);
@@ -344,7 +354,7 @@ function Workspace() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [commandPaletteOpen]);
 
   useEffect(() => () => eventSourceRef.current?.close(), []);
 
@@ -974,6 +984,7 @@ function Workspace() {
   const handleLaunchDiscovery = async () => {
     setSearchIsRunning(true);
     setSearchRunStatus('RUNNING');
+    setStopRequest(null);
     setSearchLogs([]);
     setTraceEvents([]);
     setAgentConfig(null);
@@ -1084,6 +1095,7 @@ function Workspace() {
       };
     } catch (error) {
       setSearchIsRunning(false);
+      setSearchRunStatus('FAILED');
       setActiveRunId(null);
       appendTrace({ source: 'Backend API', title: 'Could not start discovery', detail: error.message, state: 'ERROR' });
       setSearchLogs((previous) => [...previous, `[ERROR] ${error.message}`]);
@@ -1091,13 +1103,15 @@ function Workspace() {
   };
 
   const handleStopDiscovery = async () => {
-    if (!activeRunId) return;
+    if (!activeRunId || (stopRequest?.id === activeRunId && !stopRequest.error)) return;
+    setStopRequest({ id: activeRunId });
     try {
       await runAction((status) => `Stop request failed (${status})`, `/api/skills/stop/${encodeURIComponent(activeRunId)}`, { method: 'POST' }, {
         statusOnly: true, skipSuccessBody: true, throwOnError: true,
       });
       setSearchLogs((previous) => [...previous, '[ACTION] Stop requested. Waiting for the run to close.'].slice(-500));
     } catch (error) {
+      setStopRequest({ id: activeRunId, error: error.message });
       setSearchLogs((previous) => [...previous, `[ERROR] ${error.message}`].slice(-500));
     }
   };
@@ -1134,20 +1148,70 @@ function Workspace() {
     fetchPresets();
   };
 
+  const navigation = (
+    <Stack h="100%" gap={4}>
+      <Button className="workspace-new-job" variant="subtle" justify="flex-start" leftSection={<Plus size={18} />} onClick={() => {
+        if (!handleCommandPaletteNavigate('jobs')) return;
+        setManualLinkOpened(true);
+        mobileNav.close();
+      }} disabled={!workspaceInfo.data}>{addJobLabel}</Button>
+
+      {NAV_ITEMS.filter(({ id }) => id !== 'settings').map(({ id, label, icon: Icon }) => (
+        <NavLink
+          key={id}
+          className="app-nav-link"
+          label={label}
+          aria-label={label}
+          leftSection={<Icon size={18} />}
+          active={currentView === id}
+          aria-current={currentView === id ? 'page' : undefined}
+          component="a"
+          href={id === 'find' ? '?view=find' : id === 'today' ? '?view=today' : '/'}
+          onClick={(event) => { event.preventDefault(); switchView(id); }}
+        />
+      ))}
+      <Text className="workspace-nav-label" mt="lg">Saved views</Text>
+      {presets.slice(0, 5).map((preset) => (
+        <NavLink
+          key={preset.id}
+          className="app-saved-view"
+          label={preset.label}
+          leftSection={<Bookmark size={15} />}
+          active={currentView === 'jobs' && activePreset === preset.id}
+          component="button"
+          type="button"
+          onClick={() => { if (handleCommandPaletteNavigate('jobs', undefined, preset)) mobileNav.close(); }}
+        />
+      ))}
+      <NavLink
+        className="app-nav-link workspace-settings-link"
+        label="Settings"
+        aria-label="Settings"
+        leftSection={<UserRound size={18} />}
+        active={currentView === 'settings'}
+        aria-current={currentView === 'settings' ? 'page' : undefined}
+        component="a"
+        href="?view=settings"
+        onClick={(event) => { event.preventDefault(); switchView('settings'); }}
+      />
+    </Stack>
+  );
+
   return (
     <>
+      <a className="skip-link" href="#workspace-main">Skip to content</a>
       <AppShell
 
-        padding="sm"
+        padding={0}
         className="workspace-shell"
         header={{ height: 64 }}
-        navbar={{ width: 248, breakpoint: 'sm', collapsed: { mobile: !mobileNavOpened } }}
+        navbar={{ width: 213, breakpoint: 'sm', collapsed: { mobile: !mobileNavOpened } }}
       >
         <AppShell.Header className="workspace-header">
           <Group h="100%" px="md" justify="space-between" wrap="nowrap">
             <Group gap="sm" wrap="nowrap">
-              <Burger opened={mobileNavOpened} onClick={mobileNav.toggle} hiddenFrom="sm" size="sm" aria-label="Toggle navigation" />
-              <ThemeIcon size={30} radius="sm" variant="light" color="blue"><Compass size={17} /></ThemeIcon>
+              <Burger opened={mobileNavOpened} onClick={mobileNav.toggle} hiddenFrom="sm" size="sm" aria-label={mobileNavOpened ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpened} aria-controls={mobileNavOpened ? 'mobile-navigation' : undefined} />
+              <ThemeIcon size={32} radius="xl" variant="filled" className="workspace-mark"><Compass size={21} strokeWidth={1.8} /></ThemeIcon>
               <Text fw={600} className="workspace-brand">Job Search</Text>
             </Group>
             <Group gap="xs" wrap="nowrap" justify="flex-end">
@@ -1158,9 +1222,9 @@ function Workspace() {
                 leftSection={<Search size={14} />}
                 rightSection={<Kbd size="xs" visibleFrom="md">Ctrl+K</Kbd>}
                 onClick={() => setCommandPaletteOpen(true)}
-                aria-label="Open command palette and global search"
+                aria-keyshortcuts="Control+K Meta+K /"
               >
-                <Text component="span" size="xs" visibleFrom="md">Search your workspace</Text>
+                <Text component="span" size="xs" className="workspace-search-label">Search your workspace</Text>
               </Button>
               <Tooltip label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
                 <ActionIcon
@@ -1186,60 +1250,16 @@ function Workspace() {
           </Group>
         </AppShell.Header>
 
-        <AppShell.Navbar className="app-nav" p="md">
-          <Stack h="100%" gap={4}>
-            <Button className="workspace-new-job" variant="subtle" justify="flex-start" leftSection={<Plus size={18} />} onClick={() => {
-              if (!handleCommandPaletteNavigate('jobs')) return;
-              setManualLinkOpened(true);
-              mobileNav.close();
-            }}>Add a job</Button>
-            <Text className="workspace-nav-label">Workspace</Text>
-            {NAV_ITEMS.filter(({ id }) => id !== 'settings').map(({ id, label, icon: Icon }) => (
-              <NavLink
-                key={id}
-                className="app-nav-link"
-                label={label}
-                aria-label={label}
-                leftSection={<Icon size={18} />}
-                active={currentView === id}
-                aria-current={currentView === id ? 'page' : undefined}
-                component="a"
-                href={id === 'find' ? '?view=find' : id === 'today' ? '?view=today' : '/'}
-                onClick={(event) => { event.preventDefault(); switchView(id); }}
-              />
-            ))}
-            <Text className="workspace-nav-label" mt="lg">Saved views</Text>
-            {presets.slice(0, 5).map((preset) => (
-              <NavLink
-                key={preset.id}
-                className="app-saved-view"
-                label={preset.label}
-                leftSection={<Bookmark size={15} />}
-                active={currentView === 'jobs' && activePreset === preset.id}
-                onClick={() => { if (handleCommandPaletteNavigate('jobs', undefined, preset)) mobileNav.close(); }}
-              />
-            ))}
-            <div className="workspace-nav-footer">
-              <span className="workspace-avatar" aria-hidden="true">P</span>
-              <div><Text size="sm" fw={600}>Your job search</Text><Text size="xs" c="dimmed">Job Search</Text></div>
-            </div>
-            <NavLink
-              className="app-nav-link"
-              label="Settings"
-              aria-label="Settings"
-              leftSection={<UserRound size={18} />}
-              active={currentView === 'settings'}
-              aria-current={currentView === 'settings' ? 'page' : undefined}
-              component="a"
-              href="?view=settings"
-              onClick={(event) => { event.preventDefault(); switchView('settings'); }}
-            />
-          </Stack>
+        <AppShell.Navbar className="app-nav" p="md" visibleFrom="sm" aria-label="Workspace navigation">
+          {navigation}
         </AppShell.Navbar>
+        <Drawer opened={mobileNavOpened && !desktopNav} onClose={mobileNav.close} position="left" size="min(19rem, 90vw)" title="Workspace" classNames={{ body: 'navigation-drawer-body' }}>
+          <nav id="mobile-navigation" aria-label="Workspace navigation">{navigation}</nav>
+        </Drawer>
 
-        <AppShell.Main className="app-main">
+        <AppShell.Main className="app-main" id="workspace-main" tabIndex={-1}>
           <Container fluid className="workspace-view">
-            <WorkspaceSetup />
+            <WorkspaceSetup workspace={workspaceInfo} settingsDirty={currentView === 'settings' && settingsDirty} />
             <div className="workspace-content" ref={contentRef}>
             <Suspense fallback={<Alert role="status" aria-live="polite" color="gray">Loading this workspace view…</Alert>}>
             {actionFeedback && (
@@ -1278,6 +1298,9 @@ function Workspace() {
             )}
             {currentView === 'today' && (
               <TodayView
+                demo={demo}
+                queueError={actionQueueQuery.error}
+                onRetryQueue={fetchActionQueue}
                 onNavigateView={switchView}
                 onInspectJob={(jobId) => withJobDetails(jobId, setSelectedJob)}
                 onTrackJob={(jobId, returnFocusTarget) => openTrackingJob(jobId, returnFocusTarget)}
@@ -1299,18 +1322,17 @@ function Workspace() {
               />
             )}
             {currentView === 'find' && (
-              <Stack gap="sm">
-                <Group justify="space-between" align="center" wrap="wrap">
-                  <Text fw={700} size="lg" className="find-page-title">Find jobs</Text>
-                  {searchIsRunning && <Badge color="blue" variant="light">Search running</Badge>}
-                </Group>
+              <Stack gap="md" className="find-workspace">
+                <Title order={1}>Find jobs</Title>
                 <Tabs value={myJobsTab === 'history' ? 'history' : 'search'} onChange={(value) => setMyJobsTab(value === 'history' ? 'history' : 'pipeline')} keepMounted={false}>
-                  <Tabs.List>
+                  <Tabs.List aria-label="Job discovery">
                     <Tabs.Tab value="search">Search</Tabs.Tab>
                     <Tabs.Tab value="history">History</Tabs.Tab>
                   </Tabs.List>
                   <Tabs.Panel value="search" pt="sm">
                     <ScoutView
+                      demo={demo}
+                      onBrowseHistory={() => setMyJobsTab('history')}
                       countries={marketOptions}
                       options={searchOptions}
                       onOptionsChange={setSearchOptions}
@@ -1318,6 +1340,8 @@ function Workspace() {
                       runStatus={searchRunStatus}
                       onLaunch={handleLaunchDiscovery}
                       onStop={handleStopDiscovery}
+                      canStop={Boolean(activeRunId)}
+                      stopRequest={activeRunId && stopRequest?.id === activeRunId ? stopRequest : null}
                       logs={searchLogs}
                       progress={searchProgress}
                       completedBatch={searchCompletedBatch}
@@ -1361,6 +1385,7 @@ function Workspace() {
             {currentView === 'jobs' && (
               <Stack gap="md">
                     <ShortlistView
+                      addJobLabel={addJobLabel}
                       countries={countries.length ? countries : COUNTRY_FALLBACKS}
                       jobs={shortlistIsCurrent ? shortlistJobs : []}
                       total={shortlistIsCurrent ? shortlistTotal : 0}
@@ -1392,38 +1417,50 @@ function Workspace() {
                       onInspect={inspectJob}
                       onStatusChange={handleStatusChange}
                       onRoleDispositionChange={handleRoleDispositionChange}
-                      onOutreach={setOutreachJob}
-                      onAutofillV2={handleAutofillV2}
-                      onAutofillGemini={handleAutofillGemini}
-                      onPrepareApplication={handleAutofillGemini}
+                      onOutreach={demo ? undefined : setOutreachJob}
+                      onAutofillV2={demo ? undefined : handleAutofillV2}
+                      onAutofillGemini={demo ? undefined : handleAutofillGemini}
+                      onPrepareApplication={demo ? undefined : handleAutofillGemini}
                       alternateAutofillLabel={alternateAutofillLabel}
                       autofillLoadingJobIds={autofillLoadingJobIds}
                       onTrackApplication={openTrackingJob}
                       onMarkSubmitted={(job) => handleStatusChange(getJobId(job), 'applied', job, true)}
-                      onAddByLink={() => setManualLinkOpened(true)}
+                      onAddByLink={workspaceInfo.data ? () => setManualLinkOpened(true) : undefined}
                       onOpenHelpSheet={() => setShortcutsHelpOpen(true)}
                       splitPane={isSplitActive}
                       isDesktop={isDesktop}
                       selectedJob={selectedJob}
                       onCloseInspector={closeRoleInspector}
-                      onVerificationSaved={handleImportedRoleVerificationSaved}
+                      onVerificationSaved={demo ? undefined : handleImportedRoleVerificationSaved}
                       preparationSessions={preparationSessions}
                       onClosePreparation={handleClosePreparation}
                       onResolveLaunch={handleResolveLaunch}
                       followUpSummary={{ overdue: actionQueue.overdue_count, dueToday: actionQueue.due_today_count, loading: actionQueueLoading }}
                       onGoToday={() => switchView('today')}
                     />
-                    <ManualJobLinkModal
+                    {demo ? manualLinkOpened && <ManualJobImportModal
+                      opened={manualLinkOpened}
+                      onClose={() => setManualLinkOpened(false)}
+                      countries={marketOptions}
+                      defaultCountry={shortlistFilters.country === 'ALL' ? searchOptions.country : shortlistFilters.country}
+                      onImported={async (result) => {
+                        await handleManualImportComplete(result);
+                        setMyJobsTab('history');
+                        setCurrentView('find');
+                        fetchShortlistJobs();
+                      }}
+                    /> : <ManualJobLinkModal
                       opened={manualLinkOpened}
                       onClose={() => setManualLinkOpened(false)}
                       countries={countries.length ? countries : COUNTRY_FALLBACKS}
                       defaultCountry={shortlistFilters.country === 'ALL' ? searchOptions.country : shortlistFilters.country}
                       onImported={handleManualLinkImportComplete}
-                    />
+                    />}
               </Stack>
             )}
             {currentView === 'settings' && (
               <ConfigView
+                demo={demo}
                 onDirtyChange={setSettingsDirty}
                 onSaved={(data) => applyDiscoveryDefaults(data.defaults)}
                 onOpenSourceHealth={() => setSourceHealthOpened(true)}
@@ -1462,10 +1499,10 @@ function Workspace() {
           job={selectedJob}
           onClose={closeRoleInspector}
           onUpdateStatus={handleStatusChange}
-          onPrepare={handleAutofillGemini}
+          onPrepare={demo ? undefined : handleAutofillGemini}
           onRoleDispositionChange={handleRoleDispositionChange}
-          onOutreach={setOutreachJob}
-          onVerificationSaved={handleImportedRoleVerificationSaved}
+          onOutreach={demo ? undefined : setOutreachJob}
+          onVerificationSaved={demo ? undefined : handleImportedRoleVerificationSaved}
           preparationSessions={preparationSessions}
           onClosePreparation={handleClosePreparation}
           onResolveLaunch={handleResolveLaunch}
@@ -1561,7 +1598,7 @@ function traceFromPayload(payload, cli, model) {
       const isJev = server.toLowerCase().includes('jev') || action === 'browser';
       let host = '';
       try { if (payload.url) host = new URL(payload.url).hostname; } catch { /* Ignore malformed tool URLs. */ }
-      return makeEvent(isJev ? 'Jev Browser MCP' : server || 'MCP', payload.sub_tool || payload.tool_name || 'Browser tool', host ? `Host: ${host}` : 'Tool call');
+      return makeEvent(isJev ? 'JEV Browser MCP' : server || 'MCP', payload.sub_tool || payload.tool_name || 'Browser tool', host ? `Host: ${host}` : 'Tool call');
     }
     return makeEvent(cli, payload.tool_name || (action ? `${action} tool` : 'Agent tool'), action ? `${action} operation` : 'Agent tool call');
   }

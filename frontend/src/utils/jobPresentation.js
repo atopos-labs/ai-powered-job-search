@@ -24,6 +24,14 @@ export function getApplicationStatusMeta(status) {
     || { value: normalized, label: normalized.replaceAll('_', ' '), color: 'gray' };
 }
 
+export function formatJobPay(job) {
+  const amount = job?.salary || job?.expected_tc;
+  if (!amount || /^not posted\b/i.test(amount)) return '';
+  if (job.is_salary_posted === true) return amount;
+  if (job.is_salary_posted === false || !job.salary) return `Estimated pay · ${amount}`;
+  return `Unverified pay · ${amount}`;
+}
+
 export function getJobDisplayDate(job) {
   const candidates = [
     [job?.pipeline_date, job?.pipeline_date_label || 'Recorded'],

@@ -25,11 +25,11 @@ import { PRESETS } from '../utils/shortlistUrlState';
 import { useQueryRequest } from '../hooks/useRequests';
 
 const NAVIGATION_ACTIONS = [
-  { id: 'nav-today', title: 'Go to Today Workspace', subtitle: 'View urgent follow-ups and priorities', icon: CalendarCheck, view: 'today' },
-  { id: 'nav-pipeline', title: 'Go to Pipeline', subtitle: 'View saved and applied roles', icon: Briefcase, view: 'jobs', tab: 'pipeline' },
-  { id: 'nav-scout', title: 'Go to Find Jobs', subtitle: 'Scout and discover new roles', icon: Compass, view: 'find' },
-  { id: 'nav-history', title: 'Go to Search History', subtitle: 'Review previous discovery batches', icon: History, view: 'jobs', tab: 'history' },
-  { id: 'nav-profile', title: 'Go to Profile & Settings', subtitle: 'Manage preferences and candidate profile', icon: UserRound, view: 'settings' },
+  { id: 'nav-today', title: 'Today', subtitle: 'View follow-ups and priorities', icon: CalendarCheck, view: 'today' },
+  { id: 'nav-pipeline', title: 'My jobs', subtitle: 'View saved jobs and application stages', icon: Briefcase, view: 'jobs', tab: 'pipeline' },
+  { id: 'nav-scout', title: 'Find jobs', subtitle: 'Search for new roles', icon: Compass, view: 'find' },
+  { id: 'nav-history', title: 'Search history', subtitle: 'Review jobs from previous searches', icon: History, view: 'find', tab: 'history' },
+  { id: 'nav-profile', title: 'Settings', subtitle: 'Manage your profile and preferences', icon: UserRound, view: 'settings' },
 ];
 
 const PRESET_ACTIONS = PRESETS.map((preset) => ({
@@ -127,12 +127,13 @@ export default function CommandPaletteModal({
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      setActiveIndex((prev) => (combinedItems.length === 0 ? 0 : (prev + 1) % combinedItems.length));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setActiveIndex((prev) => (combinedItems.length === 0 ? 0 : (prev - 1 + combinedItems.length) % combinedItems.length));
+      if (!combinedItems.length) return;
+      const change = e.key === 'ArrowDown' ? 1 : -1;
+      const next = (activeIndex + change + combinedItems.length) % combinedItems.length;
+      setActiveIndex(next);
+      document.getElementById(`workspace-result-${next}`)?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (combinedItems[activeIndex]) {
@@ -156,9 +157,11 @@ export default function CommandPaletteModal({
           rightSection={<Kbd size="xs">Esc</Kbd>}
           autoComplete="off"
           aria-label="Search roles and views"
+          role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="workspace-search-results"
+          aria-activedescendant={combinedItems[activeIndex] ? `workspace-result-${activeIndex}` : undefined}
         />
         <ScrollArea.Autosize mah={420} type="auto" offsetScrollbars>
-          <Stack gap={4} role="listbox" aria-label="Matching commands and roles">
+          <Stack gap={4} id="workspace-search-results" role="listbox" aria-label="Matching commands and roles">
             {combinedItems.map((item, index) => {
               const { type, data } = item;
               const isJob = type === 'job';
@@ -170,7 +173,7 @@ export default function CommandPaletteModal({
                   {(index === 0 || combinedItems[index - 1].type !== type) && <Text size="xs" c="dimmed" fw={600}>{heading}</Text>}
                   <NavLink component="button" type="button" active={index === activeIndex}
                     onClick={() => handleSelectItem(item)} onMouseEnter={() => setActiveIndex(index)}
-                    role="option" aria-selected={index === activeIndex}
+                    id={`workspace-result-${index}`} role="option" tabIndex={-1} aria-selected={index === activeIndex}
                     leftSection={<Icon size={16} />}
                     label={isJob ? data.title || 'Untitled role' : data.title}
                     description={isJob ? `${data.company || 'Unknown company'} · ${data.location || data.country_code || 'Market'}` : data.subtitle}

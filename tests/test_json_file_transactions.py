@@ -69,6 +69,18 @@ class JsonFileTransactionTests(unittest.TestCase):
                 value["count"] += 1
             self.assertEqual(read_json(path)["count"], 4)
 
+    @unittest.skipUnless(os.name == "nt", "Windows file sharing")
+    def test_save_survives_a_briefly_open_reader(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            write_json(path, {"count": 1})
+            with path.open("rb") as reader:
+                with patch.object(job_pipeline.time, "sleep", side_effect=lambda _: reader.close()) as pause:
+                    write_json(path, {"count": 2})
+            pause.assert_called_once()
+            self.assertEqual(read_json(path), {"count": 2})
+            self.assertEqual(list(path.parent.glob("*.tmp")), [])
+
     def test_independent_atomic_writes_use_noncolliding_temp_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

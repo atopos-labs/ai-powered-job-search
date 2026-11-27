@@ -1,37 +1,7 @@
-import {
-  Accordion,
-  Alert,
-  Badge,
-  Code,
-  Button,
-  Card,
-  Group,
-  Menu,
-  Progress,
-  ScrollArea,
-  SegmentedControl,
-  Select,
-  SimpleGrid,
-  Stack,
-  Switch,
-  Text,
-  Textarea,
-  Title,
-} from '@mantine/core';
-import {
-  Activity,
-  ArrowRight,
-  Check,
-  CircleDashed,
-  Database,
-  Eye,
-  FileSearch,
-  LoaderCircle,
-  Play,
-  ShieldCheck,
-  Terminal,
-  X,
-} from 'lucide-react';
+import { useRef } from 'react';
+import { Button, Code, Menu, Progress, ScrollArea, Select, Stack, Switch, Text, Textarea, Title } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { ArrowRight, Check, ChevronDown, CircleHelp, ListPlus, Search, SlidersHorizontal, Square, Telescope } from 'lucide-react';
 
 const SENIORITY_GUIDE = [
   {
@@ -104,22 +74,6 @@ const MARKET_GUIDANCE_PRESETS = [
   },
 ];
 
-const STAGE_ICONS = {
-  collect: Database,
-  gate: ShieldCheck,
-  audit: FileSearch,
-  agent: Activity,
-  finalize: Check,
-};
-
-const STAGE_COLORS = {
-  collect: 'blue',
-  gate: 'indigo',
-  audit: 'yellow',
-  agent: 'blue',
-  finalize: 'orange',
-};
-
 function appendGuidance(current, text) {
   const existing = current.trim();
   if (existing.includes(text)) return current;
@@ -127,309 +81,176 @@ function appendGuidance(current, text) {
 }
 
 export default function ScoutView({
-  countries,
-  options,
-  onOptionsChange,
-  isRunning,
-  runStatus,
-  onLaunch,
-  onStop,
-  logs,
-  progress,
-  completedBatch,
-  onReview,
-  traceEvents,
-  traceAgent,
+  demo, onBrowseHistory, countries, options, onOptionsChange, isRunning, runStatus,
+  onLaunch, onStop, canStop, stopRequest, logs, progress, completedBatch, onReview, traceEvents, traceAgent,
 }) {
+  const activityTitle = useRef(null);
+  const startSearch = () => {
+    onLaunch();
+    requestAnimationFrame(() => activityTitle.current?.focus());
+  };
+  const hasRun = Boolean(isRunning || runStatus || completedBatch || logs.length || progress);
+  const form = <SearchForm countries={countries} options={options} onChange={onOptionsChange}
+    isRunning={isRunning} demo={demo} onLaunch={startSearch} onBrowseHistory={onBrowseHistory} />;
+
+  return <div className="discovery-page">
+    {hasRun && <SearchActivity titleRef={activityTitle} progress={progress} isRunning={isRunning} status={runStatus}
+      batch={completedBatch} onReview={onReview} onStop={onStop} canStop={canStop} stopRequest={stopRequest}
+      errorMessage={logs.findLast(line => line.startsWith('[ERROR]'))?.slice(7).trim()} />}
+    {hasRun ? <details className="disclosure search-again" key={isRunning ? 'active' : 'finished'}>
+      <summary><SlidersHorizontal size={16} />{isRunning ? 'Options for your next search' : 'Set up another search'}<ChevronDown size={16} /></summary>
+      {form}
+    </details> : form}
+    {(traceEvents.length > 0 || logs.length > 0) && <details className="disclosure">
+      <summary>Diagnostics and run logs<ChevronDown size={16} /></summary>
+      {traceEvents.length > 0 && <section aria-label="Call trace">
+        <Title order={3} size="h4">Call trace</Title>
+        <Text size="sm" c="dimmed">{traceAgent.cli} · {traceAgent.model} · {traceEvents.length} events</Text>
+        <ScrollArea.Autosize mah={330}><ol className="trace-list">
+          {traceEvents.slice(-60).reverse().map(event => <li key={event.id}>
+            <time>{event.time}</time><div><strong>{event.title}</strong><small>{event.source} · {event.state || 'Info'}</small>
+              {event.detail && <p>{event.detail}</p>}</div>
+          </li>)}
+        </ol></ScrollArea.Autosize>
+      </section>}
+      {logs.length > 0 && <ScrollArea h={240} type="auto" aria-label="Run log"><Code block>{logs.slice(-250).join('\n')}</Code></ScrollArea>}
+    </details>}
+  </div>;
+}
+
+const levelOptions = [
+  { value: 'ALL', label: 'All levels' }, { value: 'SDE_I', label: 'Entry level · under 2 years' },
+  { value: 'SDE_II', label: 'Mid-level · 2 to under 5 years' }, { value: 'SENIOR', label: 'Senior · 5 to under 8 years' },
+  { value: 'STAFF', label: 'Lead or staff · 8 to under 12 years' }, { value: 'PRINCIPAL', label: 'Principal · 12+ years' },
+];
+const engines = [
+  { value: 'direct', label: 'Direct employer search' }, { value: 'gemini', label: 'Gemini CLI' }, { value: 'codex', label: 'Codex CLI' },
+];
+
+function SearchForm({ countries, options, onChange, isRunning, demo, onLaunch, onBrowseHistory }) {
   const { country, engine, guidance, level, dryRun, auditDrops, useJevBrowser } = options;
-  const countryOptions = countries.map((item) => ({ value: item.code, label: `${item.name} · ${item.code}` }));
-
-  return (
-    <Stack gap="md">
-      <Card withBorder padding="sm">
-        <Stack gap="sm">
-          <Group justify="flex-end" align="center">
-            <Badge color={isRunning ? 'yellow' : 'gray'} variant="light" leftSection={isRunning ? <LoaderCircle size={12} /> : <CircleDashed size={12} />}>
-              {isRunning ? 'Search running' : 'Ready to search'}
-            </Badge>
-            {isRunning && <Button size="xs" color="orange" variant="light" leftSection={<X size={14} />} onClick={onStop}>Stop search</Button>}
-          </Group>
-
-          <SimpleGrid cols={{ base: 1, sm: 2 }}>
-            <Select label="Market" data={countryOptions} value={country} onChange={(value) => value && onOptionsChange({ country: value })} searchable />
-            <Select
-              label="Seniority"
-              value={level}
-              onChange={(value) => value && onOptionsChange({ level: value })}
-              data={[
-                { value: 'SDE_I', label: 'SDE 1 · <2 YOE' },
-                { value: 'SDE_II', label: 'SDE 2 · 2–<5 YOE' },
-                { value: 'SENIOR', label: 'Senior Engineer · 5–<8 YOE' },
-                { value: 'STAFF', label: 'Lead / Staff · 8–<12 YOE' },
-                { value: 'PRINCIPAL', label: 'Principal · 12+ YOE' },
-                { value: 'ALL', label: 'All levels' },
-              ]}
-            />
-          </SimpleGrid>
-
-          <Accordion variant="separated">
-              <Accordion.Item value="seniority-guide">
-                <Accordion.Control>What do these seniority levels mean?</Accordion.Control>
-                <Accordion.Panel>
-                  <Stack gap="xs">
-                    {SENIORITY_GUIDE.map(({ title, description }) => (
-                      <Text key={title} size="sm">
-                        <Text component="span" fw={700}>{title}: </Text>
-                        {description}
-                      </Text>
-                    ))}
-                    <Text size="xs" c="dimmed">A posting’s explicit required years take precedence over its title. For a range, the minimum required years determine the band; if years are absent, the title is used as a fallback.</Text>
-                  </Stack>
-                </Accordion.Panel>
-              </Accordion.Item>
-              <Accordion.Item value="advanced-options">
-                <Accordion.Control>Advanced options</Accordion.Control>
-                <Accordion.Panel>
-                  <Stack gap="md">
-                    <Stack gap={6}>
-                      <Text size="xs" fw={700} tt="uppercase">Discovery engine</Text>
-                      <SegmentedControl
-                        fullWidth
-                        value={engine}
-                        onChange={(engine) => onOptionsChange({ engine })}
-                        data={[
-                          { label: 'Gemini CLI', value: 'gemini' },
-                          { label: 'Codex CLI', value: 'codex' },
-                          { label: 'ATS only', value: 'direct' },
-                        ]}
-                      />
-                    </Stack>
-                    <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                      <Switch
-                        label="Role-by-role audit"
-                        description="Save inclusion and drop decisions for debugging."
-                        checked={auditDrops}
-                        onChange={(event) => onOptionsChange({ auditDrops: event.currentTarget.checked })}
-                      />
-                      <Switch
-                        label="Dry run"
-                        description="Do not save scout results."
-                        checked={dryRun}
-                        onChange={(event) => onOptionsChange({ dryRun: event.currentTarget.checked })}
-                      />
-                      <Switch
-                        label="AI browser discovery"
-                        description="Run the slower browser stage after collection."
-                        checked={useJevBrowser}
-                        onChange={(event) => onOptionsChange({ useJevBrowser: event.currentTarget.checked })}
-                      />
-                    </SimpleGrid>
-                    <Text size="xs" c="dimmed">The model can assist discovery; only evidence checks mark a posting verified. A sponsor register alone does not confirm sponsorship for a specific role.</Text>
-                  </Stack>
-                </Accordion.Panel>
-              </Accordion.Item>
-          </Accordion>
-
-          <Stack gap="xs">
-            <Textarea
-              label="Additional guidance"
-              description="Optional. Add a constraint or preference; leave blank to use your saved search policy."
-              placeholder="For example: London or remote-first; no employer-capable-only sponsorship claims."
-              minRows={2}
-              maxRows={4}
-              autosize
-              value={guidance}
-              onChange={(event) => onOptionsChange({ guidance: event.currentTarget.value })}
-            />
-            <Menu position="bottom-start" withinPortal>
-              <Menu.Target><Button type="button" size="xs" variant="default">Add a guidance preset</Button></Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Label>Search guidance</Menu.Label>
-                {GUIDANCE_PRESETS.map(({ label, text }) => <Menu.Item key={label} onClick={() => onOptionsChange((current) => ({ guidance: appendGuidance(current.guidance, text) }))}>{label}</Menu.Item>)}
-                <Menu.Divider />
-                <Menu.Label>Market guidance</Menu.Label>
-                {MARKET_GUIDANCE_PRESETS.map(({ country: marketCode, label, text }) => <Menu.Item key={marketCode} onClick={() => onOptionsChange((current) => ({ country: marketCode, guidance: appendGuidance(current.guidance, text) }))}>{label}</Menu.Item>)}
-              </Menu.Dropdown>
-            </Menu>
-          </Stack>
-
-          <Group justify="space-between" align="center" wrap="wrap">
-            <Text size="xs" c="dimmed">No result is marked verified just because a model says so.</Text>
-            {isRunning ? (
-              <Text size="sm" c="dimmed">Search is running.</Text>
-            ) : (
-              <Button size="md" leftSection={<Play size={16} />} onClick={onLaunch}>Search jobs</Button>
-            )}
-          </Group>
-        </Stack>
-      </Card>
-
-      {(isRunning || logs.length > 0 || completedBatch) && (
-        <RunPanel
-          progress={progress}
-          isRunning={isRunning}
-          runStatus={runStatus}
-          completedBatch={completedBatch}
-          onReview={onReview}
-        />
-      )}
-      {(traceEvents.length > 0 || logs.length > 0) && (
-        <Accordion variant="default">
-          <Accordion.Item value="diagnostics">
-            <Accordion.Control>Diagnostics · technical trace and run logs</Accordion.Control>
-            <Accordion.Panel>
-              <Stack gap="sm">
-                {traceEvents.length > 0 && <TracePanel events={traceEvents} agent={traceAgent} isRunning={isRunning} />}
-                {logs.length > 0 && <ScrollArea h={280} type="auto"><Code block>{logs.slice(-250).join('\n')}</Code></ScrollArea>}
-              </Stack>
-            </Accordion.Panel>
-          </Accordion.Item>
-        </Accordion>
-      )}
-    </Stack>
-  );
-}
-
-function TracePanel({ events, agent, isRunning }) {
-  const trace = [...events].reverse().slice(0, 60);
-  return (
-    <Card withBorder radius="lg" padding="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Group gap="xs"><Badge color={isRunning ? 'gray' : 'gray'} variant="light">{isRunning ? 'LIVE' : 'TRACE'}</Badge><Title order={3} size="h4">Call trace</Title></Group>
-          <Text size="sm" c="dimmed" mt={5}>A compact timeline of actual runtime handoffs.</Text>
+  const compact = useMediaQuery('(max-width: 59em)');
+  const addPreset = (text, market) => onChange(current => ({
+    ...(market && { country: market }), guidance: appendGuidance(current.guidance, text),
+  }));
+  return <div className="search-composer">
+    <section className="search-criteria" aria-labelledby="criteria-heading">
+      <Title order={2} id="criteria-heading">Search criteria</Title>
+      <div className="criteria-fields">
+        <Select label="Market" data={countries.map(item => ({ value: item.code, label: item.name }))}
+          value={country} onChange={value => value && onChange({ country: value })} searchable allowDeselect={false} />
+        <Select label="Seniority" data={levelOptions} value={level} allowDeselect={false}
+          onChange={value => value && onChange({ level: value })} />
+      </div>
+      <details className="level-guide">
+        <summary><CircleHelp size={14} />Seniority guide</summary>
+        <dl>{SENIORITY_GUIDE.map(item => <div key={item.title}><dt>{item.title}</dt><dd>{item.description}</dd></div>)}</dl>
+      </details>
+      <div className="guidance-label">
+        <label htmlFor="search-guidance">Additional guidance <span>(optional)</span></label>
+        <Menu position="bottom-end" withinPortal>
+          <Menu.Target><Button variant="subtle" size="compact-sm" leftSection={<ListPlus size={15} />}>Add a preset</Button></Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Label>Search guidance</Menu.Label>
+            {GUIDANCE_PRESETS.map(item => <Menu.Item key={item.label} onClick={() => addPreset(item.text)}>{item.label}</Menu.Item>)}
+            <Menu.Divider /><Menu.Label>Market guidance</Menu.Label>
+            {MARKET_GUIDANCE_PRESETS.map(item => <Menu.Item key={item.country} onClick={() => addPreset(item.text, item.country)}>{item.label}</Menu.Item>)}
+          </Menu.Dropdown>
+        </Menu>
+      </div>
+      <Textarea id="search-guidance" placeholder="e.g. Remote platform engineering roles in Canada" minRows={3} maxRows={6} autosize
+        value={guidance} onChange={event => onChange({ guidance: event.currentTarget.value })} />
+    </section>
+    <aside className="search-method" aria-labelledby="method-heading">
+      <details className="method-disclosure" key={compact ? 'compact' : 'wide'} open={!compact}>
+        <summary>
+          <span className="method-heading" id="method-heading"><Telescope size={20} />Search method</span>
+          {compact && <span className="method-selection">{engines.find(item => item.value === engine)?.label}</span>}
+          <ChevronDown size={15} />
+        </summary>
+        <div className="method-controls">
+          <Select aria-label="Discovery engine" value={engine} data={engines} allowDeselect={false} onChange={value => value && onChange({ engine: value })} />
+          <Text size="sm" c="dimmed">Search employer listings directly. Gemini and Codex can also use JEV Browser to discover additional postings.</Text>
+          {engine !== 'direct' && <Switch label="JEV Browser discovery" checked={useJevBrowser} onChange={event => onChange({ useJevBrowser: event.currentTarget.checked })} />}
+          <details className="disclosure search-options">
+            <summary>Advanced options<ChevronDown size={15} /></summary>
+            <Stack gap="sm">
+              <Switch label="Role-by-role audit" description="Record why each role was kept or skipped." checked={auditDrops} onChange={event => onChange({ auditDrops: event.currentTarget.checked })} />
+              <Switch label="Dry run" description="Preview the search without saving results." checked={dryRun} onChange={event => onChange({ dryRun: event.currentTarget.checked })} />
+            </Stack>
+          </details>
         </div>
-        <Badge variant="outline" color="gray">{events.length} events</Badge>
-      </Group>
-      <Group gap="xs" mt="md" mb="md" wrap="wrap">
-        {["Browser", "Backend API", `${agent.cli} · ${agent.model}`, "Jev Browser MCP"].map((label) => <Badge key={label} variant="light" color="gray">{label}</Badge>)}
-      </Group>
-      {trace.length === 0 ? (
-        <Alert color="gray" variant="light" icon={<Eye size={16} />}>Start a search to see service and tool events here.</Alert>
-      ) : (
-        <ScrollArea h={280} type="auto">
-          <Stack gap="xs">
-            {trace.map((event) => (
-              <Card key={event.id} withBorder radius="md" padding="sm">
-                <Group justify="space-between" align="flex-start" wrap="nowrap">
-                  <Stack gap={3}>
-                    <Group gap="xs" wrap="wrap">
-                      <Badge size="xs" color={traceTone(event.source)} variant="light">{event.source}</Badge>
-                      <Text size="sm" fw={600}>{event.title}</Text>
-                    </Group>
-                    {event.detail && <Text size="xs" c="dimmed">{event.detail}</Text>}
-                  </Stack>
-                  <Stack gap={3} align="flex-end">
-                    <Badge size="xs" color={traceStateTone(event.state)} variant="outline">{event.state || 'INFO'}</Badge>
-                    <Text size="xs" c="dimmed" ff="monospace">{event.time}</Text>
-                  </Stack>
-                </Group>
-              </Card>
-            ))}
-          </Stack>
-        </ScrollArea>
-      )}
-    </Card>
-  );
+      </details>
+    </aside>
+    <div className="search-launch">
+      {demo ? <><Button onClick={onBrowseHistory} rightSection={<ArrowRight size={16} />}>Browse demo history</Button>
+        <Text size="sm" c="dimmed">Live discovery is off in the fictional demo.</Text></> :
+        !isRunning && <><Button size="md" leftSection={<Search size={16} />} onClick={onLaunch}>Search jobs</Button>
+          {dryRun && <Text size="sm" c="dimmed">Dry run · results won’t be saved</Text>}</>}
+    </div>
+  </div>;
 }
 
-function RunPanel({ progress, isRunning, runStatus, completedBatch, onReview }) {
+const stageNames = {
+  collect: 'Collect job listings',
+  gate: 'Check posting evidence',
+  audit: 'Check live job links',
+  agent: 'Discover roles with AI',
+  finalize: 'Verify and save results',
+};
+
+function SearchActivity({ titleRef, progress, isRunning, status, batch, onReview, onStop, canStop, stopRequest, errorMessage }) {
   const stages = progress?.stages || [];
   const overall = progress?.overall;
-  const pct = Number(overall?.pct || 0);
-  const statusLabel = isRunning ? 'Running' : runStatus === 'INTERRUPTED' ? 'Interrupted' : runStatus === 'STOPPED' ? 'Stopped' : runStatus === 'PARTIAL' ? 'Partially complete' : runStatus?.startsWith('FAILED') || runStatus?.startsWith('ERROR') ? 'Failed' : completedBatch ? 'Complete' : 'Output';
-  const statusColor = isRunning ? 'yellow' : runStatus === 'INTERRUPTED' || statusLabel === 'Failed' ? 'red' : runStatus === 'PARTIAL' ? 'orange' : completedBatch ? 'gray' : 'gray';
-
-  return (
-    <Card withBorder radius="lg" padding="md">
-      <Stack gap="md">
-        <Group justify="space-between" align="center" wrap="wrap">
-          <Group gap="sm">
-            <Terminal size={17} />
-            <Text fw={700}>Run console</Text>
-            <Badge color={statusColor} variant="light">{statusLabel}</Badge>
-          </Group>
-          {completedBatch && (
-            <Group gap="xs">
-              <Text size="sm" fw={600}>{completedBatch.count} {completedBatch.status === 'PARTIAL' ? 'eligible roles retained' : 'eligible roles saved'}</Text>
-              <Button size="xs" variant="light" rightSection={<ArrowRight size={14} />} onClick={onReview}>Review saved roles</Button>
-            </Group>
-          )}
-        </Group>
-
-        {runStatus === 'INTERRUPTED' && (
-          <Text size="sm" c="orange" role="status" aria-live="polite">
-            This discovery stopped when the backend restarted. Any roles already saved remain in Pipeline and Search history.
-          </Text>
-        )}
-
-        {completedBatch?.sourceCoverage && (
-          <Text size="sm" c={completedBatch.status === 'PARTIAL' ? 'orange' : 'dimmed'} role="status" aria-live="polite">
-            Coverage: {completedBatch.sourceCoverage}
-          </Text>
-        )}
-        {completedBatch?.failedStages?.length > 0 && (
-          <Text size="sm" c="orange" role="status" aria-live="polite">
-            Failed stages: {completedBatch.failedStages.join(', ')}. Results from successful stages are retained.
-          </Text>
-        )}
-
-        {completedBatch?.metrics && (
-          <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="xs" aria-label="Discovery run totals">
-            <RunMetric label="Total target" value={completedBatch.metrics.requested_total ?? 'No total target'} detail={`Collection cap: ${completedBatch.metrics.request_limit_per_source ?? '—'} per source`} />
-            <RunMetric label="Inspected" value={completedBatch.metrics.inspected_count ?? '—'} detail="Records in run batch" />
-            <RunMetric label="Unique" value={completedBatch.metrics.unique_count ?? '—'} detail="After identity dedupe" />
-            <RunMetric label="Verified" value={completedBatch.metrics.verified_count ?? '—'} detail="Exact-link check returned a known status" />
-            <RunMetric label="Saved eligible" value={completedBatch.metrics.saved_count ?? completedBatch.count} detail="Passed eligibility gates" />
-            <RunMetric label="Duration" value={formatDuration(completedBatch.metrics.duration_seconds)} detail={formatUsage(completedBatch.metrics.usage_metadata)} />
-          </SimpleGrid>
-        )}
-
-        {overall && (
-          <Stack gap="xs">
-            <Group justify="space-between" align="center">
-              <Text size="sm" c="dimmed">{stages.find((stage) => stage.status === 'running')?.label || 'Run progress'}</Text>
-              <Text size="sm" fw={700}>{pct}% · {overall.eta_seconds == null ? 'ETA varies' : formatEta(overall.eta_seconds)}</Text>
-            </Group>
-            <Progress value={pct} color="blue" size="md" animated={isRunning} />
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }}>
-              {stages.map((stage) => {
-                const Icon = STAGE_ICONS[stage.key] || CircleDashed;
-                const accent = STAGE_COLORS[stage.key] || 'blue';
-                const value = stage.status === 'complete' ? 100 : stage.total ? Math.min(100, Math.round(stage.done / stage.total * 100)) : 0;
-                return (
-                  <Card key={stage.key} withBorder radius="md" padding="sm">
-                    <Group justify="space-between" align="center" mb={6}>
-                      <Group gap={6}><Icon size={14} /><Text size="xs" fw={700}>{stage.label}</Text></Group>
-                      <Text size="xs" c="dimmed">{stage.status === 'complete' ? 'Done' : stage.status || 'Queued'}</Text>
-                    </Group>
-                    <Progress value={value} color={accent} size="xs" animated={stage.status === 'running' && !stage.total} />
-                    <Group justify="space-between" mt={6}>
-                      <Text size="xs" c="dimmed">{stage.total == null ? `${stage.done || 0} events` : `${stage.done || 0}/${stage.total}`}</Text>
-                      <Text size="xs" c="dimmed">{stage.status === 'complete' ? 'Complete' : stage.key === 'agent' && stage.status === 'running' ? `${formatElapsed(stage.elapsed_seconds)} elapsed` : stage.eta_seconds == null ? '—' : formatEta(stage.eta_seconds)}</Text>
-                    </Group>
-                  </Card>
-                );
-              })}
-            </SimpleGrid>
-          </Stack>
-        )}
-
-        {completedBatch && !overall && <Progress value={100} color="blue" size="sm" />}
-
-      </Stack>
-    </Card>
-  );
-}
-
-function RunMetric({ label, value, detail }) {
-  return (
-    <Card withBorder radius="md" padding="xs">
-      <Text size="xs" c="dimmed">{label}</Text>
-      <Text size="sm" fw={700}>{value}</Text>
-      <Text size="xs" c="dimmed" lineClamp={2}>{detail}</Text>
-    </Card>
-  );
+  const current = stages.find(stage => stage.status === 'running');
+  const pct = overall?.pct == null ? null : Math.min(100, Math.max(0, Number(overall.pct)));
+  const failed = status?.startsWith('FAILED') || status?.startsWith('ERROR');
+  const heading = isRunning ? 'Search in progress' : failed ? 'Search failed' : ({
+    INTERRUPTED: 'Search interrupted', STOPPED: 'Search stopped', PARTIAL: 'Search partially complete', COMPLETED: 'Search complete',
+  })[status] || (batch ? 'Search complete' : 'Search activity');
+  const stats = batch?.metrics;
+  return <section className="search-activity" aria-label="Search activity">
+    <div className="activity-heading"><Title order={2} ref={titleRef} tabIndex={-1} aria-live="polite">{heading}</Title>
+      {isRunning && <Button leftSection={<Square size={12} />} variant="default" disabled={!canStop || Boolean(stopRequest && !stopRequest.error)} onClick={onStop}>
+        {stopRequest && !stopRequest.error ? 'Stopping…' : 'Stop search'}
+      </Button>}
+    </div>
+    <div className="activity-layout">
+      <div className="run-overview">
+        {pct !== null && <div className="run-percent">{pct}<span>%</span></div>}
+        {pct !== null && <Progress aria-label="Overall search progress" value={pct} size={4} />}
+        {(isRunning || batch) && <Text fw={600} mt="sm">{isRunning ? stageNames[current?.key] || current?.label || 'Starting search…' : `${batch.count} eligible ${batch.count === 1 ? 'role' : 'roles'} ${batch.status === 'PARTIAL' ? 'retained' : 'saved'}`}</Text>}
+        {failed && <Text size="sm" role="alert">{errorMessage || batch?.summary || 'Try starting a new search.'}</Text>}
+        {isRunning && stopRequest?.error && <Text size="sm" role="alert">{stopRequest.error}. You can try stopping the search again.</Text>}
+        {isRunning && overall?.eta_seconds != null && <Text size="sm" c="dimmed">About {formatDuration(overall.eta_seconds)} remaining</Text>}
+        {status === 'INTERRUPTED' && <Text size="sm" c="dimmed">The local server restarted. Previously saved roles are in My jobs and search history.</Text>}
+        {batch?.sourceCoverage && <Text size="sm" c="dimmed">{batch.sourceCoverage}</Text>}
+        {batch?.failedStages?.length > 0 && <Text size="sm" c="orange">Incomplete stages: {batch.failedStages.join(', ')}</Text>}
+        {batch?.count > 0 && <Button w="fit-content" mt="sm" rightSection={<ArrowRight size={15} />} onClick={onReview}>Review saved roles</Button>}
+      </div>
+      {stages.length > 0 && <ol className="run-timeline" aria-label="Search stages">
+        {stages.map(stage => {
+          const active = stage.status === 'running' && isRunning;
+          const state = active ? 'Running' : stage.status === 'complete' ? 'Done' : stage.status === 'running' ? 'Incomplete' : stage.status === 'pending' && !isRunning ? 'Not started' : stage.status || 'Queued';
+          return <li key={stage.key} data-state={active ? 'active' : stage.status} aria-current={active ? 'step' : undefined}>
+            <span className="stage-marker" aria-hidden="true">{stage.status === 'complete' && <Check size={12} strokeWidth={3} />}</span>
+            <div className="stage-copy"><strong>{stageNames[stage.key] || stage.label}</strong><small>{state}</small></div>
+            <span className="stage-count">{stage.total != null ? `${stage.done || 0} / ${stage.total}` : stage.done ? `${stage.done} events` : ''}
+              {active && (stage.eta_seconds != null || (stage.key === 'agent' && stage.elapsed_seconds != null)) &&
+                <small>{stage.eta_seconds != null ? `${formatDuration(stage.eta_seconds)} left` : `${formatDuration(stage.elapsed_seconds)} elapsed`}</small>}
+            </span>
+          </li>;
+        })}
+      </ol>}
+    </div>
+    {stats && <dl className="run-totals" aria-label="Discovery run totals">
+      {[
+        ['Target', stats.requested_total ?? 'Open', `Up to ${stats.request_limit_per_source ?? '—'} per source`],
+        ['Inspected', stats.inspected_count], ['Unique', stats.unique_count], ['Verified', stats.verified_count],
+        ['Saved eligible', stats.saved_count ?? batch.count], ['Duration', formatDuration(stats.duration_seconds), formatUsage(stats.usage_metadata)],
+      ].map(([label, value, detail]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd>{detail && <small>{detail}</small>}</div>)}
+    </dl>}
+  </section>;
 }
 
 function formatDuration(seconds) {
@@ -443,23 +264,4 @@ function formatUsage(usage) {
   if (usage.source?.includes('no LLM')) return '0 LLM tokens · ATS only';
   if (usage.total_tokens == null) return 'Token usage not available';
   return `${Number(usage.total_tokens).toLocaleString()} tokens · ${usage.source || 'engine metadata'}`;
-}
-
-function formatEta(seconds) {
-  const value = Math.max(0, Math.round(Number(seconds) || 0));
-  return value < 60 ? `~${value}s` : `~${Math.floor(value / 60)}m ${value % 60}s`;
-}
-
-function formatElapsed(seconds) {
-  const value = Math.max(0, Math.round(Number(seconds) || 0));
-  return value < 60 ? `${value}s` : `${Math.floor(value / 60)}m ${value % 60}s`;
-}
-
-function traceTone(source = '') {
-  const value = source.toLowerCase();
-  return value.includes('jev') ? 'yellow' : value.includes('backend') ? 'blue' : value.includes('gemini') || value.includes('codex') ? 'cyan' : 'gray';
-}
-
-function traceStateTone(state = '') {
-  return ({ ACTIVE: 'blue', DONE: 'gray', ERROR: 'red', QUEUED: 'yellow' })[String(state).toUpperCase()] || 'gray';
 }

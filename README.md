@@ -2,8 +2,9 @@
 
 A single-user, local-first job search and application tracker. Import roles from a
 link, pasted posting or CSV; deduplicate and save jobs; track application stages,
-interviews, contacts and follow-ups. Optional discovery and AI-assisted preparation
-retain posting evidence and stop for human review before submission.
+interviews, contacts and follow-ups. Optional AI-powered discovery uses **JEV Browser**
+with Gemini or Codex to find additional job postings. Application preparation
+retains posting evidence and stops for human review before submission.
 
 No app account, billing or cloud storage. No automatic application submission.
 
@@ -61,6 +62,13 @@ No resume, account or API key is needed. The demo is idempotent across restarts.
 
 Stop the demo, then run `python -m scripts.launcher --reset-demo` to remove only its marked,
 dedicated data directory. Cleanup refuses filesystem links or an invalid marker.
+
+## Search progress
+
+During a search, Find jobs shows the active stage, processed counts and overall progress.
+Use **Stop search** to request a stop. Expand **Diagnostics and run logs** for individual events.
+
+![Search timeline with simulated progress](docs/search-progress.png)
 
 ## Local data, backup and reset
 
@@ -134,6 +142,11 @@ rough static estimates, not current FX quotes. Legacy India-specific policy gate
 remain available as opt-in compatibility settings and are disabled by default.
 
 ## Discovery, preparation and privacy
+
+To use JEV Browser for a search, open **Find jobs → Search method**, select
+**Gemini CLI** or **Codex CLI**, and turn on **JEV Browser discovery**. The
+selected CLI needs access to the JEV Browser MCP server. After the direct search,
+JEV opens job boards and employer postings to collect leads for review.
 
 CSV import, saving, tracking and follow-ups need no AI key. Live link preview and
 discovery contact external job sources. Semantic classification and evidence

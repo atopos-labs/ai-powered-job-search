@@ -3,7 +3,7 @@
 Optional unpacked Chrome extension for reviewing a posting, starting application
 preparation and recording an application you submitted yourself.
 
-1. Start the local app and open Settings → Chrome application preparation.
+1. Start the local app and open Settings → Advanced → Chrome extension pairing.
 2. In `chrome://extensions`, enable Developer mode and load this `extension/` folder
    using Load unpacked.
 3. Generate a one-use pairing code in app Settings. Enter it in the extension.

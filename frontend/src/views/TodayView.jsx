@@ -8,6 +8,9 @@ const OPEN_PREPARATION_STATES = new Set(['STARTING', 'INSPECTING', 'READY_FOR_RE
 const CLOSEABLE_PREPARATION_STATES = new Set(['READY_FOR_REVIEW', 'NEEDS_USER', 'REVIEW_REQUIRED']);
 
 export default function TodayView({
+  demo,
+  queueError,
+  onRetryQueue,
   onNavigateView,
   onInspectJob,
   onStartAutofill,
@@ -31,23 +34,18 @@ export default function TodayView({
       <Group justify="space-between" align="center" wrap="wrap">
         <div>
           <Title order={1} size="h2">Today</Title>
-          <Group gap="xs" mt={4}>
-            <Badge color="red" variant="light">{summary.overdue_count || 0} overdue</Badge>
-            <Badge color="orange" variant="light">{summary.due_today_count || 0} due</Badge>
-            <Badge color="yellow" variant="light">{summary.needs_verification_count || 0} verify</Badge>
-            <Badge color="blue" variant="light">{summary.ready_to_prepare_count || 0} can prepare</Badge>
-          </Group>
+          <Text size="sm" c="dimmed">Follow-ups, posting checks and application reviews.</Text>
         </div>
         <Group gap="xs">
           <Button size="xs" variant="default" onClick={() => onNavigateView?.('find')}>Find jobs</Button>
-          <Button size="xs" rightSection={<ArrowRight size={14} />} onClick={() => onNavigateView?.('jobs')}>Pipeline</Button>
+          <Button size="xs" rightSection={<ArrowRight size={14} />} onClick={() => onNavigateView?.('jobs')}>My jobs</Button>
         </Group>
       </Group>
 
       {loading && <Group><Loader size="xs" /><Text size="sm" c="dimmed">Loading priorities…</Text></Group>}
-      {error && <Alert color="red" title="Today did not load" withCloseButton onClose={refresh}>{error}<Button size="xs" variant="subtle" onClick={refresh}>Retry</Button></Alert>}
+      {error && <Alert color="red" title="Today did not load">{error}<Button size="xs" variant="subtle" onClick={refresh}>Retry</Button></Alert>}
 
-      {!loading && !error && <FollowUpQueue
+      {queueError ? <Alert color="red" title="Follow-ups could not load">{queueError} <Button variant="default" size="xs" onClick={onRetryQueue}>Retry</Button></Alert> : <FollowUpQueue
         queue={followUpQueue}
         loading={followUpQueueLoading}
         defaultOpen
@@ -83,11 +81,11 @@ export default function TodayView({
               {role.exact_apply_url && <Button component="a" href={role.exact_apply_url} target="_blank" rel="noreferrer" size="xs" variant="subtle" aria-label="Open exact requisition"><ExternalLink size={14} /></Button>}
             </Group>
           </div>)}
-          {summary.needs_verification_count > needsVerification.length && <Button size="xs" variant="subtle" w="fit-content" onClick={() => onApplyPreset?.('needs_verification')}>View all in Pipeline</Button>}
+          {summary.needs_verification_count > needsVerification.length && <Button size="xs" variant="subtle" w="fit-content" onClick={() => onApplyPreset?.('needs_verification')}>View all in My jobs</Button>}
         </Stack>}
       </section>}
 
-      {!loading && !error && <section className="workspace-section">
+      {!demo && !loading && !error && <section className="workspace-section">
         <Group gap="xs" mb={2}><FileText size={16} /><Text fw={700} size="sm">Preparation available</Text><Badge size="sm" variant="light" color="blue">{summary.ready_to_prepare_count || 0}</Badge></Group>
         <Text size="xs" c="dimmed" mb="xs">These roles have an application link. Review fit and eligibility before applying.</Text>
         {readyToPrepare.length === 0 ? <Text size="sm" c="dimmed">No roles with an application link are available yet. <Button size="compact-xs" variant="subtle" onClick={() => onNavigateView?.('find')}>Find jobs</Button></Text> : <Stack gap={4}>

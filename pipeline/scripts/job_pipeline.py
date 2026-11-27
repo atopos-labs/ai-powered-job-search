@@ -90,7 +90,15 @@ def write_json(path: Path, value: Any) -> None:
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        temporary.replace(path)
+        # A short-lived reader can deny atomic replacement on Windows.
+        for attempt in range(6):
+            try:
+                temporary.replace(path)
+                break
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) not in {5, 32, 33} or attempt == 5:
+                    raise
+                time.sleep(0.01 * 2**attempt)
     finally:
         temporary.unlink(missing_ok=True)
 
