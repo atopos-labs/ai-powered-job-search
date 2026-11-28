@@ -99,9 +99,12 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
                 config = json.loads((Path(options["cwd"]) / "opencode.json").read_text())
                 assert set(config["mcp"]["servers"]) == {"chrome_devtools"}
                 assert "--headless" in config["mcp"]["servers"]["chrome_devtools"]["command"]
+                text = json.dumps(payload)
+                if not failure:
+                    text = f"I found an exact posting.\n\n```json\n{text}\n```"
                 lines = [json.dumps(row) for row in (
                     {"type": "tool_use", "part": {"tool": "chrome_devtools_navigate_page", "state": {"status": "error"}}},
-                    {"type": "text", "part": {"text": json.dumps(payload)}},
+                    {"type": "text", "part": {"text": text}},
                     {"type": "step_finish", "part": {"reason": "stop"}},
                 )]
             return Process(lines, code=1 if failure == "exit_error" else 0, blocked=failure == "timeout")
@@ -188,6 +191,22 @@ def test_browser_output_rejects_missing_or_malformed_leads(payload):
 def test_empty_and_fenced_provider_results_are_valid():
     assert results.decode_browser_leads(['{"leads":[]}']) == []
     assert results.decode_browser_leads([json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": '```json\n{"leads":[]}\n```'}})]) == []
+
+
+def test_browser_output_accepts_one_fenced_payload_with_commentary():
+    payload = 'I found one role.\r\n\r\n```JSON\r\n{"leads":[{"title":"Engineer"}]}\r\n```\r\nEnd of search.'
+    assert results.decode_browser_leads([payload]) == [{"title": "Engineer"}]
+
+
+@pytest.mark.parametrize("payload", [
+    '```json\n{"leads":[]}\n```\n```json\n{"leads":[]}\n```',
+    'Found one.\n```json\n{"leads":[}\n```',
+    '```json\n{"leads":[null]}\n```',
+    '```python\n{"leads":[]}\n```',
+])
+def test_browser_output_rejects_ambiguous_or_invalid_fenced_payloads(payload):
+    with pytest.raises(ValueError):
+        results.decode_browser_leads([payload])
 
 
 @pytest.mark.parametrize("browser_enabled", [False, True])

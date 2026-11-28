@@ -2,6 +2,7 @@
 
 import copy
 import json
+import re
 from collections import Counter
 
 from backend.repositories.job_repository import RepositoryStateError
@@ -10,6 +11,7 @@ from pipeline.scripts.opencode_cli import result_text as opencode_result_text
 
 MAX_AGENT_OUTPUT_BYTES = 2_000_000
 OPENCODE_BROWSER_TIMEOUT_SECONDS = 420
+_MARKDOWN_FENCE = re.compile(r"^[ \t]*```([^`\r\n]*)\r?\n(.*?)^[ \t]*```[ \t]*\r?$", re.MULTILINE | re.DOTALL)
 
 
 def requires_analysis_review(record):
@@ -85,10 +87,17 @@ def decode_browser_leads(lines, *, engine=None):
         candidates[-1] if candidates else "\n".join(lines)
     )
     if isinstance(value, str):
-        value = value.strip()
-        if value.startswith("```") and value.endswith("```"):
-            value = value.split("\n", 1)[1].rsplit("```", 1)[0]
-        value = json.loads(value)
+        try:
+            value = json.loads(value)
+        except json.JSONDecodeError as exc:
+            blocks = [body for language, body in _MARKDOWN_FENCE.findall(value)
+                      if language.strip().casefold() in {"", "json"}]
+            if len(blocks) != 1:
+                raise ValueError("Browser discovery must return one JSON object or one fenced JSON block") from exc
+            try:
+                value = json.loads(blocks[0])
+            except json.JSONDecodeError as fenced_error:
+                raise ValueError("Browser discovery returned malformed JSON in its fenced block") from fenced_error
     if not isinstance(value, dict) or not isinstance(value.get("leads"), list) or not all(isinstance(x, dict) for x in value["leads"]):
         raise ValueError("Browser discovery must return a JSON object containing a list of leads")
     if value.get("error"):
