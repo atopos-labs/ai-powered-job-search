@@ -2,6 +2,7 @@
 
 import copy
 import json
+from collections import Counter
 
 from backend.repositories.job_repository import RepositoryStateError
 from pipeline.scripts.opencode_cli import result_text as opencode_result_text
@@ -96,7 +97,7 @@ def decode_browser_leads(lines, *, engine=None):
 
 
 def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_path=None, audit_id=None,
-                           analysis_progress=None, browser_verified_urls=()):
+                           analysis_progress=None, browser_verified_urls=(), report_verified_levels=None):
     if not raw:
         return []
     from candidate_config import load_candidate_profile
@@ -137,6 +138,9 @@ def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_pa
         )
         records = result["evaluated"]
         verified = {api.canonicalize_url(url) for url in browser_verified_urls}
+        if verified and report_verified_levels:
+            report_verified_levels(Counter(record.get("level") or "UNKNOWN" for record in records
+                                           if record.get("exact_apply_url") in verified))
         checkable = [record for record in records
                      if (record.get("application_eligible") is True or requires_analysis_review(record))
                      and record.get("exact_apply_url") not in verified]

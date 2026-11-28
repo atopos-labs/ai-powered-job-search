@@ -8,6 +8,8 @@ from urllib.parse import urlsplit
 
 _LONDON_JOBS = "https://www.metacareers.com/jobsearch/?q=London"
 _JOB_PATH = re.compile(r"/profile/job_details/(\d+)/?")
+_SENIOR_TITLE = re.compile(r"\b(?:senior|sr)\b", re.IGNORECASE)
+_OTHER_LEVEL_TITLE = re.compile(r"\b(?:staff|principal|intern|graduate|technical leadership)\b", re.IGNORECASE)
 _LISTINGS = """async () => {
     const links = () => [...document.querySelectorAll('a[href*="/profile/job_details/"]')]
         .filter(link => link.getClientRects().length);
@@ -35,7 +37,29 @@ def _exact_requisition(url: str) -> str | None:
     return None
 
 
-async def collect_meta_london(browser: tuple[str, list[str]], *, own_process, maximum: int = 4) -> list[dict]:
+def _london_engineering_cards(cards: list[dict], requested_level: str) -> list[dict]:
+    by_id = {}
+    for card in cards:
+        lines = card["lines"]
+        job_id = _exact_requisition(card["url"])
+        if job_id and "London, UK" in lines[1:] and {"Software Engineering", "Infrastructure"}.intersection(lines[2:]):
+            by_id.setdefault(job_id, card)
+
+    def senior_search_order(card):
+        title, _, *tags = card["lines"]
+        # Order page visits only. The posting evidence still decides the level.
+        return (
+            "Sales & Marketing" in tags,
+            bool(_OTHER_LEVEL_TITLE.search(title)),
+            not _SENIOR_TITLE.search(title),
+            "Machine Learning" in tags,
+        )
+
+    candidates = list(by_id.values())
+    return sorted(candidates, key=senior_search_order) if requested_level == "SENIOR" else candidates
+
+
+async def collect_meta_london(browser: tuple[str, list[str]], *, own_process, requested_level: str = "ALL") -> list[dict]:
     """Collect a bounded set of exact engineering postings using fixed DOM readers."""
     node, args = browser
     process = await asyncio.create_subprocess_exec(
@@ -44,6 +68,7 @@ async def collect_meta_london(browser: tuple[str, list[str]], *, own_process, ma
     )
     request_id = 0
     page = None
+    leads = []
 
     async def request(method, params, *, notify=False):
         nonlocal request_id
@@ -91,29 +116,35 @@ async def collect_meta_london(browser: tuple[str, list[str]], *, own_process, ma
                 raise ValueError("Chrome DevTools did not expose an initial page")
             page = int(initial[1])
             await tool("navigate_page", type="url", url=_LONDON_JOBS, timeout=15000)
-            cards = await evaluate(_LISTINGS)
-            if not cards:
+            first_page = await evaluate(_LISTINGS)
+            if not first_page:
                 raise ValueError("Meta Careers did not expose public listing cards")
-            leads = []
-            used = set()
-            for card in cards:
+            cards = first_page
+            if requested_level == "SENIOR":
+                try:
+                    await tool("navigate_page", type="url", url=f"{_LONDON_JOBS}&page=2", timeout=15000)
+                    cards = [*first_page, *(await evaluate(_LISTINGS))]
+                except ValueError:
+                    pass
+            maximum = 6 if requested_level == "SENIOR" else 4
+            for card in _london_engineering_cards(cards, requested_level)[:maximum]:
                 lines = card["lines"]
-                url = card["url"]
-                job_id = _exact_requisition(url)
-                if not job_id or job_id in used or "London, UK" not in lines[1:]:
+                job_id = _exact_requisition(card["url"])
+                url = f"https://www.metacareers.com/profile/job_details/{job_id}/"
+                try:
+                    await tool("navigate_page", type="url", url=url, timeout=15000)
+                    detail = await evaluate(_DETAIL)
+                except ValueError:
                     continue
-                if not {"Software Engineering", "Infrastructure"}.intersection(lines[2:]):
-                    continue
-                used.add(job_id)
-                await tool("navigate_page", type="url", url=url, timeout=15000)
-                detail = await evaluate(_DETAIL)
                 if (detail["open"] and detail["london"] and detail["title"] == lines[0]
                         and _exact_requisition(detail["url"]) == job_id and detail["description"]):
                     leads.append({"company": "Meta", "title": lines[0], "location": "London, UK", "apply_url": detail["url"],
                                   "description": detail["description"], "requisition_id": job_id, "source_name": "Meta Careers (Chrome DevTools)"})
-                if len(used) >= maximum:
-                    break
             return leads
+    except TimeoutError:
+        if leads:
+            return leads
+        raise
     finally:
         process.stdin.close()
         try:

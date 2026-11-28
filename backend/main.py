@@ -4884,7 +4884,10 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                         from backend.services.meta_discovery import collect_meta_london
 
                         try:
-                            meta_leads = await collect_meta_london(browser_mcp, own_process=lambda proc: _own_discovery_process(run_id, proc))
+                            meta_leads = await collect_meta_london(
+                                browser_mcp, requested_level=req.level or "ALL",
+                                own_process=lambda proc: _own_discovery_process(run_id, proc),
+                            )
                             publish({"type": "system", "text": f"[META_BROWSER] Read {len(meta_leads)} exact London postings with Chrome DevTools."})
                         except Exception as exc:
                             publish({"type": "warning", "text": f"[META_BROWSER] Could not read the public listings ({str(exc) or type(exc).__name__})."})
@@ -4936,6 +4939,12 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                         marker = f"[PROGRESS] STAGE2_ANALYSIS {int(done*100/max(1,total))}% ({done}/{total})"
                         loop.call_soon_threadsafe(_track_progress, marker, True)
 
+                    def report_meta_levels(levels):
+                        summary = ", ".join(f"{level}={count}" for level, count in sorted(levels.items())) or "No records reached the gates"
+                        loop.call_soon_threadsafe(publish, {
+                            "type": "system", "text": f"[META_BROWSER_LEVELS] Requested {req.level or 'ALL'}. {summary}."
+                        })
+
                     def evaluate_leads():
                         with pipeline_api.analysis_settings(
                             analysis_environment,
@@ -4948,6 +4957,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                                 audit_path=Path(role_audit_file) if role_audit_file and not req.dry_run else None,
                                 analysis_progress=report_browser_analysis,
                                 browser_verified_urls=[lead["apply_url"] for lead in meta_leads],
+                                report_verified_levels=report_meta_levels,
                             )
 
                     evaluated = await asyncio.to_thread(evaluate_leads)

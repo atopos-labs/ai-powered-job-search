@@ -12,6 +12,7 @@ from backend import main
 from backend.schemas import RunSkillRequest
 from backend.services import discovery_results as results
 from backend.services.discovery_run_state import DiscoveryRunStateStore
+from backend.services.meta_discovery import _london_engineering_cards
 
 
 CONTRACTS = json.loads((Path(__file__).parent / "fixtures/job_record_contracts.json").read_text(encoding="utf-8"))
@@ -142,6 +143,7 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
             assert len(commands) == (1 if engine == "direct" else 2)
             if use_meta:
                 collect_meta.assert_awaited_once()
+                assert collect_meta.call_args.kwargs["requested_level"] == "ALL"
                 assert evaluate.call_args.args[0][0] == meta_lead
                 assert evaluate.call_args.kwargs["browser_verified_urls"] == [meta_lead["apply_url"]]
             else:
@@ -439,6 +441,49 @@ def test_report_failure_does_not_misreport_committed_jobs(tmp_path):
     assert main.read_json(target) == ranked
     assert "Jobs saved" in warnings[0]
     assert main.read_json(tmp_path / "jobs/registry/jobs.json")["records"]
+
+
+def test_meta_senior_search_prioritizes_relevant_cards_without_using_titles_as_gates():
+    def card(job_id, title, *tags, location="London, UK"):
+        return {"url": f"https://www.metacareers.com/profile/job_details/{job_id}",
+                "lines": [title, location, "Software Engineering", *tags]}
+
+    sales = card(1, "Applied AI Architect", "Sales & Marketing")
+    leadership = card(2, "Backend Engineer (Technical Leadership)")
+    product = card(3, "Software Engineer, Product")
+    senior = card(4, "Senior Backend Engineer")
+    foreign = card(5, "Senior Engineer", location="Paris, France")
+    listings = [sales, leadership, product, senior, product, foreign]
+
+    assert _london_engineering_cards(listings, "SENIOR") == [senior, product, leadership, sales]
+    assert _london_engineering_cards(listings, "ALL") == [sales, leadership, product, senior]
+
+
+def test_browser_senior_filter_reports_verified_levels_before_excluding_other_bands(tmp_path):
+    import candidate_config
+    import ingest
+
+    senior = {"exact_apply_url": "https://example.test/jobs/1", "level": "SENIOR", "application_eligible": True}
+    staff = {"exact_apply_url": "https://example.test/jobs/2", "level": "STAFF", "application_eligible": False}
+    unknown = {"exact_apply_url": "https://example.test/jobs/3", "level": "UNKNOWN", "application_eligible": False,
+               "hard_disqualifiers": ["POSTING_ANALYSIS_UNVERIFIED"]}
+    report = Mock()
+    api = Mock(wraps=main.pipeline_api)
+    api.load_uk_sponsors.return_value = (set(), None)
+    api.read_json.return_value = {}
+    with (
+        patch.object(candidate_config, "load_candidate_profile", return_value={}),
+        patch.object(ingest, "gate_leads", return_value={"evaluated": [senior, staff, unknown]}),
+        patch.object(ingest, "verify_liveness") as liveness,
+    ):
+        shortlisted = results.evaluate_browser_leads(
+            [{"company": "Test employer"}], root=tmp_path, country="UK", level="SENIOR", guidance="", api=api,
+            browser_verified_urls=[senior["exact_apply_url"], staff["exact_apply_url"]], report_verified_levels=report,
+        )
+
+    assert shortlisted == [senior, unknown]
+    report.assert_called_once_with({"SENIOR": 1, "STAFF": 1})
+    liveness.assert_called_once_with([unknown], limit=1)
 
 
 @pytest.mark.parametrize("country", ["UK", "REMOTE"])
