@@ -621,6 +621,13 @@ def analyze_postings(postings: list[dict], *, provider: str, model: str | None =
         if not pending:
             return [cached[key] for key in keys]
         if parallel:
+            if "seniority" in questions:
+                # This additional answer preserves existing grounded cache entries.
+                # An explicit UNKNOWN is cacheable; an omitted verdict remains retryable.
+                questions = {**questions, "seniority": {
+                    **questions["seniority"],
+                    "UNKNOWN": "The posting gives no clear minimum years of experience or explicit level in the title.",
+                }}
             report = (lambda done: progress(len(cached) + done, total)) if progress else None
             verdicts = _analyze_opencode_batches(list(pending.values()), cli, model, questions, preferences,
                                                  timeout_seconds, cancelled, report)
@@ -629,7 +636,7 @@ def analyze_postings(postings: list[dict], *, provider: str, model: str | None =
                                          timeout_seconds, cancelled)
         fresh = dict(zip(pending, verdicts))
         if connection is not None:
-            # Partial verdicts are usable for this run, but must be retried by later runs.
+            # An omitted or rejected verdict must be retried by later runs.
             complete = [(key, result) for key, result in fresh.items() if all(kind in result for kind in want)]
             if complete:
                 _save_cache(connection, complete)

@@ -72,7 +72,7 @@ def test_missing_evidence_queues_only_roles_with_no_decisive_rejection(monkeypat
         assert [posting["title"] for posting in postings] == [title for title, _ in rows[:4]]
         blocks = dict.fromkeys(("visa", "work", "clearance", "location"), False)
         return [
-            {"family": "UNKNOWN", "blocks": blocks, "fit": (22, "Supported fit")},
+            {"seniority": "UNKNOWN", "family": "UNKNOWN", "blocks": blocks, "fit": (22, "Supported fit")},
             {"family": "NON_ENGINEERING", "blocks": blocks},
             {"seniority": "SDE_II", "family": "SOFTWARE_ENGINEERING", "blocks": blocks},
             {"family": "PLATFORM_RELIABILITY", "blocks": {**blocks, "visa": True}},

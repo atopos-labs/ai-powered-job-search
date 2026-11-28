@@ -11,6 +11,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "backend"))
@@ -83,6 +84,18 @@ class ProgressStageTests(unittest.TestCase):
         snap = _progress_snapshot(prog)
         self.assertEqual("running", next(s for s in snap["stages"] if s["key"] == "agent")["status"])
         self.assertLess(snap["overall"]["pct"], 100)
+
+    def test_completed_stage_elapsed_time_stops_at_completion(self) -> None:
+        with patch("main.time.time", return_value=100.0) as clock:
+            progress = _new_progress()
+            _apply_progress_line(progress, "[PLAN] COLLECT total=3")
+            clock.return_value = 110.0
+            _apply_progress_line(progress, "[PROGRESS] COLLECT 100% (3/3)")
+            clock.return_value = 150.0
+            _apply_progress_line(progress, "[PROGRESS] STAGE1_GATES 100% (4/4)")
+            snapshot = _progress_snapshot(progress)
+        collect = next(stage for stage in snapshot["stages"] if stage["key"] == "collect")
+        self.assertEqual(collect["elapsed_seconds"], 10.0)
 
 
 if __name__ == "__main__":

@@ -3884,6 +3884,7 @@ def _new_progress() -> Dict[str, Any]:
             key: {
                 "key": key, "label": label, "done": 0, "total": None,
                 "status": "pending", "started_at": None, "updated_at": None,
+                "finished_at": None,
                 "eta_seconds": None, "rate": None,
                 "rate_ema": None, "last_done": 0, "last_t": None,
             }
@@ -3909,23 +3910,25 @@ def _ensure_stage_started(progress: Dict[str, Any], key: str) -> None:
             if prev == "agent":
                 continue
             pst = progress["stages"][prev]
-            if pst.get("status") != "complete" and not pst.get("total"):
-                pst["status"] = "complete" if (pst.get("done", 0) or 0) == 0 else pst.get("status")
+            if pst.get("status") in {"pending", "running"} and not pst.get("total") and not pst.get("done"):
+                _finish_stage(progress, prev)
     st["updated_at"] = now
 
 
-def _mark_stage_complete(progress: Dict[str, Any], key: str) -> None:
+def _finish_stage(progress: Dict[str, Any], key: str, status: str = "complete") -> None:
     st = progress["stages"][key]
     now = time.time()
-    if st.get("total"):
+    if status == "complete" and st.get("total"):
         st["done"] = st["total"]
-    st["status"] = "complete"
+    if st.get("status") != status or st.get("finished_at") is None:
+        st["finished_at"] = now
+    st["status"] = status
     st["updated_at"] = now
     if st.get("started_at") is None:
-        st["started_at"] = progress.get("started_at") or now
+        st["started_at"] = now
 
 
-def _apply_progress_line(progress: Dict[str, Any], line_text: str) -> bool:
+def _apply_progress_line(progress: Dict[str, Any], line_text: str, *, baseline: bool = False) -> bool:
     """Fold one stdout line into structured progress. Returns True if changed."""
     if not line_text:
         return False
@@ -3936,14 +3939,16 @@ def _apply_progress_line(progress: Dict[str, Any], line_text: str) -> bool:
             raw_stage, total_s = pm.groups()
             key = _STAGE_ALIASES.get(raw_stage.upper())
             if key and key in progress["stages"]:
+                if baseline and key == "finalize":
+                    return False
                 try:
                     total = int(total_s)
                 except Exception:
-                    return _apply_system_marker(progress, line_text)
+                    return _apply_system_marker(progress, line_text, baseline=baseline)
                 st = progress["stages"][key]
                 _ensure_stage_started(progress, key)
                 if total == 0:
-                    _mark_stage_complete(progress, key)
+                    _finish_stage(progress, key)
                     return True
                 st["total"] = total
                 if st.get("status") != "complete":
@@ -3951,10 +3956,10 @@ def _apply_progress_line(progress: Dict[str, Any], line_text: str) -> bool:
                 st["updated_at"] = time.time()
                 return True
     if "[PROGRESS]" not in line_text:
-        return _apply_system_marker(progress, line_text)
+        return _apply_system_marker(progress, line_text, baseline=baseline)
     m = _PROGRESS_RE.search(line_text)
     if not m:
-        return _apply_system_marker(progress, line_text)
+        return _apply_system_marker(progress, line_text, baseline=baseline)
     raw_stage, _pct, done_s, total_s = m.groups()
     if raw_stage in {"STAGE1_ANALYSIS", "STAGE2_ANALYSIS"} and total_s and total_s.isdecimal():
         phase = "gate" if raw_stage == "STAGE1_ANALYSIS" else "agent"
@@ -3964,7 +3969,7 @@ def _apply_progress_line(progress: Dict[str, Any], line_text: str) -> bool:
         st["note"] = "Analyzing postings with OpenCode"
         return True
     key = _STAGE_ALIASES.get(raw_stage.upper())
-    if not key or key not in progress["stages"]:
+    if not key or key not in progress["stages"] or (baseline and key == "finalize"):
         return False
     try:
         done = int(done_s)
@@ -3976,7 +3981,7 @@ def _apply_progress_line(progress: Dict[str, Any], line_text: str) -> bool:
     except Exception:
         total = None
     st = progress["stages"][key]
-    if key == "gate" and st.get("analysis", {}).get("active"):
+    if key == "gate" and (st.get("analysis") or {}).get("active"):
         st["analysis"]["active"] = False
         st.pop("note", None)
     changed = (st.get("done") != done) or (st.get("total") != total)
@@ -3986,26 +3991,27 @@ def _apply_progress_line(progress: Dict[str, Any], line_text: str) -> bool:
         # the overall bar keeps moving instead of stalling at 0%. The note
         # surfaces in the UI instead of a bare "—".
         if total == 0:
-            _mark_stage_complete(progress, key)
+            _finish_stage(progress, key)
             st["note"] = "skipped (0 new)"
             return True
         st["total"] = total
     st["done"] = max(st.get("done", 0) or 0, done)
     if total is not None and total > 0 and done >= total:
-        _mark_stage_complete(progress, key)
+        _finish_stage(progress, key)
     else:
         st["status"] = "running"
+        st["finished_at"] = None
     # When a later stage starts reporting, earlier determinate stages that
     # already reached their total are sealed complete.
     idx = _STAGE_ORDER.index(key)
     for prev in _STAGE_ORDER[:idx]:
         pst = progress["stages"][prev]
         if pst.get("total") and (pst.get("done", 0) or 0) >= pst["total"]:
-            pst["status"] = "complete"
+            _finish_stage(progress, prev)
     return changed or True
 
 
-def _apply_system_marker(progress: Dict[str, Any], line_text: str) -> bool:
+def _apply_system_marker(progress: Dict[str, Any], line_text: str, *, baseline: bool = False) -> bool:
     """Map well-known log banners to stage transitions. Returns True if changed."""
     if not line_text:
         return False
@@ -4020,37 +4026,45 @@ def _apply_system_marker(progress: Dict[str, Any], line_text: str) -> bool:
         st["updated_at"] = time.time()
         return True
     if "Total Requisitions Inspected" in t or "Total raw leads aggregated" in t or "[PASS 3]" in t or "Evaluating hard gates" in t or "Preliminary Evidence Gates" in t:
-        _mark_stage_complete(progress, "collect")
+        _finish_stage(progress, "collect")
         _ensure_stage_started(progress, "gate")
         return True
     if "[PASS 4]" in t or "Live URL Audit" in t or "Live url audit" in t:
-        _mark_stage_complete(progress, "gate")
+        _finish_stage(progress, "gate")
         _ensure_stage_started(progress, "audit")
         return True
     if "✅ [STAGE 1 COMPLETE]" in t or "Discovery Complete for" in t or "Discovery complete:" in t or "Live audited:" in t:
         for k in ("collect", "gate", "audit"):
-            _mark_stage_complete(progress, k)
-        _ensure_stage_started(progress, "agent")
+            _finish_stage(progress, k)
+        if not baseline:
+            _ensure_stage_started(progress, "agent")
         return True
     if "Launching Stage 2" in t or "STAGE 2" in t or "[AGY_SESSION]" in t or "[CODEX_THREAD]" in t:
+        if baseline:
+            return False
         for k in ("collect", "gate", "audit"):
             pst = progress["stages"][k]
             if pst.get("status") != "complete" and pst.get("total") and (pst.get("done", 0) or 0) >= pst["total"]:
-                pst["status"] = "complete"
+                _finish_stage(progress, k)
         # Stage 2 launch (re)opens the agent stage: it may predate any activity
         # and must never stay sealed complete while the agent works.
         ast = progress["stages"]["agent"]
         ast["status"] = "running"
+        ast["finished_at"] = None
         if ast.get("started_at") is None:
             ast["started_at"] = time.time()
         ast["updated_at"] = time.time()
         _ensure_stage_started(progress, "agent")
         return True
     if "[STAGE2_VERIFY]" in t or "[COMBINED_RERANK]" in t or "[PERSISTENCE_GUARANTEE]" in t:
-        _mark_stage_complete(progress, "agent")
+        if baseline:
+            return False
+        _finish_stage(progress, "agent")
         _ensure_stage_started(progress, "finalize")
         return True
     if "[STRAY_RECOVERY]" in t or "[PERSISTENCE_VERIFIED]" in t or "[REGISTRY] Saved" in t or "[DATA] Saved" in t or "[REPORT] Saved" in t:
+        if baseline:
+            return False
         _ensure_stage_started(progress, "finalize")
         st = progress["stages"]["finalize"]
         st["done"] = (st.get("done", 0) or 0) + 1
@@ -4153,12 +4167,13 @@ def _progress_snapshot(progress: Dict[str, Any]) -> Dict[str, Any]:
             else:
                 eta_sum += eta
         started = st.get("started_at")
+        ended = st.get("finished_at") if st.get("status") != "running" else None
         stages.append({
             "key": st["key"], "label": st["label"], "done": done,
             "total": total, "status": st.get("status"), "eta_seconds": eta,
             "rate": st.get("rate"), "note": st.get("note"),
             "analysis": analysis,
-            "elapsed_seconds": round(now - started, 1) if started else 0.0,
+            "elapsed_seconds": round((ended if ended is not None else now) - started, 1) if started else 0.0,
         })
     overall_pct = round(weighted / weight_sum * 100) if weight_sum else 0
     elapsed_total = round(now - progress.get("started_at", now), 1)
@@ -4747,12 +4762,12 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
 
     async def execute() -> None:
         agent_workspace = None
-        def _track_progress(line_text: str, force: bool = False) -> None:
+        def _track_progress(line_text: str, force: bool = False, *, baseline: bool = False) -> None:
             try:
                 prog = RUNS[run_id].get("progress")
                 if not prog:
                     return
-                _apply_progress_line(prog, line_text)
+                _apply_progress_line(prog, line_text, baseline=baseline)
                 now = time.time()
                 snap = _progress_snapshot(prog)
                 pct = snap["overall"]["pct"]
@@ -4799,7 +4814,10 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                             publish(event)
                             if event.get("type") in {"tool", "agent"}:
                                 _note_agent_activity(RUNS[run_id]["progress"])
-                        _track_progress(decoded)
+                        if engine:
+                            _track_progress("")
+                        else:
+                            _track_progress(decoded, baseline=req.skill != "audit_job_urls")
                     return await proc.wait(), output
             except BaseException:
                 _close_discovery_process_jobs(RUNS[run_id])
@@ -4844,10 +4862,11 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             if code1 == 0 and target is None and not req.dry_run:
                 RUNS[run_id]["stage_outcomes"]["stage1"] = {"status": "FAILED", "exit_code": 0, "error": "Discovery produced no batch"}
             publish({"type": "system", "text": f"[STAGE 1 COMPLETE] Exit {code1}. " + ("Launching browser discovery." if run_browser_discovery else "Stage 2 disabled.")})
-            _track_progress("[STAGE 1 COMPLETE]", force=True)
             code = code1
             evaluated = []
             if run_browser_discovery:
+                _ensure_stage_started(RUNS[run_id]["progress"], "agent")
+                _track_progress("", force=True)
                 try:
                     agent_workspace = tempfile.TemporaryDirectory(prefix="job-discovery-", ignore_cleanup_errors=True)
                     browser_mcp = None
@@ -4913,6 +4932,11 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 RUNS[run_id]["stage_outcomes"]["stage2"] = {"status": "SKIPPED"}
             if RUNS[run_id].get("status") == "STOPPED":
                 return
+            stage2_status = RUNS[run_id]["stage_outcomes"]["stage2"]["status"]
+            _finish_stage(RUNS[run_id]["progress"], "agent", {
+                "COMPLETED": "complete", "FAILED": "failed", "SKIPPED": "skipped",
+            }[stage2_status])
+            _track_progress("[PLAN] FINALIZE total=1", force=True)
             if target is None and evaluated and not req.dry_run:
                 target = pipeline_api.resolve_run_paths(PIPELINE_ROOT / "jobs", country_slug, today_str)["jobs_path"]
             inspected_count = len(records)
@@ -4981,7 +5005,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 "source_coverage": outcome["source_coverage"],
             }
             publish(success_ev)
-            _track_progress("💾 [PERSISTENCE_VERIFIED]", force=True)
+            _finish_stage(RUNS[run_id]["progress"], "finalize")
 
             m_match = re.search(r"(\d{4}-\d{2}-\d{2})(?:_run(\d+))?", file_name or "")
             batch_key = (f"{m_match.group(1)}_run{m_match.group(2)}" if m_match.group(2) else m_match.group(1)) if m_match else None

@@ -148,6 +148,25 @@ class CliJobAnalysisTests(unittest.TestCase):
                                  [{"family": "SOFTWARE_ENGINEERING"}])
             self.assertEqual(run.call_count, 2)
 
+    def test_bulk_opencode_caches_explicit_unknown_seniority_but_retries_omissions(self):
+        postings = [{"title": "Engineer"}, {"title": "Developer"}]
+        prompts = []
+
+        def run(_command, _env, _cwd, prompt, _timeout, _cancelled):
+            data = json.loads(prompt.splitlines()[-1])
+            self.assertIn("UNKNOWN", data["questions"]["seniority"])
+            prompts.append([posting["title"] for posting in data["postings"]])
+            rows = [{"id": row["id"], "verdicts": {"seniority": {"choice": "UNKNOWN"}}}
+                    for row in data["postings"] if row["title"] == "Engineer"]
+            return _events({"type": "text", "part": {"text": json.dumps({"results": rows})}},
+                           {"type": "step_finish", "part": {"reason": "stop"}})
+
+        with patch.object(analysis, "resolve_opencode", return_value="test-opencode"), patch.object(analysis, "_run", side_effect=run):
+            for _ in range(2):
+                outcome = analysis.analyze_postings(postings, provider="opencode", want=("seniority",), bulk=True)
+                self.assertEqual(outcome, [{"seniority": "UNKNOWN"}, {}])
+        self.assertEqual(prompts, [["Engineer", "Developer"], ["Developer"]])
+
     def test_subprocess_enforces_output_and_time_limits(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(analysis, "_MAX_OUTPUT", 32):
             cwd = Path(directory)

@@ -73,7 +73,15 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
                 main.write_json(target, [record])
                 main.write_json(manifest, {"reject_histogram": {"missing evidence": 2}})
                 main.write_json(root / "jobs/registry/jobs.json", {"version": "2.0.0", "records": {record["canonical_key"]: copy.deepcopy(record)}})
-                return Process(["[PROGRESS] STAGE1_COLLECT 100% (1/1)"])
+                return Process([
+                    "[PROGRESS] STAGE1_COLLECT 100% (1/1)",
+                    "[PLAN] FINALIZE total=3",
+                    "[PROGRESS] FINALIZE 100% (3/3)",
+                ])
+            current, = main.RUNS.values()
+            during_browser = {stage["key"]: stage for stage in current["progress_snapshot"]["stages"]}
+            assert during_browser["agent"]["status"] == "running"
+            assert during_browser["finalize"]["status"] == "pending"
             payload = {"leads": [{"company": "Example", "title": "Engineer", "apply_url": "https://example.test/jobs/1", "description": "Observed posting"}]}
             if failure:
                 payload = "not JSON" if failure == "malformed" else {"leads": [], "error": "provider unavailable"}
@@ -114,6 +122,10 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
             run = main.RUNS[response["run_id"]]
             expected = "PARTIAL" if failure and engine != "direct" else "COMPLETED"
             assert run["status"] == expected, run.get("summary")
+            stages = {stage["key"]: stage for stage in run["progress_snapshot"]["stages"]}
+            assert stages["finalize"]["status"] == "complete"
+            assert stages["finalize"]["done"] == stages["finalize"]["total"] == 1
+            assert stages["agent"]["status"] == ("skipped" if engine == "direct" else "failed" if failure else "complete")
             assert run["saved_jobs"] == 1
             assert run["batch_key"] == f"{date}_run2"
             assert stale.read_bytes() == old_bytes
