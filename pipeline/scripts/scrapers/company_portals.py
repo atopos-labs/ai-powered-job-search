@@ -9,9 +9,8 @@ are never silently dropped and never gated without text.
 Ported methods (MIT, with attribution):
   * Microsoft: ever-jobs source-company-microsoft (Eightfold/PCSX REST GET).
     Verified live 2026-09-22: plain GET, no auth/CSRF, 10/page.
-  * Meta: ever-jobs source-company-meta (__NEXT_DATA__ parse). Best-effort:
-    metacareers.com bot-screens plain HTTP clients (HTTP 400 observed
-    2026-09-22); collect_isolated records FAILED explicitly in that case.
+  * Meta: ever-jobs source-company-meta (__NEXT_DATA__ parse). The current
+    public job search renders its listings in the browser.
 """
 
 from __future__ import annotations
@@ -168,17 +167,18 @@ def parse_meta_nextdata(html: str) -> List[Dict[str, Any]]:
 def fetch_meta_roles(query: str = "software engineer", location: str = "London", maximum: int = 30) -> List[Dict[str, Any]]:
     """Collect Meta leads via server-rendered __NEXT_DATA__ (read-only GET).
 
-    Raises on bot-screening so collect_isolated records an explicit FAILED
-    source instead of a silent zero.
+    Raises when the returned page has no usable listing payload.
     """
     params = urllib.parse.urlencode({"q": query, "location": location})
-    body, _, error = fetch_url(f"{META_JOBS_URL}?{params}")
+    body, final_url, error = fetch_url(f"{META_JOBS_URL}?{params}")
     if error or not body:
         raise RuntimeError(f"Meta portal unreachable: {error or 'empty body'}")
     html = body.decode("utf-8", errors="replace") if isinstance(body, bytes) else str(body)
     leads = parse_meta_nextdata(html)
     if not leads and "__NEXT_DATA__" not in html:
-        raise RuntimeError("Meta portal bot-screened plain HTTP (no __NEXT_DATA__ payload)")
+        if urllib.parse.urlsplit(final_url or "").path.rstrip("/") == "/jobsearch":
+            raise RuntimeError("Meta redirected to its browser-rendered job search [META_BROWSER_REQUIRED]")
+        raise RuntimeError("Meta Careers returned no job listing payload")
     return leads[:maximum]
 
 

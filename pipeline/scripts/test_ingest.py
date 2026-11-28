@@ -19,7 +19,7 @@ import ingest
 import job_pipeline as jp
 from test_support import offline_jev
 from job_pipeline import normalize_entity_name, read_json
-from scrapers.company_portals import parse_meta_nextdata, parse_microsoft_positions
+from scrapers.company_portals import fetch_meta_roles, parse_meta_nextdata, parse_microsoft_positions
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -408,6 +408,12 @@ class IngestTests(unittest.TestCase):
         self.assertTrue(leads[0]["apply_url"].endswith("/jobs/123"))
         self.assertEqual([], parse_meta_nextdata("<html>bot screen</html>"))
         self.assertEqual([], parse_meta_nextdata(""))
+
+    def test_meta_redirect_reports_browser_required_without_claiming_a_block(self) -> None:
+        with mock.patch("scrapers.company_portals.fetch_url", return_value=(b"<title>Meta Careers</title>",
+                          "https://www.metacareers.com/jobsearch/?q=software+engineer", None)):
+            with self.assertRaisesRegex(RuntimeError, "META_BROWSER_REQUIRED"):
+                fetch_meta_roles()
 
 
 if __name__ == "__main__":

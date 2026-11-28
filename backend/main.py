@@ -4876,6 +4876,20 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                         browser_mcp = (node, [str(devtools_cli), "--headless", "--isolated", *DEVTOOLS_MCP_COMMON_ARGS])
                         browser_env = os.environ.copy()
                         browser_env.pop("TYPESAFE_API_KEY", None)
+                    meta_leads = []
+                    if browser_mcp and country_code == "UK" and any(
+                        event.get("type") == "log" and "[META_BROWSER_REQUIRED]" in event.get("text", "")
+                        for event in RUNS[run_id]["lines"]
+                    ):
+                        from backend.services.meta_discovery import collect_meta_london
+
+                        try:
+                            meta_leads = await collect_meta_london(browser_mcp, own_process=lambda proc: _own_discovery_process(run_id, proc))
+                            publish({"type": "system", "text": f"[META_BROWSER] Read {len(meta_leads)} exact London postings with Chrome DevTools."})
+                        except Exception as exc:
+                            publish({"type": "warning", "text": f"[META_BROWSER] Could not read the public listings ({str(exc) or type(exc).__name__})."})
+                    if RUNS[run_id].get("status") == "STOPPED":
+                        return
                     workspace = Path(agent_workspace.name)
                     executable = configuration_service.resolve_cli(engine_name, app_settings)
                     prompt = discovery_results.browser_prompt(country_code, req.level, req.guidance_prompt, engine=engine_name)
@@ -4893,17 +4907,26 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                     publish({"type": "system", "source": "agent_runtime", "agent_cli": agent_cli, "model": agent_model,
                              "text": f"[AGENT_LAUNCH] {agent_cli} started with {agent_model or 'CLI default'}"})
                     browser_deadline = discovery_results.OPENCODE_BROWSER_TIMEOUT_SECONDS if engine_name == "opencode" else 300
+                    browser_error = None
                     try:
-                        code, output = await run_process(
-                            command, engine=engine_name, cwd=agent_workspace.name, deadline=browser_deadline, env=browser_env,
-                        )
-                    except TimeoutError as exc:
-                        raise TimeoutError(f"{agent_cli} browser discovery exceeded its {browser_deadline}-second limit") from exc
-                    if code != 0 and engine_name != "opencode":
-                        raise ValueError(f"Browser discovery exited with code {code}")
-                    leads = discovery_results.decode_browser_leads(output, engine=engine_name)
-                    if code != 0:
-                        raise ValueError(f"Browser discovery exited with code {code}")
+                        try:
+                            code, output = await run_process(
+                                command, engine=engine_name, cwd=agent_workspace.name, deadline=browser_deadline, env=browser_env,
+                            )
+                        except TimeoutError as exc:
+                            raise TimeoutError(f"{agent_cli} browser discovery exceeded its {browser_deadline}-second limit") from exc
+                        if code != 0 and engine_name != "opencode":
+                            raise ValueError(f"Browser discovery exited with code {code}")
+                        leads = discovery_results.decode_browser_leads(output, engine=engine_name)
+                        if code != 0:
+                            raise ValueError(f"Browser discovery exited with code {code}")
+                    except Exception as exc:
+                        if not meta_leads:
+                            raise
+                        leads, code = [], 1
+                        browser_error = str(exc) or type(exc).__name__
+                        publish({"type": "error", "text": f"[BROWSER_DISCOVERY_FAILED] {browser_error}. Meta browser results were retained."})
+                    leads = [*meta_leads, *leads]
                     if RUNS[run_id].get("status") == "STOPPED":
                         return
                     loop = asyncio.get_running_loop()
@@ -4924,11 +4947,14 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                                 guidance=req.guidance_prompt, api=pipeline_api, audit_id=audit_id,
                                 audit_path=Path(role_audit_file) if role_audit_file and not req.dry_run else None,
                                 analysis_progress=report_browser_analysis,
+                                browser_verified_urls=[lead["apply_url"] for lead in meta_leads],
                             )
 
                     evaluated = await asyncio.to_thread(evaluate_leads)
                     records.extend(evaluated)
                     RUNS[run_id]["stage_outcomes"]["stage2"] = {"status": "COMPLETED" if code == 0 else "FAILED", "exit_code": code}
+                    if browser_error:
+                        RUNS[run_id]["stage_outcomes"]["stage2"]["error"] = browser_error
                     publish({"type": "system", "text": f"[BROWSER_LEADS] Evaluated {len(evaluated)} records from {len(leads)} observed leads."})
                 except Exception as exc:
                     code = 1

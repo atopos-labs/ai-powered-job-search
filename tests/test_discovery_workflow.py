@@ -66,6 +66,8 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
         main.write_json(stale, [{"job_id": "old-batch"}])
         old_bytes = stale.read_bytes()
         commands = []
+        use_meta = country == "UK" and engine == "opencode" and failure in (None, "timeout")
+        meta_lead = {"company": "Meta", "apply_url": "https://www.metacareers.com/profile/job_details/123/"}
         real_timeout = asyncio.timeout
         async def spawn(*args, **options):
             commands.append((args, options))
@@ -73,11 +75,14 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
                 main.write_json(target, [record])
                 main.write_json(manifest, {"reject_histogram": {"missing evidence": 2}})
                 main.write_json(root / "jobs/registry/jobs.json", {"version": "2.0.0", "records": {record["canonical_key"]: copy.deepcopy(record)}})
-                return Process([
+                lines = [
                     "[PROGRESS] STAGE1_COLLECT 100% (1/1)",
                     "[PLAN] FINALIZE total=3",
                     "[PROGRESS] FINALIZE 100% (3/3)",
-                ])
+                ]
+                if use_meta:
+                    lines.append("Meta Careers redirected to its browser-rendered job search [META_BROWSER_REQUIRED]")
+                return Process(lines)
             current, = main.RUNS.values()
             during_browser = {stage["key"]: stage for stage in current["progress_snapshot"]["stages"]}
             assert during_browser["agent"]["status"] == "running"
@@ -115,7 +120,8 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
             patch.object(main.asyncio, "timeout", side_effect=lambda deadline: real_timeout(0.001 if deadline else None)),
             patch.object(main, "_own_discovery_process"), patch.object(main, "_close_discovery_process_jobs"),
             patch.object(main, "cleanup_session_outputs", return_value=3) as cleanup_outputs,
-            patch.object(results, "evaluate_browser_leads", return_value=[copy.deepcopy(record)]),
+            patch("backend.services.meta_discovery.collect_meta_london", new_callable=AsyncMock, return_value=[meta_lead]) as collect_meta,
+            patch.object(results, "evaluate_browser_leads", return_value=[copy.deepcopy(record)]) as evaluate,
         ):
             response = await main.run_skill(RunSkillRequest(country=country, engine=engine, level="ALL"))
             await main.RUN_TASKS[response["run_id"]]
@@ -134,6 +140,12 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
             assert saved_manifest["reject_histogram"] == {"missing evidence": 2}
             assert saved_manifest["status"] == expected
             assert len(commands) == (1 if engine == "direct" else 2)
+            if use_meta:
+                collect_meta.assert_awaited_once()
+                assert evaluate.call_args.args[0][0] == meta_lead
+                assert evaluate.call_args.kwargs["browser_verified_urls"] == [meta_lead["apply_url"]]
+            else:
+                collect_meta.assert_not_called()
             if engine in {"codex", "opencode"}:
                 installed_browser.assert_awaited_once()
                 assert "Chrome DevTools MCP" in commands[1][0][-1]

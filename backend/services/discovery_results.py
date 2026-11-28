@@ -95,7 +95,8 @@ def decode_browser_leads(lines, *, engine=None):
     return value["leads"]
 
 
-def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_path=None, audit_id=None, analysis_progress=None):
+def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_path=None, audit_id=None,
+                           analysis_progress=None, browser_verified_urls=()):
     if not raw:
         return []
     from candidate_config import load_candidate_profile
@@ -135,7 +136,10 @@ def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_pa
             audit_path=audit_path, audit_run_id=audit_id, analysis_progress=analysis_progress,
         )
         records = result["evaluated"]
-        checkable = [record for record in records if record.get("application_eligible") is True or requires_analysis_review(record)]
+        verified = {api.canonicalize_url(url) for url in browser_verified_urls}
+        checkable = [record for record in records
+                     if (record.get("application_eligible") is True or requires_analysis_review(record))
+                     and record.get("exact_apply_url") not in verified]
         ingest.verify_liveness(checkable, limit=len(checkable))
     return [r for r in records if requires_analysis_review(r) or api.level_matches_requested(r.get("level"), level or "ALL")]
 
