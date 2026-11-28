@@ -63,6 +63,8 @@ const DRAWER_TRANSITION = {
   transitionProperty: 'opacity, transform',
 };
 
+const AUTOFILL_CLI_NAMES = { gemini: 'Gemini (AGY)', codex: 'Codex', opencode: 'OpenCode' };
+
 const COUNTRY_FALLBACKS = [
   { code: 'UK', name: 'United Kingdom', visa_type: 'Skilled Worker Visa' },
   { code: 'CA', name: 'Canada', visa_type: 'Global Talent Stream / LMIA' },
@@ -258,11 +260,12 @@ function Workspace() {
   const codexModel = appSettings?.codex_model || 'gpt-6-luna';
   const defaultTraceAgent = runtimeAgent({
     analysis_engine: analysisEngine,
-    browser_cli: browserDiscovery ? (browserEngine === 'codex' ? 'Codex CLI' : 'Gemini CLI · Antigravity') : null,
-    browser_model: browserEngine === 'codex' ? codexModel : appSettings?.gemini_model || 'gemini-3.8-flash',
-    analysis_cli: { codex: 'Codex CLI', gemini: 'Google Gemini CLI', jev: 'JEV (Typesafe)' }[analysisEngine],
+    browser_cli: { codex: 'Codex CLI', opencode: 'OpenCode CLI', gemini: 'Gemini CLI · Antigravity' }[browserEngine],
+    browser_model: { codex: codexModel, opencode: appSettings?.opencode_model, gemini: appSettings?.gemini_model || 'gemini-3.8-flash' }[browserEngine],
+    analysis_cli: { codex: 'Codex CLI', opencode: 'OpenCode CLI', gemini: 'Google Gemini CLI', jev: 'JEV (Typesafe)' }[analysisEngine],
     analysis_model: {
       codex: codexModel,
+      opencode: appSettings?.opencode_model,
       gemini: appSettings?.gemini_analysis_model,
       jev: appSettings?.jev_model || 'jev-latest',
     }[analysisEngine],
@@ -826,7 +829,7 @@ function Workspace() {
     autofillLaunchesRef.current.add(jobId);
     setAutofillLoadingJobIds([...autofillLaunchesRef.current]);
     try {
-      const payload = await runAction(`Could not start ${engine === 'gemini' ? 'AGY' : 'Codex'} auto-fill.`, '/api/applications/autofill-v2/start', {
+      const payload = await runAction(`Could not start ${AUTOFILL_CLI_NAMES[engine]} auto-fill.`, '/api/applications/autofill-v2/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -847,7 +850,7 @@ function Workspace() {
       const warnings = Array.isArray(payload.warnings) && payload.warnings.length
         ? `\n\nNotes: ${payload.warnings.join(' ')}`
         : '';
-      const cliName = (payload.engine || engine) === 'gemini' ? 'AGY' : 'Codex';
+      const cliName = AUTOFILL_CLI_NAMES[payload.engine || engine];
       setActionFeedback({ title: `${cliName} interactive auto-fill started`, message: `${cliName} opened in a separate interactive terminal and is preparing the form for ${payload.title || job?.title || 'this role'} in Chrome. Watch the terminal for progress and respond to any prompts. Review every answer and submit on the employer site, then mark it Applied in Pipeline.${warnings}`, color: 'blue' });
     } catch (error) {
       setActionFeedback({ title: 'Auto-fill could not start', message: error.message || 'Retry or review the role details.', color: 'red' });
@@ -871,12 +874,13 @@ function Workspace() {
     setPendingAutofill({ job, mode, error: '', blocked: false, eligibilityWarning });
   };
 
-  const defaultAutofillEngine = appSettings?.default_autofill_engine === 'codex' ? 'codex' : 'gemini';
-  const alternateAutofillEngine = defaultAutofillEngine === 'codex' ? 'gemini' : 'codex';
+  const savedAutofillEngine = appSettings?.default_autofill_engine;
+  const defaultAutofillEngine = Object.hasOwn(AUTOFILL_CLI_NAMES, savedAutofillEngine) ? savedAutofillEngine : 'gemini';
   const handlePrepareDefault = (job) => openAutofill(job, defaultAutofillEngine);
-  const handlePrepareAlternate = (job) => openAutofill(job, alternateAutofillEngine);
-  const defaultAutofillLabel = defaultAutofillEngine === 'codex' ? 'Prepare with Codex' : 'Prepare with Gemini (AGY)';
-  const alternateAutofillLabel = alternateAutofillEngine === 'codex' ? 'Prepare with Codex' : 'Prepare with Gemini (AGY)';
+  const defaultAutofillLabel = `Prepare with ${AUTOFILL_CLI_NAMES[defaultAutofillEngine]}`;
+  const alternateAutofillOptions = Object.entries(AUTOFILL_CLI_NAMES)
+    .filter(([engine]) => engine !== defaultAutofillEngine)
+    .map(([engine, label]) => ({ engine, label: `Prepare with ${label}` }));
 
   const continueWithPreviousPostingCheck = () => {
     if (!pendingAutofill || pendingAutofill.blocked) return;
@@ -1439,11 +1443,11 @@ function Workspace() {
                       onStatusChange={handleStatusChange}
                       onRoleDispositionChange={handleRoleDispositionChange}
                       onOutreach={demo ? undefined : setOutreachJob}
-                      onPrepareAlternate={demo ? undefined : handlePrepareAlternate}
+                      onPrepareAlternate={demo ? undefined : openAutofill}
                       onPrepareDefault={demo ? undefined : handlePrepareDefault}
                       onPrepareApplication={demo ? undefined : handlePrepareDefault}
                       defaultAutofillLabel={defaultAutofillLabel}
-                      alternateAutofillLabel={alternateAutofillLabel}
+                      alternateAutofillOptions={alternateAutofillOptions}
                       autofillLoadingJobIds={autofillLoadingJobIds}
                       onTrackApplication={openTrackingJob}
                       onMarkSubmitted={(job) => handleStatusChange(getJobId(job), 'applied', job, true)}
@@ -1552,7 +1556,7 @@ function Workspace() {
         onClose={() => !postingRecheckLoading && setPendingAutofill(null)}
         centered
         size="md"
-        title={pendingAutofill?.mode === 'codex' ? 'Prepare application with Codex' : 'Prepare application with Gemini'}
+        title={`Prepare application with ${AUTOFILL_CLI_NAMES[pendingAutofill?.mode] || 'AI'}`}
       >
         <Stack gap="md">
           <div>
@@ -1568,9 +1572,7 @@ function Workspace() {
             </Text>
           </div>
           <Text size="xs" c="dimmed">
-            {pendingAutofill?.mode === 'codex'
-              ? 'Codex works through the employer form in Chrome and leaves it open for your review. No application is submitted automatically.'
-              : 'AGY opens as an interactive CLI in its own visible terminal and works through the employer form in Chrome. Watch the terminal for progress and prompts. The form is left open for your review; no application is submitted automatically.'}
+            {AUTOFILL_CLI_NAMES[pendingAutofill?.mode]} opens an interactive terminal and fills the employer form in Chrome. Review the answers in Chrome before you submit.
           </Text>
           {pendingAutofill?.eligibilityWarning && (
             <Alert color="yellow" title="Suitability warning">
@@ -1600,7 +1602,7 @@ function Workspace() {
               <Button variant="subtle" onClick={recheckAndContinueAutofill} loading={postingRecheckLoading}>Recheck reachability</Button>
             )}
             <Button color="blue" onClick={continueWithPreviousPostingCheck} disabled={pendingAutofill?.blocked}>
-              {pendingAutofill?.mode === 'codex' ? 'Launch Codex' : 'Launch interactive AGY'}
+              Launch {AUTOFILL_CLI_NAMES[pendingAutofill?.mode] || 'AI'}
             </Button>
           </Group>
         </Stack>
@@ -1635,10 +1637,12 @@ function traceFromPayload(payload, cli, model) {
     const server = String(payload.server || '');
     const isBrowser = Boolean(server) || action === 'browser' || action === 'mcp';
     if (isBrowser) {
-      const isJev = server.toLowerCase().includes('jev') || action === 'browser';
+      const isJev = server.toLowerCase().includes('jev') || (!server && action === 'browser');
+      const serverName = server === 'chrome_devtools' ? 'Chrome DevTools MCP' : server || 'MCP';
       let host = '';
       try { if (payload.url) host = new URL(payload.url).hostname; } catch { /* Ignore malformed tool URLs. */ }
-      return makeEvent(isJev ? 'JEV Browser MCP' : server || 'MCP', payload.sub_tool || payload.tool_name || 'Browser tool', host ? `Host: ${host}` : 'Tool call');
+      const detail = status === 'ERROR' ? 'Tool call failed' : host ? `Host: ${host}` : 'Tool call';
+      return makeEvent(isJev ? 'JEV Browser MCP' : serverName, payload.sub_tool || payload.tool_name || 'Browser tool', detail);
     }
     return makeEvent(cli, payload.tool_name || (action ? `${action} tool` : 'Agent tool'), action ? `${action} operation` : 'Agent tool call');
   }
@@ -1649,13 +1653,18 @@ function traceFromPayload(payload, cli, model) {
     if (text.includes('[STAGE 1 COMPLETE]')) return makeEvent('Backend · Python', 'ATS discovery finished', 'Handing off to agent stage', 'DONE');
     if (text.includes('[STAGE 1]')) return makeEvent('Backend · Python', 'ATS discovery started', 'Deterministic source collection', 'ACTIVE');
     if (text.includes('[MISSION_CONTROL]')) return makeEvent('Backend', 'Discovery initialized', '', 'DONE');
-    if (text.includes('[PERSISTENCE_VERIFIED]')) return makeEvent('Backend', 'Results saved and verified', payload.saved_jobs_count == null ? '' : `${payload.saved_jobs_count} roles`, 'DONE');
+    if (text.includes('[PERSISTENCE_VERIFIED]')) return makeEvent('Backend', 'Results saved', payload.saved_count == null ? '' : `${payload.saved_count} postings · ${payload.saved_jobs_count} eligible`, 'DONE');
     if (text.includes('[COMBINED_RERANK]')) return makeEvent('Backend', 'Roles merged and reranked', '', 'DONE');
     if (text.includes('Stage 2: Disabled')) return makeEvent('Backend', 'Additional discovery disabled', '', 'DONE');
     if (text.includes('Stage 2:')) return makeEvent('Backend', 'Additional discovery queued', `${cli} · ${model}`, 'QUEUED');
   }
   if (payload.type === 'result') return makeEvent(cli, 'Agent stage finished', payload.status || 'Completed', 'DONE');
   if (payload.type === 'error' || text.includes('[PROCESS_ERROR]')) return makeEvent('Backend', 'Run reported an error', 'See the execution stream for details', 'ERROR');
-  if (payload.type === 'done') return makeEvent('Backend', String(payload.status || '').toUpperCase() === 'STOPPED' ? 'Run stopped' : 'Discovery finished');
+  if (payload.type === 'done') {
+    const outcome = String(payload.status || '').toUpperCase();
+    const titles = { COMPLETED: 'Discovery completed', PARTIAL: 'Discovery completed with gaps', FAILED: 'Discovery failed', STOPPED: 'Run stopped', INTERRUPTED: 'Run interrupted' };
+    const state = outcome === 'FAILED' ? 'ERROR' : outcome === 'COMPLETED' ? 'DONE' : 'INFO';
+    return makeEvent('Backend', titles[outcome] || 'Discovery finished', '', state);
+  }
   return null;
 }

@@ -702,6 +702,9 @@ def run_discovery(
     def _gate_progress(done, total_count):
         print(f"[PROGRESS] STAGE1_GATES {int(done*100/max(1,total_count))}% ({done}/{total_count})", flush=True)
 
+    def _analysis_progress(done, total_count):
+        print(f"[PROGRESS] STAGE1_ANALYSIS {int(done*100/max(1,total_count))}% ({done}/{total_count})", flush=True)
+
     _gated = gate_leads(
         inspected_leads,
         country_code=country_code,
@@ -713,6 +716,7 @@ def run_discovery(
         default_location=country_name,
         guidance=guidance_prompt,
         progress=_gate_progress,
+        analysis_progress=_analysis_progress,
         audit_path=audit_path,
         audit_run_id=audit_id,
     )
@@ -786,7 +790,7 @@ def run_discovery(
     print(f"   • Application Eligible: {len(eligible_records)}")
     if review_records:
         print(f"   • Retained for analysis review: {len(review_records)}")
-    print(f"   • Shortlist Saved: {len(shortlist_batch)}")
+    print(f"   • Postings in batch: {len(shortlist_batch)}")
 
     if dry_run:
         print("⚡ [DRY_RUN] Skipping file persistence.")

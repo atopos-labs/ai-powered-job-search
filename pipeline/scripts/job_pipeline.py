@@ -303,7 +303,7 @@ _ANALYSIS_NOTIFY: ContextVar[Callable[[str], None] | None] = ContextVar("analysi
 _ANALYSIS_CACHE: ContextVar[dict[str, dict[str, Any]] | None] = ContextVar("analysis_cache", default=None)
 _ANALYSIS_CANCELLED: ContextVar[Callable[[], bool] | None] = ContextVar("analysis_cancelled", default=None)
 _ANALYSIS_FAILURE: ContextVar[tuple[str, str | None, str | None] | None] = ContextVar("analysis_failure", default=None)
-CLI_ANALYSIS_PROVIDERS = {"gemini", "codex"}
+CLI_ANALYSIS_PROVIDERS = {"gemini", "codex", "opencode"}
 
 
 @contextmanager
@@ -339,6 +339,7 @@ def jev_enabled() -> bool:
 
 def cli_posting_verdicts(
     postings: list[dict[str, Any]], *, profile: dict | None, want: tuple[str, ...],
+    bulk: bool = False, progress: Callable[[int, int], None] | None = None,
 ) -> list[dict[str, Any]]:
     if not postings:
         return []
@@ -364,6 +365,8 @@ def cli_posting_verdicts(
     ]
     pending = {key: posting for key, posting in zip(keys, postings) if key not in cache}
     if not pending:
+        if progress and provider == "opencode":
+            progress(len(keys), len(keys))
         return [cache[key] for key in keys]
     if _ANALYSIS_FAILURE.get() == connection:
         return [cache.get(key, {}) for key in keys]
@@ -373,13 +376,16 @@ def cli_posting_verdicts(
             from . import cli_job_analysis
         except ImportError:
             import cli_job_analysis
-        cancellation_options = {"cancelled": cancelled} if cancelled is not None else {}
+        options = {"cancelled": cancelled} if cancelled is not None else {}
+        bulk_opencode = bulk and provider == "opencode"
+        if bulk_opencode:
+            options.update(bulk=True, progress=progress)
         verdicts = cli_job_analysis.analyze_postings(
             list(pending.values()), provider=provider, profile=profile, want=want,
             model=settings.get("JOB_SEARCH_ANALYSIS_MODEL") or None,
             executable=settings.get("JOB_SEARCH_ANALYSIS_EXECUTABLE") or None,
-            timeout_seconds=float(settings.get("JOB_SEARCH_ANALYSIS_TIMEOUT_SECONDS") or 90),
-            **cancellation_options,
+            timeout_seconds=float(settings.get("JOB_SEARCH_ANALYSIS_TIMEOUT_SECONDS") or (150 if bulk_opencode else 90)),
+            **options,
         )
         failure = cli_job_analysis.analysis_failure()
         if len(verdicts) != len(pending) or not all(isinstance(row, dict) for row in verdicts):
@@ -1608,6 +1614,8 @@ _REPOST_FAILURE_MESSAGES = {
     "cli_not_found": "The selected CLI could not be found.",
     "unsupported_client": "The selected CLI cannot compare postings.",
     "authentication_failed": "Sign in to the selected CLI before comparing reposts.",
+    "rate_limited": "The selected provider hit its usage limit.",
+    "model_unavailable": "The selected model is unavailable to your CLI account.",
     "timeout": "The provider timed out.",
     "invalid_response": "The provider returned an unusable comparison.",
 }

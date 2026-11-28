@@ -22,7 +22,7 @@ ANALYSIS_METADATA_FIELDS = (
 _METADATA_FIELDS = (
     "run_id", "skill", "engine", "country", "guidance_prompt", "role_audit_file",
     "status", "started_at", "completed_at", "progress_snapshot", "token_usage",
-    "saved_jobs", "batch_key", "exit_code", "owner_pid", "worker_pid",
+    "saved_jobs", "saved_count", "eligible_count", "batch_key", "exit_code", "owner_pid", "worker_pid",
     "stage_outcomes", "failed_stages", "source_coverage", "summary", "run_metrics",
     *ANALYSIS_METADATA_FIELDS,
 )

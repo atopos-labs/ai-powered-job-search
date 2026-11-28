@@ -57,6 +57,20 @@ class ProgressStageTests(unittest.TestCase):
         audit_snap = next(s for s in snap["stages"] if s["key"] == "audit")
         self.assertEqual("skipped (0 new)", audit_snap.get("note"))
 
+    def test_opencode_batch_ticks_advance_the_bar_without_completing_the_gates(self) -> None:
+        progress = _new_progress()
+        _apply_progress_line(progress, "[PROGRESS] STAGE1_GATES 2% (11/408)")
+        _apply_progress_line(progress, "[PROGRESS] STAGE1_ANALYSIS 0% (0/397)")
+        beginning = _progress_snapshot(progress)["overall"]["pct"]
+        _apply_progress_line(progress, "[PROGRESS] STAGE1_ANALYSIS 50% (200/397)")
+        snapshot = _progress_snapshot(progress)
+        gate = next(stage for stage in snapshot["stages"] if stage["key"] == "gate")
+        self.assertGreater(snapshot["overall"]["pct"], beginning)
+        self.assertEqual(gate["done"], 11)
+        self.assertEqual(gate["analysis"], {"done": 200, "total": 397, "active": True})
+        _apply_progress_line(progress, "[PROGRESS] STAGE1_GATES 3% (12/408)")
+        self.assertFalse(progress["stages"]["gate"]["analysis"]["active"])
+
     def test_overall_below_100_while_agent_runs(self) -> None:
         prog = _new_progress()
         for line in ("[PROGRESS] COLLECT 100% (35/35)",

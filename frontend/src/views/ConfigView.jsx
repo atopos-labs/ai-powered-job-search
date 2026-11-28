@@ -101,7 +101,7 @@ const AI_PROVIDER_TASKS = [
   {
     key: 'default_engine',
     label: 'Additional web discovery',
-    description: 'Use JEV Browser to look beyond employer listings. Every search checks employer listings.',
+    description: 'Look beyond employer listings. Codex and OpenCode use Chrome DevTools. Antigravity uses JEV Browser.',
     options: browserDiscoveryOptions,
     defaultValue: 'direct',
   },
@@ -618,6 +618,14 @@ function AIProviderSettings({ settings, onChange }) {
             </SimpleGrid>
           </div>
           <div>
+            <Title order={3} size="h6">OpenCode CLI</Title>
+            <Text size="sm" c="dimmed">Connect a provider in OpenCode, then choose a model ID from <code>opencode models</code>. These settings apply to all five tasks.</Text>
+            <SimpleGrid cols={{ base: 1, sm: 2 }} mt="xs">
+              <TextInput label="OpenCode model ID" placeholder="Use CLI default" value={settings.opencode_model || ''} onChange={(event) => onChange('opencode_model', event.currentTarget.value)} />
+              <TextInput label="OpenCode executable path" placeholder="Auto-detect" value={settings.opencode_cli_path || ''} onChange={(event) => onChange('opencode_cli_path', event.currentTarget.value)} />
+            </SimpleGrid>
+          </div>
+          <div>
             <Title order={3} size="h6">JEV (Typesafe)</Title>
             <Text size="sm" c="dimmed">Set <code>TYPESAFE_API_KEY</code> in the environment that starts Job Search for posting analysis, saved link checks and repost matching.</Text>
             {Object.hasOwn(settings, 'jev_model') && (
@@ -627,8 +635,8 @@ function AIProviderSettings({ settings, onChange }) {
             )}
           </div>
           <div>
-            <Title order={3} size="h6">JEV Browser</Title>
-            <Text size="sm" c="dimmed">Additional web discovery uses the model set above for the selected CLI and requires its JEV Browser MCP server.</Text>
+            <Title order={3} size="h6">Browser discovery</Title>
+            <Text size="sm" c="dimmed">Codex and OpenCode use their selected model with Chrome DevTools. Antigravity uses JEV Browser MCP.</Text>
           </div>
         </Stack>
       </details>

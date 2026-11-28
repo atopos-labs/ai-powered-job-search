@@ -217,14 +217,14 @@ class ChromeExtensionService:
         resume_path = self.autofill._resume_path()
         resume_ref = self.autofill._file_sha256(resume_path) if resume_path else None
         default_engine = str(settings.get("default_autofill_engine") or "gemini").lower()
-        if default_engine not in {"gemini", "codex"}:
+        if default_engine not in {"gemini", "codex", "opencode"}:
             default_engine = "gemini"
         return {
             "default_country": str(settings.get("default_country") or "UK").upper(),
             "default_engine": default_engine,
-            "engines": ["gemini", "codex"],
+            "engines": ["gemini", "codex", "opencode"],
             "browser_modes": ["managed", "current_tab"],
-            "browser_mode_engines": {"managed": ["gemini", "codex"], "current_tab": ["gemini"]},
+            "browser_mode_engines": {"managed": ["gemini", "codex", "opencode"], "current_tab": ["gemini"]},
             "companion_extension_required": False,
             "browser_backend": "chrome_devtools",
             "current_tab_setup": "In Chrome 144+, enable remote debugging at chrome://inspect/#remote-debugging and approve the agent connection.",

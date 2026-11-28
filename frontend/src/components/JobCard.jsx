@@ -67,7 +67,7 @@ export default function JobCard({
   onPrepareAlternate,
   onPrepareDefault,
   defaultAutofillLabel = 'Prepare application',
-  alternateAutofillLabel = 'Prepare with Codex',
+  alternateAutofillOptions = [],
   onTrackApplication,
   preparationLoading = false,
   preparationDisabled = false,
@@ -136,7 +136,7 @@ export default function JobCard({
         isKeyboardActive={isKeyboardActive} onToggleSelect={onToggleSelect} onInspect={onInspect}
         onSignalFilter={onSignalFilter} onStatusChange={onStatusChange} onRoleDispositionChange={onRoleDispositionChange}
         onOutreach={onOutreach} onPrepareAlternate={onPrepareAlternate} onPrepareDefault={onPrepareDefault}
-        defaultAutofillLabel={defaultAutofillLabel} alternateAutofillLabel={alternateAutofillLabel}
+        defaultAutofillLabel={defaultAutofillLabel} alternateAutofillOptions={alternateAutofillOptions}
         onTrackApplication={onTrackApplication} preparationLoading={preparationLoading}
         preparationDisabled={preparationDisabled} onMarkSubmitted={onMarkSubmitted}
       />
@@ -253,11 +253,11 @@ export default function JobCard({
                   {roleDisposition !== 'INVALID' && <Menu.Item leftSection={<Ban size={15} />} onClick={() => onRoleDispositionChange?.(job, 'INVALID')}>Mark invalid</Menu.Item>}
                   {roleDisposition !== 'ACTIVE' && <Menu.Item leftSection={<RotateCcw size={15} />} onClick={() => onRoleDispositionChange?.(job, 'ACTIVE')}>Restore to active roles</Menu.Item>}
                   {(onPrepareAlternate || onMarkSubmitted || onTrackApplication || onOutreach) && <Menu.Divider />}
-                  {!alreadyApplied && onPrepareAlternate && (
-                    <Menu.Item leftSection={<Terminal size={15} />} disabled={preparationDisabled} onClick={() => onPrepareAlternate(job)}>
-                      {preparationLoading ? 'Preparing…' : alternateAutofillLabel}
+                  {!alreadyApplied && onPrepareAlternate && alternateAutofillOptions.map(({ engine, label }) => (
+                    <Menu.Item key={engine} leftSection={<Terminal size={15} />} disabled={preparationDisabled} onClick={() => onPrepareAlternate(job, engine)}>
+                      {preparationLoading ? 'Preparing…' : label}
                     </Menu.Item>
-                  )}
+                  ))}
                   {!alreadyApplied && onMarkSubmitted && (
                     <Menu.Item leftSection={<BadgeCheck size={15} />} onClick={() => onMarkSubmitted(job)}>Mark as applied</Menu.Item>
                   )}
@@ -321,7 +321,7 @@ function PipelineRoleRow({
   needsPostingRecheck, selected, selectable, isKeyboardActive, onToggleSelect, onInspect,
   onSignalFilter, onStatusChange, onRoleDispositionChange, onOutreach, onPrepareAlternate,
   onPrepareDefault, onTrackApplication, preparationLoading, preparationDisabled,
-  onMarkSubmitted, defaultAutofillLabel, alternateAutofillLabel,
+  onMarkSubmitted, defaultAutofillLabel, alternateAutofillOptions,
 }) {
   const primary = hasRecordedApplication
     ? { label: 'Track application', color: JOB_ACTION_COLORS.track, run: (event) => onTrackApplication?.(job, event.currentTarget) }
@@ -381,7 +381,9 @@ function PipelineRoleRow({
             {roleDisposition !== 'INVALID' && <Menu.Item leftSection={<Ban size={14} />} onClick={() => onRoleDispositionChange?.(job, 'INVALID')}>Mark invalid</Menu.Item>}
             {roleDisposition !== 'ACTIVE' && <Menu.Item leftSection={<RotateCcw size={14} />} onClick={() => onRoleDispositionChange?.(job, 'ACTIVE')}>Restore active role</Menu.Item>}
             {(onPrepareAlternate || onMarkSubmitted || onTrackApplication || onOutreach) && <Menu.Divider />}
-            {!alreadyApplied && onPrepareAlternate && <Menu.Item leftSection={<Terminal size={14} />} disabled={preparationDisabled} onClick={() => onPrepareAlternate(job)}>{preparationLoading ? 'Preparing…' : alternateAutofillLabel}</Menu.Item>}
+            {!alreadyApplied && onPrepareAlternate && alternateAutofillOptions.map(({ engine, label }) => (
+              <Menu.Item key={engine} leftSection={<Terminal size={14} />} disabled={preparationDisabled} onClick={() => onPrepareAlternate(job, engine)}>{preparationLoading ? 'Preparing…' : label}</Menu.Item>
+            ))}
             {!alreadyApplied && onMarkSubmitted && <Menu.Item leftSection={<BadgeCheck size={14} />} onClick={() => onMarkSubmitted(job)}>Mark as applied</Menu.Item>}
             {onTrackApplication && <Menu.Item leftSection={<ClipboardList size={14} />} onClick={(event) => {
               onTrackApplication(job, menuTriggerFromEvent(event));

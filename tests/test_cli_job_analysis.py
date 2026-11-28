@@ -35,6 +35,14 @@ class CliJobAnalysisTests(unittest.TestCase):
         self.assertEqual(analysis._response(_events(*chunks, {"type": "result", "status": "error"}), "gemini"), {})
         self.assertEqual(analysis._response(json.dumps({"response": f"```json\n{payload}\n```"}), "gemini"), {"results": []})
 
+    def test_opencode_analysis_requires_a_completed_text_only_turn(self):
+        answer = {"type": "text", "part": {"text": '{"results":[]}'}}
+        complete = {"type": "step_finish", "part": {"reason": "stop"}}
+        tool = {"type": "tool_use", "part": {"tool": "read"}}
+        self.assertEqual(analysis._response(_events(answer, complete), "opencode"), {"results": []})
+        self.assertEqual(analysis._response(_events(answer), "opencode"), {})
+        self.assertEqual(analysis._response(_events(tool, answer, complete), "opencode"), {})
+
     def test_limits_prompt_data_and_rejects_cross_posting_evidence(self):
         postings = [
             {"title": "Backend Engineer", "description_text": "Build Java APIs. Email hr@example.com.",
@@ -69,6 +77,47 @@ class CliJobAnalysisTests(unittest.TestCase):
             results = analysis.analyze_postings(postings, provider="codex", want=("family",))
         self.assertEqual(run.call_count, 2)
         self.assertEqual(results, [{"family": "SOFTWARE_ENGINEERING"}] + [{}] * 6)
+
+    def test_opencode_bulk_retries_one_slow_batch_and_keeps_order(self):
+        postings = [{"title": f"Engineer {index}"} for index in range(8)]
+        ticks = []
+
+        def run(_, __, ___, prompt, timeout, cancelled):
+            batch = json.loads(prompt.splitlines()[-1])["postings"]
+            self.assertEqual(timeout, 150)
+            if len(batch) == 6:
+                analysis._LAST_FAILURE.set("timeout")
+                return None
+            verdicts = [{"id": row["id"], "verdicts": {"family": {
+                "choice": "SOFTWARE_ENGINEERING", "evidence": row["title"],
+            }}} for row in batch]
+            return _events({"type": "text", "part": {"text": json.dumps({"results": verdicts})}},
+                           {"type": "step_finish", "part": {"reason": "stop"}})
+
+        with patch.object(analysis, "resolve_opencode", return_value="test-opencode"), patch.object(analysis, "_run", side_effect=run) as worker:
+            outcome = analysis.analyze_postings(
+                postings, provider="opencode", want=("family",), bulk=True, timeout_seconds=150,
+                progress=lambda done, total: ticks.append((done, total)),
+            )
+        self.assertEqual(outcome, [{"family": "SOFTWARE_ENGINEERING"}] * 8)
+        self.assertEqual(worker.call_count, 4)
+        self.assertEqual(ticks[0], (0, 8))
+        self.assertEqual(ticks[-1], (8, 8))
+        self.assertEqual(len(ticks), 3)
+        self.assertIsNone(analysis.analysis_failure())
+
+    def test_opencode_bulk_preserves_other_verdicts_if_a_worker_raises(self):
+        postings = [{"title": f"Engineer {index}"} for index in range(7)]
+
+        def run(batch, *args):
+            if len(batch) == 6:
+                raise RuntimeError("fixture worker failure")
+            return [{"family": "SOFTWARE_ENGINEERING"}], None
+
+        with patch.object(analysis, "resolve_opencode", return_value="test-opencode"), patch.object(analysis, "_analyze_batch", side_effect=run):
+            outcome = analysis.analyze_postings(postings, provider="opencode", want=("family",), bulk=True)
+        self.assertEqual(outcome, [{}] * 6 + [{"family": "SOFTWARE_ENGINEERING"}])
+        self.assertEqual(analysis.analysis_failure(), "cli_failed")
 
     def test_cache_reuses_complete_agreement_without_crossing_provider_model_profile_or_workspace(self):
         postings = [{"title": "Go Engineer"}]

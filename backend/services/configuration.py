@@ -491,6 +491,10 @@ class ConfigurationService:
 
     def resolve_cli(self, engine: str, settings: dict[str, Any]) -> str:
         """Honor an explicit path, otherwise autodetect without a user-specific path."""
+        if engine == "opencode":
+            from pipeline.scripts.opencode_cli import resolve_opencode
+            configured = str(settings.get("opencode_cli_path") or "").strip()
+            return resolve_opencode(configured) or configured or "opencode"
         key = "codex_cli_path" if engine == "codex" else "gemini_cli_path"
         configured = str(settings.get(key, "")).strip()
         if configured:

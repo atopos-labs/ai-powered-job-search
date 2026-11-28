@@ -71,6 +71,10 @@ def discovery_report(run, snapshot):
             stage.update(status="skipped", note="No links queued for checking", done=0, total=0)
         elif key == "agent" and browser in {"FAILED", "SKIPPED", "COMPLETED"}:
             stage["status"] = {"FAILED": "failed", "SKIPPED": "skipped", "COMPLETED": "complete"}[browser]
+            analysis = stage.get("analysis")
+            if analysis and analysis.get("active"):
+                stage["analysis"] = {**analysis, "active": False}
+                stage["note"] = None
         elif key == "finalize" and "Finalization" in (run.get("failed_stages") or []):
             stage["status"] = "failed"
         elif key == "finalize" and persisted:
@@ -87,6 +91,8 @@ def summarize_discovery_outcome(
     stage_outcomes: dict[str, dict[str, Any]],
     saved_jobs: int,
     *,
+    saved_count: int | None = None,
+    analysis_incomplete: bool = False,
     country_scope_failed: bool = False,
     stopped: bool = False,
 ) -> dict[str, Any]:
@@ -98,9 +104,10 @@ def summarize_discovery_outcome(
             key for key, outcome in stage_outcomes.items()
             if outcome.get("status") in {"FAILED", "PARTIAL"}
         ]
-        if country_scope_failed or (failed and saved_jobs <= 0):
+        retained = saved_jobs if saved_count is None else saved_count
+        if country_scope_failed or ((failed or analysis_incomplete) and retained <= 0):
             status = "FAILED"
-        elif failed:
+        elif failed or analysis_incomplete:
             status = "PARTIAL"
         else:
             # A successful run with no qualifying roles is still a completed run.
@@ -125,7 +132,11 @@ def summarize_discovery_outcome(
             coverage_parts.append(f"{label} completed")
     if country_scope_failed:
         coverage_parts.append("Country scope validation failed")
+    if analysis_incomplete:
+        coverage_parts.append("Posting analysis incomplete")
 
+    saved_summary = (f"{saved_jobs} eligible role(s) saved." if saved_count is None
+                     else f"{saved_count} posting(s) saved, {saved_jobs} eligible.")
     return {
         "status": status,
         "stage_outcomes": stage_outcomes,
@@ -133,13 +144,13 @@ def summarize_discovery_outcome(
             _STAGE_LABELS.get(key, key.replace("_", " ").title())
             for key, outcome in stage_outcomes.items()
             if outcome.get("status") in {"FAILED", "PARTIAL"}
-        ] + (["Country scope validation"] if country_scope_failed else []),
+        ] + (["Posting analysis"] if analysis_incomplete else []) + (["Country scope validation"] if country_scope_failed else []),
         "source_coverage": (
             f"{'; '.join(coverage_parts) or 'No source stages reported.'} "
             "Provider-level source outcomes are listed in the run log."
         ),
         "summary": (
-            f"{saved_jobs} eligible role(s) saved. "
+            f"{saved_summary} "
             f"Coverage: {'; '.join(coverage_parts) or 'no source stages reported.'}"
         ),
     }

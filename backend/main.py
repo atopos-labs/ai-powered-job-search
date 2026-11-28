@@ -79,11 +79,12 @@ from backend.schemas import (
     UpdateStatusRequest,
     UpdateRoleDispositionRequest,
 )
-from backend.services.application_autofill import ApplicationAutofillService
+from backend.services.application_autofill import ApplicationAutofillService, DEVTOOLS_MCP_COMMON_ARGS, prepare_devtools_mcp
 from backend.services.chrome_extension import ChromeExtensionService
 from backend.services.extension_package import EXTENSION_ID, build_extension_zip
 from backend.services import discovery_results
-from backend.services.agent_commands import build_agent_command
+from backend.services.agent_commands import CODEX_DISCOVERY_BROWSER_TOOLS, build_agent_command
+from pipeline.scripts.opencode_cli import configure_opencode, opencode_command, resolve_opencode
 from backend.services.cli_artifacts import cleanup_session_outputs
 from backend.services.application_status import (
     application_status_for_ui as _application_status_for_ui,
@@ -165,9 +166,10 @@ def _analysis_environment(provider: str, settings: dict[str, Any]) -> dict[str, 
         model = str(settings.get("gemini_analysis_model") or "").strip()
     elif provider == "jev":
         model = settings.get("jev_model", DEFAULT_APP_SETTINGS["jev_model"]).strip()
-    elif provider == "codex":
-        executable = configuration_service.resolve_cli("codex", settings)
-        model = settings.get("codex_model", DEFAULT_APP_SETTINGS["codex_model"])
+    elif provider in {"codex", "opencode"}:
+        executable = configuration_service.resolve_cli(provider, settings)
+        key = f"{provider}_model"
+        model = settings.get(key, DEFAULT_APP_SETTINGS[key]).strip()
     return {
         "JOB_SEARCH_ANALYSIS_PROVIDER": provider,
         "JOB_SEARCH_ANALYSIS_MODEL": model,
@@ -2313,14 +2315,13 @@ async def _launch_application_for_job(
                 target_url=target_url,
                 target_page_title=target_page_title,
             )
-    elif engine == "codex":
+    elif engine in {"codex", "opencode"}:
         if browser_mode != "managed":
             raise HTTPException(status_code=400, detail="Current Chrome tab mode is currently available for AGY only.")
-        result = await application_autofill_service.launch_codex_v2(
-            job, attach_resume_confirmed=attach_resume_confirmed,
-        )
+        launch = application_autofill_service.launch_opencode if engine == "opencode" else application_autofill_service.launch_codex_v2
+        result = await launch(job, attach_resume_confirmed=attach_resume_confirmed)
     else:
-        raise HTTPException(status_code=400, detail="Choose AGY/Gemini or Codex.")
+        raise HTTPException(status_code=400, detail="Choose AGY/Gemini, Codex, or OpenCode.")
     try:
         if job_repository.checkpoints_path.exists():
             application_autofill_service.checkpoint_recorder(job)
@@ -3955,6 +3956,13 @@ def _apply_progress_line(progress: Dict[str, Any], line_text: str) -> bool:
     if not m:
         return _apply_system_marker(progress, line_text)
     raw_stage, _pct, done_s, total_s = m.groups()
+    if raw_stage in {"STAGE1_ANALYSIS", "STAGE2_ANALYSIS"} and total_s and total_s.isdecimal():
+        phase = "gate" if raw_stage == "STAGE1_ANALYSIS" else "agent"
+        _ensure_stage_started(progress, phase)
+        st = progress["stages"][phase]
+        st["analysis"] = {"done": int(done_s), "total": int(total_s), "active": True}
+        st["note"] = "Analyzing postings with OpenCode"
+        return True
     key = _STAGE_ALIASES.get(raw_stage.upper())
     if not key or key not in progress["stages"]:
         return False
@@ -3968,6 +3976,9 @@ def _apply_progress_line(progress: Dict[str, Any], line_text: str) -> bool:
     except Exception:
         total = None
     st = progress["stages"][key]
+    if key == "gate" and st.get("analysis", {}).get("active"):
+        st["analysis"]["active"] = False
+        st.pop("note", None)
     changed = (st.get("done") != done) or (st.get("total") != total)
     _ensure_stage_started(progress, key)
     if total is not None and total >= 0:
@@ -4104,7 +4115,8 @@ def _progress_snapshot(progress: Dict[str, Any]) -> Dict[str, Any]:
     now = time.time()
     for key, _label in PROGRESS_STAGES:
         st = progress["stages"][key]
-        eta = _stage_eta(st)
+        analysis = st.get("analysis")
+        eta = None if analysis and analysis["active"] else _stage_eta(st)
         st["eta_seconds"] = eta
         total = st.get("total")
         done = st.get("done", 0) or 0
@@ -4114,6 +4126,8 @@ def _progress_snapshot(progress: Dict[str, Any]) -> Dict[str, Any]:
             frac = 1.0
         elif total:
             frac = min(1.0, done / total)
+            if key == "gate" and analysis and analysis["total"]:
+                frac = max(frac, min(1.0, (done + analysis["done"]) / (total + analysis["total"])))
         else:
             # Indeterminate running stage: small pulse credit once work is
             # observed so the overall bar never looks dead, without faking %.
@@ -4143,6 +4157,7 @@ def _progress_snapshot(progress: Dict[str, Any]) -> Dict[str, Any]:
             "key": st["key"], "label": st["label"], "done": done,
             "total": total, "status": st.get("status"), "eta_seconds": eta,
             "rate": st.get("rate"), "note": st.get("note"),
+            "analysis": analysis,
             "elapsed_seconds": round(now - started, 1) if started else 0.0,
         })
     overall_pct = round(weighted / weight_sum * 100) if weight_sum else 0
@@ -4232,25 +4247,22 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
         if audit_id else None
     )
 
-    agy_path = configuration_service.resolve_cli("gemini", app_settings)
-    codex_path = configuration_service.resolve_cli("codex", app_settings)
-    gemini_model = app_settings.get("gemini_model", DEFAULT_APP_SETTINGS["gemini_model"])
-    codex_model = app_settings.get("codex_model", DEFAULT_APP_SETTINGS["codex_model"])
-    agent_cli = "Direct ATS Engine" if engine_name == "direct" else "Codex CLI" if engine_name == "codex" else "Gemini CLI · Antigravity"
-    agent_model = None if engine_name == "direct" else codex_model if engine_name == "codex" else gemini_model
+    agent_cli = {"direct": "Direct ATS Engine", "codex": "Codex CLI", "opencode": "OpenCode CLI", "gemini": "Gemini CLI · Antigravity"}[engine_name]
+    model_key = f"{engine_name}_model"
+    agent_model = app_settings.get(model_key, DEFAULT_APP_SETTINGS.get(model_key, "")).strip()
     analysis_engine = req.analysis_engine
-    uses_analysis_cli = analysis_engine in {"gemini", "codex"}
+    uses_analysis_cli = analysis_engine in pipeline_api.CLI_ANALYSIS_PROVIDERS
     analysis_environment = _analysis_environment(analysis_engine, app_settings)
     analysis_model = analysis_environment["JOB_SEARCH_ANALYSIS_MODEL"] or None
-    analysis_cli = {"gemini": "Google Gemini CLI", "codex": "Codex CLI", "jev": "JEV"}.get(analysis_engine)
+    analysis_cli = {"gemini": "Google Gemini CLI", "codex": "Codex CLI", "opencode": "OpenCode CLI", "jev": "JEV"}.get(analysis_engine)
     provider_metadata = {
         "analysis_engine": analysis_engine,
         "analysis_cli": analysis_cli,
         "analysis_model": analysis_model,
         "browser_cli": agent_cli if run_browser_discovery else None,
-        "browser_model": agent_model if run_browser_discovery else None,
+        "browser_model": (agent_model or None) if run_browser_discovery else None,
         "agent_cli": agent_cli if run_browser_discovery else analysis_cli if uses_analysis_cli else None,
-        "model": agent_model if run_browser_discovery else analysis_model,
+        "model": (agent_model or None) if run_browser_discovery else analysis_model,
     }
 
     # Stage 1 Command: Always configure Deterministic Python Scraper
@@ -4288,7 +4300,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
     init_events = [
         {"type": "system", "text": f"🚀 [MISSION_CONTROL] Initializing 2-Stage Hybrid Discovery for {country_code}..."},
         {"type": "system", "text": "Stage 1: Audit existing job links." if req.skill == "audit_job_urls" else "Stage 1: Direct employer listing collection and posting evidence checks."},
-        {"type": "system", "text": f"🌐 Stage 2: Dynamic Jev Browser MCP Discovery ({agent_cli})" if run_browser_discovery else "🌐 Stage 2: Disabled (Stage 1 only)"},
+        {"type": "system", "text": f"🌐 Stage 2: Additional browser discovery ({agent_cli})" if run_browser_discovery else "🌐 Stage 2: Disabled (Stage 1 only)"},
         {"type": "system", "text": f"🎯 YOE band: {req.level or 'SENIOR'} | No fixed result-count cap; evidence gates apply"},
         {"type": "system", "text": f"📝 Guidance: {req.guidance_prompt or 'None provided'}"},
         {"type": "system", "text": "═" * 70},
@@ -4648,6 +4660,30 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 })
             else:
                 out.append({"type": "log", "text": raw})
+        elif engine == "opencode":
+            part = data.get("part")
+            part = part if isinstance(part, dict) else {}
+            if data.get("type") == "text" and isinstance(part.get("text"), str):
+                out.append({"type": "agent", "id": part.get("id"), "state": "DONE", "text": part["text"]})
+            elif data.get("type") == "tool_use":
+                tool_state = part.get("state")
+                tool_status = tool_state.get("status") if isinstance(tool_state, dict) else None
+                state = {"pending": "ACTIVE", "running": "ACTIVE", "completed": "DONE", "error": "ERROR"}.get(str(tool_status), "INFO")
+                tool = str(part.get("tool", ""))
+                server = "chrome_devtools" if tool.startswith("chrome_devtools_") else "OpenCode"
+                out.append({"type": "tool", "id": part.get("id"), "state": state, "action": "mcp",
+                            "server": server, "tool_name": tool.removeprefix("chrome_devtools_")})
+            elif data.get("type") == "step_finish" and isinstance(part.get("tokens"), dict):
+                for field in ("input", "output"):
+                    count = part["tokens"].get(field)
+                    if isinstance(count, int) and count >= 0:
+                        token_usage[f"{field}_tokens"] += count
+                token_usage["total_tokens"] = token_usage["input_tokens"] + token_usage["output_tokens"]
+                token_usage["turns"] += 1
+                token_usage["reported_usage"] = {
+                    "source": "OpenCode step usage", "input_tokens": token_usage["input_tokens"],
+                    "output_tokens": token_usage["output_tokens"], "total_tokens": token_usage["total_tokens"],
+                }
         else:
             out.append({"type": "log", "text": raw})
 
@@ -4667,7 +4703,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
 
     def track_analysis(marker):
         match = re.fullmatch(
-            r"\[ANALYSIS\] provider=(gemini|codex) status=(?:DEGRADED|COMPLETE) missing=(\d{1,8}) total=(\d{1,8})(?: reason=([a-z_]{1,32}))?",
+            r"\[ANALYSIS\] provider=(gemini|codex|opencode) status=(?:DEGRADED|COMPLETE) missing=(\d{1,8}) total=(\d{1,8})(?: reason=([a-z_]{1,32}))?",
             marker,
         )
         run = RUNS[run_id]
@@ -4679,7 +4715,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
         run["analysis_missing"] = run.get("analysis_missing", 0) + missing
         run["analysis_total"] = run.get("analysis_total", 0) + total
         if run["analysis_missing"]:
-            label = "Google Gemini" if analysis_engine == "gemini" else "Codex"
+            label = {"gemini": "Google Gemini", "codex": "Codex", "opencode": "OpenCode"}[analysis_engine]
             guidance = {
                 "authentication_failed": f"Check that the {label} CLI is signed into a supported account.",
                 "cli_not_found": f"Install the {label} CLI or set its executable path in Settings → AI providers → Provider setup.",
@@ -4687,8 +4723,10 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                     "Use the standard Google Gemini CLI with a supported sign-in. "
                     "If Google rejects your account, choose Codex for posting analysis."
                     if analysis_engine == "gemini"
-                    else "Set the executable path to a supported Codex CLI in Settings → AI providers → Provider setup."
+                    else f"Set the executable path to a supported {label} CLI in Settings → AI providers → Provider setup."
                 ),
+                "rate_limited": f"The {label} provider hit its usage limit.",
+                "model_unavailable": f"Choose a model available to your {label} account.",
                 "timeout": f"The {label} CLI timed out.",
                 "invalid_response": f"The {label} CLI returned unusable analysis.",
                 "cli_failed": f"The {label} CLI reported an error.",
@@ -4798,6 +4836,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             records = discovery_results.read_batch(target, pipeline_api) if target is not None else []
             if target is not None and not req.dry_run:
                 RUNS[run_id].update(saved_jobs=sum(r.get("application_eligible") is True for r in records),
+                                    saved_count=len(records),
                                     analysis_review_count=sum(discovery_results.requires_analysis_review(r) for r in records),
                                     batch_key=target.stem.removeprefix(f"{country_slug}_jobs_"))
             if code1 == 0 and target is None and not req.dry_run:
@@ -4809,22 +4848,43 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             if run_browser_discovery:
                 try:
                     agent_workspace = tempfile.TemporaryDirectory(prefix="job-discovery-", ignore_cleanup_errors=True)
-                    command = build_agent_command(
-                        engine_name, codex_path if engine_name == "codex" else agy_path,
-                        agent_model, Path(agent_workspace.name),
-                        discovery_results.browser_prompt(country_code, req.level, req.guidance_prompt),
-                        str(app_settings.get("gemini_effort") or "medium"), browser_only=True,
-                    )
+                    browser_mcp = None
+                    browser_env = None
+                    if engine_name in {"codex", "opencode"}:
+                        node, devtools_cli, _ = await prepare_devtools_mcp(ROOT)
+                        browser_mcp = (node, [str(devtools_cli), "--headless", "--isolated", *DEVTOOLS_MCP_COMMON_ARGS])
+                        browser_env = os.environ.copy()
+                        browser_env.pop("TYPESAFE_API_KEY", None)
+                    workspace = Path(agent_workspace.name)
+                    executable = configuration_service.resolve_cli(engine_name, app_settings)
+                    prompt = discovery_results.browser_prompt(country_code, req.level, req.guidance_prompt, engine=engine_name)
+                    if engine_name == "opencode":
+                        executable = resolve_opencode(executable)
+                        if not executable:
+                            raise ValueError("OpenCode CLI was not found. Set its executable path in Settings.")
+                        browser_env = configure_opencode(workspace, browser=browser_mcp, browser_tools=CODEX_DISCOVERY_BROWSER_TOOLS)
+                        command = [*opencode_command(executable, agent_model), "--", prompt]
+                    else:
+                        command = build_agent_command(
+                            engine_name, executable, agent_model, workspace, prompt,
+                            str(app_settings.get("gemini_effort") or "medium"), browser_only=True, browser_mcp=browser_mcp,
+                        )
                     publish({"type": "system", "source": "agent_runtime", "agent_cli": agent_cli, "model": agent_model,
-                             "text": f"[AGENT_LAUNCH] {agent_cli} started with {agent_model}"})
-                    code, output = await run_process(command, engine=engine_name, cwd=agent_workspace.name, deadline=300)
+                             "text": f"[AGENT_LAUNCH] {agent_cli} started with {agent_model or 'CLI default'}"})
+                    code, output = await run_process(command, engine=engine_name, cwd=agent_workspace.name, deadline=300, env=browser_env)
+                    if code != 0 and engine_name != "opencode":
+                        raise ValueError(f"Browser discovery exited with code {code}")
+                    leads = discovery_results.decode_browser_leads(output, engine=engine_name)
                     if code != 0:
                         raise ValueError(f"Browser discovery exited with code {code}")
-                    leads = discovery_results.decode_browser_leads(output)
                     if RUNS[run_id].get("status") == "STOPPED":
                         return
                     loop = asyncio.get_running_loop()
                     run_info = RUNS[run_id]
+
+                    def report_browser_analysis(done, total):
+                        marker = f"[PROGRESS] STAGE2_ANALYSIS {int(done*100/max(1,total))}% ({done}/{total})"
+                        loop.call_soon_threadsafe(_track_progress, marker, True)
 
                     def evaluate_leads():
                         with pipeline_api.analysis_settings(
@@ -4836,6 +4896,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                                 leads, root=PIPELINE_ROOT, country=country_code, level=req.level,
                                 guidance=req.guidance_prompt, api=pipeline_api, audit_id=audit_id,
                                 audit_path=Path(role_audit_file) if role_audit_file and not req.dry_run else None,
+                                analysis_progress=report_browser_analysis,
                             )
 
                     evaluated = await asyncio.to_thread(evaluate_leads)
@@ -4854,7 +4915,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 target = pipeline_api.resolve_run_paths(PIPELINE_ROOT / "jobs", country_slug, today_str)["jobs_path"]
             inspected_count = len(records)
             report_warnings = []
-            ranked, saved_jobs_count = await asyncio.to_thread(
+            ranked, _ = await asyncio.to_thread(
                 discovery_results.finalize_records, records, root=PIPELINE_ROOT, path=target,
                 country=country_code, date=today_str, api=pipeline_api, dry_run=req.dry_run,
                 persist=bool(evaluated), warnings=report_warnings,
@@ -4862,8 +4923,13 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             for warning in report_warnings:
                 publish({"type": "warning", "text": warning})
             file_name = target.name if target and target.exists() and not req.dry_run else None
-            if file_name:
-                RUNS[run_id]["analysis_review_count"] = sum(discovery_results.requires_analysis_review(r) for r in ranked)
+            saved_records = discovery_results.read_batch(target, pipeline_api) if file_name else []
+            saved_count = len(saved_records)
+            saved_jobs_count = sum(r.get("application_eligible") is True for r in saved_records)
+            RUNS[run_id].update(
+                saved_count=saved_count, saved_jobs=saved_jobs_count, eligible_count=saved_jobs_count,
+                analysis_review_count=sum(discovery_results.requires_analysis_review(r) for r in saved_records),
+            )
             usage_metadata = RUNS[run_id]["token_usage"].get("reported_usage")
             if not run_browser_discovery and analysis_engine == "off":
                 usage_metadata = {"source": "direct ATS engine (no LLM)", "input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
@@ -4871,12 +4937,15 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 usage_metadata = {**usage_metadata, "source": f"Browser discovery only ({usage_metadata['source']})"}
             RUNS[run_id]["run_metrics"].update({
                 "inspected_count": inspected_count, "unique_count": len(ranked),
-                "verified_count": _count_verified_posting_states(ranked), "saved_count": saved_jobs_count,
+                "verified_count": _count_verified_posting_states(ranked), "saved_count": saved_count,
+                "eligible_count": saved_jobs_count,
                 "usage_metadata": usage_metadata,
             })
             outcome = summarize_discovery_outcome(
                 RUNS[run_id].get("stage_outcomes", {}),
                 saved_jobs_count,
+                saved_count=saved_count,
+                analysis_incomplete=bool(RUNS[run_id].get("analysis_missing")),
                 country_scope_failed=bool(RUNS[run_id].get("country_scope_failed")),
             )
             if req.dry_run:
@@ -4892,7 +4961,6 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 metrics["unique_count"] = 0
             if metrics.get("verified_count") is None:
                 metrics["verified_count"] = 0
-            metrics["saved_count"] = saved_jobs_count
             try:
                 started_dt = dt.datetime.fromisoformat(str(RUNS[run_id].get("started_at")).replace("Z", "+00:00"))
                 completed_dt = dt.datetime.fromisoformat(str(RUNS[run_id]["completed_at"]).replace("Z", "+00:00"))
@@ -4903,6 +4971,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 "type": "system",
                 "text": f"💾 [PERSISTENCE_VERIFIED] {outcome['summary']} Saved results: {file_name}",
                 "saved_jobs_count": saved_jobs_count,
+                "saved_count": saved_count,
                 "file": file_name,
                 "status": outcome["status"],
                 "stage_outcomes": outcome["stage_outcomes"],
@@ -4929,16 +4998,19 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                     publish(audit_warning)
 
             run = RUNS[run_id]
-            run["exit_code"] = code
+            terminal_code = {"COMPLETED": 0, "PARTIAL": 3, "FAILED": 1}[outcome["status"]]
+            run["exit_code"] = terminal_code
             final_progress, run["run_metrics"] = discovery_report(run, _progress_snapshot(run["progress"]))
             run["progress_snapshot"] = final_progress
             await log_queue.put({"type": "progress", "progress": final_progress})
             term_ev = {
                 "type": "done",
-                "text": f"[PROCESS_TERMINATED] Exit code: {code}",
+                "text": f"[PROCESS_TERMINATED] Discovery {outcome['status'].lower()}.",
                 "status": RUNS[run_id]["status"],
-                "exit_code": code,
+                "exit_code": terminal_code,
                 "saved_jobs": saved_jobs_count,
+                "saved_count": saved_count,
+                "eligible_count": saved_jobs_count,
                 "stage_outcomes": outcome["stage_outcomes"],
                 "failed_stages": outcome["failed_stages"],
                 "source_coverage": outcome["source_coverage"],
@@ -4956,10 +5028,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                     term_ev["progress"] = RUNS[run_id]["progress_snapshot"]
             except Exception:
                 pass
-            publish(term_ev)
-            RUNS[run_id]["saved_jobs"] = saved_jobs_count
             RUNS[run_id]["batch_key"] = batch_key
-            RUNS[run_id]["exit_code"] = code
             manifest_path = PIPELINE_ROOT / "searches" / "runs" / f"{country_slug}_{batch_key}_discovery.json"
             manifest_data = {
                 "run_id": run_id,
@@ -4974,6 +5043,8 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 "run_metrics": RUNS[run_id]["run_metrics"],
                 "stage_outcomes": outcome["stage_outcomes"],
                 "saved_jobs": saved_jobs_count,
+                "saved_count": saved_count,
+                "eligible_count": saved_jobs_count,
                 "role_audit_file": role_audit_file if role_audit_rows is not None else None,
                 "role_audit_rows": role_audit_rows,
                 **analysis_metadata(run),
@@ -4985,6 +5056,8 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                         manifest.update(manifest_data)
             except (OSError, ValueError, AttributeError):
                 logger.exception("Could not update discovery manifest for %s", run_id)
+                publish({"type": "warning", "text": "The batch was saved, but the run manifest could not be updated."})
+            publish(term_ev)
         except Exception as exc:
             if RUNS[run_id].get("status") in {"STOPPED", "INTERRUPTED"}:
                 return
@@ -5075,6 +5148,8 @@ async def get_latest_discovery_run() -> Dict[str, Any]:
             "completed_at": run_info.get("completed_at"),
             "progress": progress,
             "saved_jobs": run_info.get("saved_jobs"),
+            "saved_count": run_info.get("saved_count"),
+            "eligible_count": run_info.get("eligible_count"),
             "batch_key": run_info.get("batch_key"),
             "stage_outcomes": run_info.get("stage_outcomes"),
             "failed_stages": run_info.get("failed_stages"),

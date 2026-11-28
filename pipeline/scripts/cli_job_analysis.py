@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextvars import ContextVar
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -17,12 +19,21 @@ import time
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+if __package__:
+    from .opencode_cli import configure_opencode, opencode_command, resolve_opencode, result_text, valid_model
+else:
+    from opencode_cli import configure_opencode, opencode_command, resolve_opencode, result_text, valid_model
+
 
 _BATCH_SIZE = 6
+_OPENCODE_WORKERS = 6
+_CONNECTION_FAILURES = {"cli_not_found", "authentication_failed", "model_unavailable", "unsupported_client", "rate_limited"}
+_LOGGER = logging.getLogger(__name__)
 _MAX_OUTPUT = 256 * 1024
 _CACHE_VERSION = 2  # Increment when prompt or verdict semantics change.
 _CACHE_TTL_SECONDS = 7 * 24 * 60 * 60
 _MAX_CACHE_ENTRIES = 4096
+_CLI_LABELS = {"codex": "Codex", "gemini": "Gemini", "opencode": "OpenCode"}
 _LAST_FAILURE: ContextVar[str | None] = ContextVar("cli_analysis_failure", default=None)
 _FIELDS = {
     "title": 240, "company": 120, "description_text": 5000, "location": 200,
@@ -212,6 +223,8 @@ def _prompt(postings: list[dict], questions: dict, preferences: dict) -> str:
 
 
 def _command(provider: str, executable: str, model: str | None, root: Path) -> tuple[list[str], dict[str, str]]:
+    if provider == "opencode":
+        return opencode_command(executable, model or ""), configure_opencode(root / "empty")
     env = os.environ.copy()
     if provider == "codex":
         command = [executable, "exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules",
@@ -318,11 +331,15 @@ def _run(command: list[str], env: dict, cwd: Path, prompt: str, timeout_seconds:
         if process.returncode == 0 and output:
             return output[0].decode("utf-8", errors="replace")
         diagnostic_reader.join(timeout=1)
-        diagnostic = errors[0].lower() if errors else b""
+        diagnostic = ((errors[0] if errors else b"") + (output[0] if output and "--standalone" in command else b"")).lower()
         if b"unsupported_client" in diagnostic or b"this client is no longer supported" in diagnostic:
             _LAST_FAILURE.set("unsupported_client")
         elif any(marker in diagnostic for marker in (b"error authenticating", b"please log in", b"unauthorized")):
             _LAST_FAILURE.set("authentication_failed")
+        elif b"provider.free-limit" in diagnostic or b"rate limit" in diagnostic:
+            _LAST_FAILURE.set("rate_limited")
+        elif b"model unavailable" in diagnostic or b"no model is available" in diagnostic:
+            _LAST_FAILURE.set("model_unavailable")
         else:
             _LAST_FAILURE.set("cli_failed")
     return None
@@ -340,6 +357,11 @@ def _json_object(text: str) -> dict:
 
 
 def _response(text: str, provider: str) -> dict:
+    if provider == "opencode":
+        try:
+            return _json_object(result_text(text.splitlines()))
+        except ValueError:
+            return {}
     direct = _json_object(text)
     if "results" in direct:
         return direct
@@ -402,7 +424,7 @@ def _verdicts(raw: dict, posting: dict, questions: dict, provider: str) -> dict:
         evidence[kind] = quote if choice not in {"UNKNOWN", "UNSTATED", "NO"} else ""
 
     out = {key: accepted[key] for key in ("seniority", "family", "link", "page_status", "country", "guidance") if key in accepted}
-    label = "Codex" if provider == "codex" else "Gemini"
+    label = _CLI_LABELS[provider]
     for kind in ("geo", "visa_signal", "offshore_signal", "relocation_signal"):
         if kind in accepted:
             out[kind] = {"status" if kind == "geo" else "verdict": accepted[kind],
@@ -450,28 +472,108 @@ def _analyze_uncached(postings: list[dict], provider: str, cli: str, model: str 
             _LAST_FAILURE.set("timeout")
             break
         batch = postings[start:start + _BATCH_SIZE]
-        output = _run_confined(provider, cli, model, _prompt(batch, questions, preferences),
-                               max(0.01, deadline - time.monotonic()), cancelled)
-        if output is None:
+        verdicts, failure = _analyze_batch(batch, provider, cli, model, questions, preferences,
+                                           max(0.01, deadline - time.monotonic()), cancelled)
+        results[start:start + len(batch)] = verdicts
+        if failure:
+            _LAST_FAILURE.set(failure)
             break
-        rows = _response(output, provider).get("results")
-        if not isinstance(rows, list):
-            _LAST_FAILURE.set("invalid_response")
-            break
-        seen = set()
-        for row in rows:
-            if not isinstance(row, dict) or type(index := row.get("id")) is not int or not 0 <= index < len(batch):
-                continue
-            verdicts = row.get("verdicts")
-            if index in seen:
-                results[start + index] = {}
-            elif isinstance(verdicts, dict):
-                results[start + index] = _verdicts(verdicts, batch[index], questions, provider)
-            seen.add(index)
+    return results
+
+
+def _analyze_batch(batch, provider, cli, model, questions, preferences, timeout_seconds, cancelled):
+    _LAST_FAILURE.set(None)
+    results = [{} for _ in batch]
+    output = _run_confined(provider, cli, model, _prompt(batch, questions, preferences), timeout_seconds, cancelled)
+    if output is None:
+        return results, analysis_failure() or "cli_failed"
+    rows = _response(output, provider).get("results")
+    if not isinstance(rows, list):
+        return results, "invalid_response"
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict) or type(index := row.get("id")) is not int or not 0 <= index < len(batch):
+            continue
+        verdicts = row.get("verdicts")
+        if index in seen:
+            results[index] = {}
+        elif isinstance(verdicts, dict):
+            results[index] = _verdicts(verdicts, batch[index], questions, provider)
+        seen.add(index)
+    return results, None
+
+
+def _analyze_opencode_batches(postings, cli, model, questions, preferences, timeout_seconds, cancelled, report):
+    """Keep only a bounded number of requests in flight and preserve each batch's verdicts."""
+    results = [{} for _ in postings]
+    starts = iter(range(0, len(postings), _BATCH_SIZE))
+    completed = 0
+    failure = None
+    stop = False
+
+    def evaluate(start):
+        batch = postings[start:start + _BATCH_SIZE]
+        options = ("opencode", cli, model, questions, preferences, timeout_seconds, cancelled)
+        verdicts, reason = _analyze_batch(batch, *options)
+        if reason == "timeout" and len(batch) > 1 and not (cancelled and cancelled()):
+            # A lengthy response should not consume the rest of the search's budget.
+            split = len(batch) // 2
+            first, first_failure = _analyze_batch(batch[:split], *options)
+            if first_failure in _CONNECTION_FAILURES or (cancelled and cancelled()):
+                return first + verdicts[split:], first_failure or "cancelled"
+            second, second_failure = _analyze_batch(batch[split:], *options)
+            reason = second_failure if second_failure in _CONNECTION_FAILURES else first_failure or second_failure
+            return first + second, reason
+        return verdicts, reason
+
+    with ThreadPoolExecutor(max_workers=_OPENCODE_WORKERS) as pool:
+        pending = {}
+
+        def enqueue():
+            start = next(starts, None)
+            if start is not None:
+                pending[pool.submit(evaluate, start)] = start
+
+        for _ in range(_OPENCODE_WORKERS):
+            if not (cancelled and cancelled()):
+                enqueue()
+        while pending:
+            done, _ = wait(pending, return_when=FIRST_COMPLETED)
+            for task in done:
+                start = pending.pop(task)
+                try:
+                    verdicts, reason = task.result()
+                except Exception as exc:
+                    _LOGGER.warning("OpenCode analysis batch failed (%s)", type(exc).__name__)
+                    verdicts = [{} for _ in postings[start:start + _BATCH_SIZE]]
+                    reason = "cli_failed"
+                results[start:start + len(verdicts)] = verdicts
+                completed += len(verdicts)
+                if report:
+                    report(completed)
+                if reason in _CONNECTION_FAILURES:
+                    stop = True
+                    failure = reason
+                elif reason and failure not in _CONNECTION_FAILURES:
+                    failure = failure or reason
+            if cancelled and cancelled():
+                stop, failure = True, "cancelled"
+            if not stop:
+                for _ in done:
+                    enqueue()
+    _LAST_FAILURE.set(failure)
     return results
 
 
 def _resolve_cli(provider: str, executable: str | None, model: str | None) -> str | None:
+    if provider == "opencode":
+        if model and not valid_model(model):
+            _LAST_FAILURE.set("model_unavailable")
+            return None
+        cli = resolve_opencode(executable or "")
+        if not cli:
+            _LAST_FAILURE.set("cli_not_found")
+        return cli
     if model and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/:+-]{0,100}", model):
         _LAST_FAILURE.set("cli_failed")
         return None
@@ -491,11 +593,12 @@ def _resolve_cli(provider: str, executable: str | None, model: str | None) -> st
 
 def analyze_postings(postings: list[dict], *, provider: str, model: str | None = None,
                      profile: dict | None = None, want: tuple[str, ...], timeout_seconds: float = 90,
-                     executable: str | None = None, cancelled: Callable[[], bool] | None = None) -> list[dict]:
+                     executable: str | None = None, cancelled: Callable[[], bool] | None = None,
+                     bulk: bool = False, progress: Callable[[int, int], None] | None = None) -> list[dict]:
     """Return verified verdicts in posting order; unavailable verdicts are absent."""
     _LAST_FAILURE.set(None)
     empty = [{} for _ in postings]
-    if not postings or provider not in {"codex", "gemini"} or timeout_seconds <= 0:
+    if not postings or provider not in _CLI_LABELS or timeout_seconds <= 0:
         return empty
     cli = _resolve_cli(provider, executable, model)
     if not cli:
@@ -511,10 +614,19 @@ def analyze_postings(postings: list[dict], *, provider: str, model: str | None =
     try:
         cached = _cache_results(connection, keys) if connection is not None else {}
         pending = {key: posting for key, posting in zip(keys, data) if key not in cached}
+        parallel = bulk and provider == "opencode"
+        total = len(cached) + len(pending)
+        if parallel and progress:
+            progress(len(cached), total)
         if not pending:
             return [cached[key] for key in keys]
-        verdicts = _analyze_uncached(list(pending.values()), provider, cli, model, questions, preferences, timeout_seconds,
-                                     cancelled)
+        if parallel:
+            report = (lambda done: progress(len(cached) + done, total)) if progress else None
+            verdicts = _analyze_opencode_batches(list(pending.values()), cli, model, questions, preferences,
+                                                 timeout_seconds, cancelled, report)
+        else:
+            verdicts = _analyze_uncached(list(pending.values()), provider, cli, model, questions, preferences,
+                                         timeout_seconds, cancelled)
         fresh = dict(zip(pending, verdicts))
         if connection is not None:
             # Partial verdicts are usable for this run, but must be retried by later runs.
@@ -532,7 +644,7 @@ def compare_repost_pair(first: dict, second: dict, *, provider: str, model: str 
                         executable: str | None = None, timeout_seconds: float = 20) -> str | None:
     """Compare two sanitized postings and cache only conclusive, grounded verdicts."""
     _LAST_FAILURE.set(None)
-    if provider not in {"codex", "gemini"} or timeout_seconds <= 0:
+    if provider not in _CLI_LABELS or timeout_seconds <= 0:
         return None
     postings = [_posting(record, ()) for record in (first, second)]
     if any(not posting.get("description_text") for posting in postings):

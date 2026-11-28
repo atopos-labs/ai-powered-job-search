@@ -15,9 +15,9 @@ from backend.services.settings import PostingAnalysisEngine
 class RunSkillRequest(BaseModel):
     skill: str = Field("discover_uk_jobs", description="Skill/script name: 'discover_uk_jobs' or 'audit_job_urls'")
     country: Literal["UK", "CA", "DE", "NL", "IE", "AU", "REMOTE"] = Field("UK", description="Target country: UK, CA, DE, NL, IE, AU, REMOTE")
-    engine: Literal["gemini", "codex", "direct"] = Field("gemini", description="Engine for additional browser discovery. Every discovery run collects direct employer listings.")
-    use_jev_browser: bool = Field(True, description="Enable JEV Browser for additional discovery with Gemini or Codex")
-    analysis_engine: PostingAnalysisEngine = Field("jev", description="Analysis for collected postings: legacy JEV behavior, Gemini CLI, Codex CLI, or off")
+    engine: Literal["gemini", "codex", "opencode", "direct"] = Field("gemini", description="Engine for additional browser discovery. Every discovery run collects direct employer listings.")
+    use_jev_browser: bool = Field(True, description="Enable additional browser discovery for the selected engine")
+    analysis_engine: PostingAnalysisEngine = Field("jev", description="AI provider for collected postings, or off")
     max_per_source: int = Field(50, ge=1, le=100, description="Max requisitions per automated source")
     guidance_prompt: Optional[str] = Field(None, max_length=4000, description="Natural language search guidance and criteria")
     level: Optional[str] = Field("SENIOR", description="YOE band: SDE_I (<2), SDE_II (2-<5), SENIOR (5-<8), STAFF (8-<12), PRINCIPAL (12+), or ALL")
@@ -226,7 +226,7 @@ class SaveOutreachDraftRequest(BaseModel):
 class ApplicationAutofillV2Request(BaseModel):
     job_id: str = Field(..., min_length=1, max_length=160)
     country: Optional[str] = Field(None, min_length=2, max_length=6)
-    engine: Literal["gemini", "codex"] | None = None
+    engine: Literal["gemini", "codex", "opencode"] | None = None
     attach_resume_confirmed: bool = False
     posting_reviewed: bool = False
 
@@ -274,7 +274,7 @@ class ChromeExtensionPreparationRequest(BaseModel):
     description: str = Field(..., min_length=1, max_length=20_000)
     location: Optional[str] = Field(None, max_length=300)
     requisition_id: Optional[str] = Field(None, max_length=100)
-    engine: Optional[Literal["gemini", "codex"]] = None
+    engine: Optional[Literal["gemini", "codex", "opencode"]] = None
     browser_mode: Literal["managed", "current_tab"] = "managed"
     chrome_profile_key: Optional[str] = Field(
         None,

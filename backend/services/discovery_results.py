@@ -4,6 +4,7 @@ import copy
 import json
 
 from backend.repositories.job_repository import RepositoryStateError
+from pipeline.scripts.opencode_cli import result_text as opencode_result_text
 
 
 MAX_AGENT_OUTPUT_BYTES = 2_000_000
@@ -13,7 +14,7 @@ def requires_analysis_review(record):
     return "POSTING_ANALYSIS_UNVERIFIED" in (record.get("hard_disqualifiers") or [])
 
 
-def browser_prompt(country, level, guidance):
+def browser_prompt(country, level, guidance, *, engine):
     mission = (
         "Remote software roles compatible with the configured residence and authorization. "
         "Record exact location, engagement, compensation and eligibility evidence; do not assume candidate facts."
@@ -21,13 +22,27 @@ def browser_prompt(country, level, guidance):
         f"Software roles explicitly located in {country}, with exact posting location and authorization evidence."
     )
     start = "https://app.usebraintrust.com/jobs/" if country == "REMOTE" else f"https://relocate.me/search?query=software&countries[]={country}"
-    return f"""Discover additional exact job postings using only Jev Browser MCP.
+    if engine in {"codex", "opencode"}:
+        browser = "Chrome DevTools MCP"
+        tool_instructions = (
+            "Call list_pages first and use the observed pageId for each page-scoped call. Use navigate_page "
+            "for public HTTP(S) URLs and read rendered pages with inline take_snapshot results. "
+            "Use wait_for if a listing loads dynamically. Click only observed links and controls that reveal "
+            "public listings or posting details, such as pagination. Skip pages that require login. "
+            "Do not navigate to local files or local network addresses."
+        )
+    else:
+        browser = "JEV Browser MCP"
+        tool_instructions = (
+            'Every jev_navigate call requires the exact observed URL as start_url and a nonempty task, '
+            'such as "Find the listed software positions and their posting links". '
+            'Use screenshot=none, allow_typing=false, max_chars=6000, max_steps=8 and max_seconds=60 per call.'
+        )
+    return f"""Discover additional exact job postings using only {browser}.
 Mission: {mission}
 Requested seniority: {level or 'ALL'}. Search guidance: {guidance or 'None'}.
 Start at {start}; also inspect other relevant boards/company postings the direct ATS sweep cannot reach.
-Every jev_navigate call requires both start_url and task. Pass the exact observed URL as start_url
-and a nonempty task describing what to read, for example "Find the listed software positions and their posting links".
-Use screenshot=none, allow_typing=false, max_chars=6000, max_steps=8 and max_seconds=60 per call.
+{tool_instructions}
 Open each exact posting. Record observed company, title, location, apply_url, full description,
 source_name, requisition_id and posted_at. Include legal_employer_name, company_hq_country,
 compensation_text, currency, min_amount and max_amount only when explicitly observed.
@@ -41,7 +56,7 @@ Return {{"leads": []}} when no exact matching postings are found.
 If the browser/provider fails or is unavailable, return {{"leads": [], "error": "observed failure"}} instead of claiming no matches."""
 
 
-def decode_browser_leads(lines):
+def decode_browser_leads(lines, *, engine=None):
     candidates = []
     for line in lines:
         try:
@@ -59,7 +74,9 @@ def decode_browser_leads(lines):
             candidates.append(result.get("structured_output", result.get("response")))
         elif data.get("type") == "item.completed" and (data.get("item") or {}).get("type") == "agent_message":
             candidates.append(data["item"].get("text"))
-    value = candidates[-1] if candidates else "\n".join(lines)
+    value = opencode_result_text(lines, allow_browser_tools=True) if engine == "opencode" else (
+        candidates[-1] if candidates else "\n".join(lines)
+    )
     if isinstance(value, str):
         value = value.strip()
         if value.startswith("```") and value.endswith("```"):
@@ -72,7 +89,7 @@ def decode_browser_leads(lines):
     return value["leads"]
 
 
-def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_path=None, audit_id=None):
+def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_path=None, audit_id=None, analysis_progress=None):
     if not raw:
         return []
     from candidate_config import load_candidate_profile
@@ -109,7 +126,7 @@ def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_pa
             policy=api.read_json(root / "config/search_policy.json"),
             visa_rules=api.read_json(root / "config/visa_rules.json"),
             sponsor_lookup=sponsors, sponsor_source=source, guidance=guidance,
-            audit_path=audit_path, audit_run_id=audit_id,
+            audit_path=audit_path, audit_run_id=audit_id, analysis_progress=analysis_progress,
         )
         records = result["evaluated"]
         ingest.verify_liveness(records, limit=len(records))

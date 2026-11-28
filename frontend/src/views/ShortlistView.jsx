@@ -130,7 +130,7 @@ export default function ShortlistView({
   onClosePreparation,
   onPrepareApplication,
   defaultAutofillLabel,
-  alternateAutofillLabel,
+  alternateAutofillOptions,
   followUpSummary = {},
   onGoToday,
 }) {
@@ -622,7 +622,7 @@ export default function ShortlistView({
                               onPrepareAlternate={onPrepareAlternate}
                               onPrepareDefault={onPrepareDefault}
                               defaultAutofillLabel={defaultAutofillLabel}
-                              alternateAutofillLabel={alternateAutofillLabel}
+                              alternateAutofillOptions={alternateAutofillOptions}
                               onTrackApplication={onTrackApplication}
                               preparationLoading={autofillLoadingJobIds.includes(getJobId(job))}
                               preparationDisabled={autofillLoadingJobIds.includes(getJobId(job))}
@@ -730,7 +730,7 @@ export default function ShortlistView({
                         onPrepareAlternate={onPrepareAlternate}
                         onPrepareDefault={onPrepareDefault}
                         defaultAutofillLabel={defaultAutofillLabel}
-                        alternateAutofillLabel={alternateAutofillLabel}
+                        alternateAutofillOptions={alternateAutofillOptions}
                         onTrackApplication={onTrackApplication}
                         preparationLoading={autofillLoadingJobIds.includes(getJobId(job))}
                         preparationDisabled={autofillLoadingJobIds.includes(getJobId(job))}

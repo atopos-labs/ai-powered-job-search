@@ -2,8 +2,8 @@
 
 A single-user, local-first job search and application tracker. Import roles from a
 link, pasted posting or CSV; deduplicate and save jobs; track application stages,
-interviews, contacts and follow-ups. Use your installed Gemini or Codex CLI to analyze
-postings collected from employer feeds. Optionally use **JEV Browser** to find more
+interviews, contacts and follow-ups. Use an installed Gemini, Codex or OpenCode CLI to analyze
+postings collected from employer feeds. Optionally use browser discovery to find more
 postings beyond those feeds. Application preparation
 retains posting evidence and stops for human review before submission.
 
@@ -11,11 +11,12 @@ No app account, billing or cloud storage. No automatic application submission.
 
 ## What changed
 
-This history covers the local-first app through **27 November 2026**. The
+This history covers the local-first app through **29 November 2026**. The
 version **0.6.0** applies to the optional Chrome extension.
 
 | Date | Change | What you can do |
 | --- | --- | --- |
+| 29 Nov 2026 | OpenCode and discovery reliability | Select OpenCode for any of the five AI tasks. OpenCode and Codex browse with Chrome DevTools. UK search shows OpenCode analysis progress and counts saved postings separately from eligible roles. [Provider choices](#discovery-preparation-and-privacy) |
 | 27 Nov 2026 | Job Search Prep 0.6.0 | Download the extension from Settings, review a posting in Chrome, opt in to resume attachment, and recover an interrupted preparation. [Installation and updates](#chrome-extension) |
 | 27 Nov 2026 | AI providers and models | Choose a provider separately for posting analysis, additional web discovery, saved link checks, repost matching, and application preparation. Pick one model per provider or enter a custom model ID. [Provider choices](#discovery-preparation-and-privacy) |
 | 27 Nov 2026 | Workspace redesign | Use **Today** for follow-ups, **Find jobs → Search** to start a run, **History** to revisit results, and **My jobs** for saved roles. Press **Ctrl+K** to search the workspace. The run timeline shows progress and incomplete stages. [Search progress](#search-progress) |
@@ -164,28 +165,32 @@ Open **Settings → AI providers** to choose a provider for each task, then sele
 
 | Task | Available choices | When it runs |
 | --- | --- | --- |
-| Posting analysis | JEV (Typesafe), Google Gemini CLI, Codex CLI, Off | During a search, to assess employer postings against your criteria |
-| Additional web discovery | Off, Gemini (Antigravity), Codex | When a search uses JEV Browser to find more postings |
-| Saved link checks | JEV (Typesafe), Google Gemini CLI, Codex CLI, Off | When previewing a link that needs analysis or checking a saved posting again. Off keeps basic link checks available |
-| Repost matching | JEV (Typesafe), Google Gemini CLI, Codex CLI, Off | When you turn on **Match likely reposts** in **Compare reposts** |
-| Application preparation | Gemini (Antigravity), Codex | When you choose to prepare an application for review |
+| Posting analysis | JEV (Typesafe), Google Gemini CLI, Codex CLI, OpenCode CLI, Off | During a search, to assess employer postings against your criteria |
+| Additional web discovery | Off, Gemini (Antigravity), Codex, OpenCode | When a search looks beyond employer feeds with a browser |
+| Saved link checks | JEV (Typesafe), Google Gemini CLI, Codex CLI, OpenCode CLI, Off | When previewing a link that needs analysis or checking a saved posting again. Off keeps basic link checks available |
+| Repost matching | JEV (Typesafe), Google Gemini CLI, Codex CLI, OpenCode CLI, Off | When you turn on **Match likely reposts** in **Compare reposts** |
+| Application preparation | Gemini (Antigravity), Codex, OpenCode | When you choose to prepare an application for review |
 
-To analyze employer listings with an existing CLI, sign in to Google Gemini CLI or Codex CLI on
-the computer running Job Search. Under **Find jobs → Search method**, choose
-**Google Gemini CLI** or **Codex CLI** for **Posting analysis** and leave **Additional
+To analyze employer listings with an existing CLI, sign in to Google Gemini CLI, Codex CLI,
+or OpenCode on the computer running Job Search. Under **Find jobs → Search method**, choose
+the CLI for **Posting analysis** and leave **Additional
 discovery** off. This mode needs neither JEV Browser nor a Typesafe API key.
 Open **Settings → AI providers → Provider setup** to choose a model for each
 provider. Pick a listed model or choose **Custom model ID** and enter an ID your
 account supports. Select **Save changes**. Each task uses the model saved for
 its assigned provider.
 
+OpenCode uses the v2 CLI and its connected provider account. Enter a `provider/model`
+ID from `opencode models` in **OpenCode model ID** or let the isolated CLI session
+select an available model. OpenCode preparation uses a managed Chrome window.
+
 On a fresh workspace, Google Gemini CLI (`gemini`) uses **Use CLI default**,
 Gemini Antigravity (`agy`) starts with `gemini-3.8-flash`, Codex starts with
 `gpt-6-luna`, and JEV (Typesafe) starts with `jev-latest`. These are app
 defaults. The models you can run depend on your installed CLI and provider account.
 Gemini Antigravity has its own model for browser discovery and application preparation.
-JEV Browser uses the model of the CLI driving the browser. The separate JEV
-(Typesafe) model applies to posting analysis, saved link checks and repost matching.
+The JEV (Typesafe) model setting applies to posting analysis, saved link checks
+and repost matching. Antigravity discovery uses JEV Browser for page navigation.
 
 The CLI sends posting text and relevant matching preferences to the selected
 provider. These may include skills, desired roles and country of residence.
@@ -194,12 +199,14 @@ assessments locally for seven days. If the CLI fails, open **Review saved
 postings** to inspect the listings that still need review. Choose **Off** under
 **Posting analysis** to skip AI analysis.
 
-For a wider search, choose a CLI under **Additional discovery**. The selected CLI
-needs access to the JEV Browser MCP server.
-After the employer search, JEV opens job boards and employer postings to collect
-additional leads for review.
+For a wider search, choose a CLI under **Additional discovery**. After the employer
+search, the CLI collects leads from public boards and employer postings. Codex and OpenCode use
+their configured model with Chrome DevTools MCP in an isolated headless Chrome session.
+This requires Chrome and Node.js. With either CLI selected for discovery and analysis,
+searches run without JEV or a Typesafe API key. Antigravity discovery requires JEV
+Browser MCP.
 
-If a run reports a missing Chromium executable, use the Playwright CLI installed
+If Antigravity discovery reports a missing Chromium executable, use the Playwright CLI installed
 alongside the JEV Browser server. From that installation’s Node project directory, run
 `node node_modules/playwright-core/cli.js install --only-shell chromium`.
 This installs the browser revision that JEV expects. Retry from **Find jobs**.
@@ -209,7 +216,7 @@ discovery contact external job sources. The JEV posting-analysis option uses
 `TYPESAFE_API_KEY`. Unverified evidence can prevent a role from qualifying even
 when a provider is available.
 
-Optional Gemini/AGY or Codex preparation requires the corresponding installed CLI,
+Optional Gemini/AGY, Codex, or OpenCode preparation requires the corresponding installed CLI,
 provider access and Chrome DevTools tooling. Configure executable paths and models
 in Settings. These features can send selected posting text, preferences and
 candidate material to external providers. Review provider retention policies and

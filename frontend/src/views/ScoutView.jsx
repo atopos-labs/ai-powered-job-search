@@ -175,7 +175,7 @@ function SearchForm({ countries, options, onChange, isRunning, demo, onLaunch, o
           <Select label="Posting analysis" description="Override the saved analysis provider for the next search."
             value={analysisOverride || 'settings'} data={withSavedChoice(postingAnalysisOptions, savedAnalysisEngine)} allowDeselect={false} disabled={isRunning}
             onChange={value => value && onChange({ analysisOverride: value === 'settings' ? null : value })} />
-          <Select label="Additional discovery" description="Override how JEV Browser looks for more postings in the next search."
+          <Select label="Additional discovery" description="Choose how the next search looks beyond employer listings."
             value={engineOverride || 'settings'} data={withSavedChoice(browserDiscoveryOptions, savedBrowserEngine)} allowDeselect={false} disabled={isRunning}
             onChange={value => value && onChange({ engineOverride: value === 'settings' ? null : value })} />
           <details className="disclosure search-options">
@@ -229,7 +229,7 @@ function SearchActivity({ titleRef, progress, isRunning, status, batch, onReview
       <div className="run-overview">
         {pct !== null && <div className="run-percent">{pct}<span>%</span></div>}
         {pct !== null && <Progress aria-label="Overall search progress" value={pct} size={4} />}
-        {(isRunning || batch) && <Text fw={600} mt="sm">{isRunning ? stageNames[current?.key] || current?.label || 'Starting search…' : `${batch.count} eligible ${batch.count === 1 ? 'role' : 'roles'} ${batch.status === 'PARTIAL' ? 'retained' : 'saved'}`}</Text>}
+        {(isRunning || batch) && <Text fw={600} mt="sm">{isRunning ? stageNames[current?.key] || current?.label || 'Starting search…' : `${batch.savedCount} ${batch.savedCount === 1 ? 'posting' : 'postings'} saved · ${batch.count} eligible`}</Text>}
         {terminalNotice && <Text size="sm" role="alert">{terminalNotice}</Text>}
         {batch?.analysisWarning && <Text size="sm" role="status">{batch.analysisWarning}</Text>}
         {batch?.reviewCount > 0 && <Text size="sm" c="dimmed">{batch.reviewCount} {batch.reviewCount === 1 ? 'posting needs' : 'postings need'} manual review.</Text>}
@@ -250,8 +250,8 @@ function SearchActivity({ titleRef, progress, isRunning, status, batch, onReview
               {['partial', 'skipped'].includes(stage.status) && <Minus size={12} />}
             </span>
             <div className="stage-copy"><strong>{stageNames[stage.key] || stage.label}</strong><small>{state}{stage.note ? ` · ${stage.note}` : ''}</small></div>
-            <span className="stage-count">{stage.status === 'skipped' ? '' : stage.total != null ? `${stage.done || 0} / ${stage.total}` : stage.done ? `${stage.done} events` : ''}
-              {active && (stage.eta_seconds != null || (stage.key === 'agent' && stage.elapsed_seconds != null)) &&
+            <span className="stage-count">{active && stage.analysis?.active ? `${stage.analysis.done} / ${stage.analysis.total} checks finished` : stage.status === 'skipped' ? '' : stage.total != null ? `${stage.done || 0} / ${stage.total}` : stage.done ? `${stage.done} events` : ''}
+              {active && (stage.eta_seconds != null || ((stage.key === 'agent' || stage.analysis?.active) && stage.elapsed_seconds != null)) &&
                 <small>{stage.eta_seconds != null ? `${formatDuration(stage.eta_seconds)} left` : `${formatDuration(stage.elapsed_seconds)} elapsed`}</small>}
             </span>
           </li>;
@@ -262,7 +262,7 @@ function SearchActivity({ titleRef, progress, isRunning, status, batch, onReview
       {[
         ['Target', stats.requested_total ?? 'Open', `Up to ${stats.request_limit_per_source ?? '—'} per source`],
         ['Inspected', stats.inspected_count], ['Unique retained', stats.unique_count], ['Verified', stats.verified_count],
-        ['Saved eligible', stats.saved_count ?? batch.count], ['Duration', formatDuration(stats.duration_seconds), formatUsage(stats.usage_metadata)],
+        ['Saved postings', batch.savedCount], ['Saved eligible', stats.eligible_count ?? batch.count], ['Duration', formatDuration(stats.duration_seconds), formatUsage(stats.usage_metadata)],
       ].map(([label, value, detail]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd>{detail && <small>{detail}</small>}</div>)}
     </dl>}
   </section>;

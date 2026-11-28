@@ -28,7 +28,7 @@ def launches(tmp_path, monkeypatch):
     npm_cli = bin_dir / "node_modules/npm/bin/npx-cli.js"
     npm_cli.parent.mkdir(parents=True)
     npm_cli.touch()
-    settings = {"codex_model": "test", "gemini_model": "test"}
+    settings = {"codex_model": "test", "gemini_model": "test", "opencode_model": "fixture/test"}
     configuration = SimpleNamespace(load=lambda: {"app_settings": settings}, resolve_cli=lambda engine, settings: engine)
     service = af.ApplicationAutofillService(tmp_path / "pipeline", configuration, checkpoint_reader=lambda _: None)
     monkeypatch.setattr(service, "_resume_path", lambda: None)
@@ -36,6 +36,7 @@ def launches(tmp_path, monkeypatch):
     monkeypatch.setattr(service, "_verify_codex_mcp_config", AsyncMock(return_value=True))
     monkeypatch.setattr(af.shutil, "which", lambda name: str(bin_dir / name))
     monkeypatch.setattr(af, "_find_devtools_mcp_cli", lambda: (tmp_path / "mcp.js", "1.0.0"))
+    monkeypatch.setattr(af, "resolve_opencode", lambda name: str(bin_dir / name))
     monkeypatch.setattr(af, "_await_process_startup", AsyncMock(return_value=True))
     spawned = []
 
@@ -50,7 +51,8 @@ def launches(tmp_path, monkeypatch):
     async def launch(engine, job_id):
         job = {"job_id": job_id, "company": "Fixture", "title": job_id,
                "country_code": "UK", "exact_apply_url": f"https://example.test/jobs/{job_id}"}
-        method = service.launch_gemini_interactive if engine == "gemini" else service.launch_codex_v2
+        method = {"gemini": service.launch_gemini_interactive, "codex": service.launch_codex_v2,
+                  "opencode": service.launch_opencode}[engine]
         return await method(job)
 
     return service, spawned, launch, service.pipeline_root / "applications/autofill_agy"
@@ -59,6 +61,20 @@ def launches(tmp_path, monkeypatch):
 def agy_servers(root):
     return {name: entry for path in root.glob("*/.gemini/config/mcp_config.json")
             for name, entry in json.loads(path.read_text())["mcpServers"].items()}
+
+
+def test_opencode_preparation_uses_dedicated_chrome_and_disables_unconfirmed_uploads(launches):
+    service, spawned, launch, _ = launches
+    response = asyncio.run(launch("opencode", "one"))
+    command, process = spawned[0]
+    assert command[1:5] == ["--standalone", "mini", "--model", "fixture/test"]
+    assert "Use the read tool for those exact files" in command[-1]
+    config = json.loads((Path(process.env["XDG_CONFIG_HOME"]).parent / "opencode.json").read_text())
+    assert set(config["mcp"]["servers"]) == {"chrome_devtools"}
+    assert any(rule["action"] == "read" and rule["resource"].endswith("candidate_profile.json") for rule in config["permissions"])
+    assert not any(rule["action"] == "chrome_devtools_upload_file" for rule in config["permissions"])
+    assert response.model == "fixture/test"
+    assert service.preparation_state.get(response.preparation_session_id)["engine"] == "opencode"
 
 
 @pytest.mark.parametrize("engines", [("codex", "codex"), ("gemini", "gemini"), ("gemini", "codex"), ("gemini",) * 4])

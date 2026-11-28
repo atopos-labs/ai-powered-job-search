@@ -4,7 +4,7 @@ import asyncio
 import copy
 import json
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
@@ -15,6 +15,14 @@ from backend.services.discovery_run_state import DiscoveryRunStateStore
 
 
 CONTRACTS = json.loads((Path(__file__).parent / "fixtures/job_record_contracts.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(autouse=True)
+def installed_browser(monkeypatch, tmp_path):
+    prepare = AsyncMock(return_value=("node", tmp_path / "chrome-mcp.js", "1.0.0"))
+    monkeypatch.setattr(main, "prepare_devtools_mcp", prepare)
+    monkeypatch.setattr(main, "resolve_opencode", lambda executable: executable)
+    return prepare
 
 
 class Process:
@@ -43,10 +51,10 @@ class Process:
         return self.returncode
 
 
-@pytest.mark.parametrize("engine", ["direct", "gemini", "codex"])
+@pytest.mark.parametrize("engine", ["direct", "gemini", "codex", "opencode"])
 @pytest.mark.parametrize("country,contract", [("UK", "relocation_uk"), ("REMOTE", "remote_open")])
 @pytest.mark.parametrize("failure", [None, "malformed", "provider_error", "exit_error", "timeout"])
-def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, country, contract, failure):
+def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, country, contract, failure, installed_browser):
     async def scenario():
         root = tmp_path / "pipeline"
         record = copy.deepcopy(CONTRACTS[contract])
@@ -73,11 +81,20 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
             lines = [json.dumps(event)]
             if engine == "gemini":
                 lines.insert(0, json.dumps({"event": "init", "conversation_id": "00000000-0000-0000-0000-000000000001"}))
+            if engine == "opencode":
+                config = json.loads((Path(options["cwd"]) / "opencode.json").read_text())
+                assert set(config["mcp"]["servers"]) == {"chrome_devtools"}
+                assert "--headless" in config["mcp"]["servers"]["chrome_devtools"]["command"]
+                lines = [json.dumps(row) for row in (
+                    {"type": "tool_use", "part": {"tool": "chrome_devtools_navigate_page", "state": {"status": "error"}}},
+                    {"type": "text", "part": {"text": json.dumps(payload)}},
+                    {"type": "step_finish", "part": {"reason": "stop"}},
+                )]
             return Process(lines, code=1 if failure == "exit_error" else 0, blocked=failure == "timeout")
         settings = {
             "default_country": country, "default_engine": engine, "default_level": "ALL", "default_guidance": "",
             "max_per_source": 1, "use_jev_browser": True, "dry_run": False, "audit_rejections": False,
-            "gemini_model": "test", "codex_model": "test", "gemini_effort": "medium",
+            "gemini_model": "test", "codex_model": "test", "opencode_model": "fixture/test", "gemini_effort": "medium",
         }
         configuration = Mock()
         configuration.load.return_value = {"app_settings": settings}
@@ -105,6 +122,18 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
             assert saved_manifest["reject_histogram"] == {"missing evidence": 2}
             assert saved_manifest["status"] == expected
             assert len(commands) == (1 if engine == "direct" else 2)
+            if engine in {"codex", "opencode"}:
+                installed_browser.assert_awaited_once()
+                assert "Chrome DevTools MCP" in commands[1][0][-1]
+                assert "jev_navigate" not in commands[1][0][-1]
+                if engine == "codex":
+                    assert "--headless" in " ".join(commands[1][0])
+                else:
+                    assert commands[1][0][1:4] == ("--standalone", "run", "--archived")
+                    assert any(event.get("state") == "ERROR" and event.get("tool_name") == "navigate_page" for event in run["lines"])
+                assert "TYPESAFE_API_KEY" not in commands[1][1]["env"]
+            else:
+                installed_browser.assert_not_awaited()
             if engine == "gemini":
                 cleanup_outputs.assert_called_once_with("00000000-0000-0000-0000-000000000001")
                 assert any("[CLI_CLEANUP]" in event.get("text", "") for event in run["lines"])
@@ -143,6 +172,7 @@ def test_posting_analysis_is_independent_and_persists_degradation(tmp_path, brow
         review = copy.deepcopy(eligible)
         review.update(job_id="review-posting", canonical_key="review-posting", application_eligible=False,
                       hard_disqualifiers=["POSTING_ANALYSIS_UNVERIFIED"])
+        browser_review = {**review, "job_id": "browser-review", "canonical_key": "browser-review"}
         state = DiscoveryRunStateStore(root)
         launches = []
 
@@ -158,12 +188,14 @@ def test_posting_analysis_is_independent_and_persists_degradation(tmp_path, brow
                 main.write_json(target, [eligible, review])
                 reason = "unsupported_client" if browser_enabled else "authentication_failed"
                 return Process([f"[ANALYSIS] provider=gemini status=DEGRADED missing=1 total=2 reason={reason}"])
-            assert options["env"] is None
+            assert options["env"]["JOB_SEARCH_ANALYSIS_PROVIDER"] == "off"
+            assert "TYPESAFE_API_KEY" not in options["env"]
+            assert main.os.environ["TYPESAFE_API_KEY"] == "test-key"
             return Process(['{"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":5}}', '{"leads":[]}'])
 
         def evaluate(*args, **kwargs):
             assert main.pipeline_api.analysis_provider() == "gemini"
-            return [copy.deepcopy(eligible)]
+            return [copy.deepcopy(browser_review)]
 
         configuration = Mock()
         configuration.load.return_value = {"app_settings": {
@@ -183,7 +215,7 @@ def test_posting_analysis_is_independent_and_persists_degradation(tmp_path, brow
             patch.object(main, "RUNS", {}), patch.object(main, "RUN_TASKS", {}),
             patch.object(main, "DISCOVERY_RUN_STATE", state),
             patch.object(main.shutil, "which", return_value="fictional-gemini"),
-            patch.dict(main.os.environ, {"JOB_SEARCH_ANALYSIS_PROVIDER": "off"}),
+            patch.dict(main.os.environ, {"JOB_SEARCH_ANALYSIS_PROVIDER": "off", "TYPESAFE_API_KEY": "test-key"}),
             patch.object(main.asyncio, "create_subprocess_exec", side_effect=spawn),
             patch.object(main, "_own_discovery_process"), patch.object(main, "_close_discovery_process_jobs"),
             patch.object(results, "evaluate_browser_leads", side_effect=evaluate) as browser_evaluation,
@@ -195,11 +227,16 @@ def test_posting_analysis_is_independent_and_persists_degradation(tmp_path, brow
             terminal = next(event for event in latest["events"] if event["type"] == "done")
             for payload in (latest, terminal, state.load_recent()[0], main.read_json(manifest)):
                 assert payload["analysis_engine"] == "gemini"
-                assert payload["analysis_review_count"] == 1
+                assert payload["analysis_review_count"] == 1 + int(browser_enabled)
                 assert payload["analysis_missing"] == 1
                 assert payload["analysis_total"] == 2
                 assert "could not complete 1 of 2 evidence checks" in payload["analysis_warning"]
                 assert payload["saved_jobs"] == 1
+                assert payload["saved_count"] == 2 + int(browser_enabled)
+                assert payload["eligible_count"] == 1
+                assert payload["status"] == "PARTIAL"
+                if "exit_code" in payload:
+                    assert payload["exit_code"] == 3
                 usage = payload["run_metrics"]["usage_metadata"]
                 if browser_enabled:
                     assert payload["analysis_failure_reasons"] == ["unsupported_client"]
@@ -211,7 +248,10 @@ def test_posting_analysis_is_independent_and_persists_degradation(tmp_path, brow
                     assert payload["analysis_failure_reasons"] == ["authentication_failed"]
                     assert "signed into a supported account" in payload["analysis_warning"]
                     assert usage is None
-            assert {record["canonical_key"] for record in main.read_json(target)} == {eligible["canonical_key"], "review-posting"}
+            expected_keys = {eligible["canonical_key"], "review-posting"}
+            if browser_enabled:
+                expected_keys.add("browser-review")
+            assert {record["canonical_key"] for record in main.read_json(target)} == expected_keys
             assert len(launches) == (2 if browser_enabled else 1)
             assert browser_evaluation.call_count == int(browser_enabled)
     asyncio.run(scenario())
@@ -405,12 +445,23 @@ def test_browser_leads_use_existing_python_gates_and_independent_liveness(tmp_pa
             gate.assert_not_called()
 
 
-def test_codex_navigation_permission_is_scoped_to_the_browser_tool(tmp_path):
-    command = main.build_agent_command("codex", "codex.exe", "model", tmp_path, "find jobs", browser_only=True)
+def test_codex_navigation_permission_is_scoped_to_chrome_devtools(tmp_path):
+    command = main.build_agent_command(
+        "codex", "codex.exe", "model", tmp_path, "find jobs", browser_only=True,
+        browser_mcp=("node", ["chrome-mcp.js", "--headless", "--isolated"]),
+    )
     assert "--dangerously-bypass-approvals-and-sandbox" not in command
     assert command[command.index("--sandbox") + 1] == "read-only"
-    assert 'mcp_servers.jev-browser.enabled_tools=["jev_navigate"]' in command
-    assert 'mcp_servers.jev-browser.tools.jev_navigate.approval_mode="approve"' in command
+    assert "--ignore-user-config" in command
+    assert "mcp_servers={}" in command
+    assert 'mcp_servers.chrome_devtools.command="node"' in command
+    allowlist = next(value for value in command if value.startswith("mcp_servers.chrome_devtools.enabled_tools="))
+    assert set(json.loads(allowlist.partition("=")[2])) == {
+        "list_pages", "select_page", "navigate_page", "take_snapshot", "click", "wait_for",
+    }
+    for tool in json.loads(allowlist.partition("=")[2]):
+        assert command.index(f'mcp_servers.chrome_devtools.tools.{tool}.approval_mode="approve"') > command.index("mcp_servers={}")
+    assert not any("jev" in value.lower() for value in command)
 
 
 @pytest.mark.parametrize("exit_code", [0, 1])

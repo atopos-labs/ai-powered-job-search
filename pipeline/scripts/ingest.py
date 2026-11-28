@@ -490,6 +490,7 @@ def gate_leads(
     default_location: Optional[str] = None,
     guidance: Optional[str] = None,
     progress: Optional[Callable[[int, int], None]] = None,
+    analysis_progress: Optional[Callable[[int, int], None]] = None,
     audit_path: Optional[Path] = None,
     audit_run_id: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -629,7 +630,7 @@ def gate_leads(
                 "guidance": guidance,
             }
             for lead in country_matched
-        ], profile=profile, want=wants)
+        ], profile=profile, want=wants, bulk=True, progress=analysis_progress)
     elif jev_enabled() and country_matched:
         try:
             preclassify_roles_jev(

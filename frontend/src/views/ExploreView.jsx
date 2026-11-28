@@ -24,7 +24,7 @@ import JobCard from '../components/JobCard';
 import ManualJobImportModal from '../components/ManualJobImportModal';
 import { ARCHIVE_SORT_OPTIONS, sortArchiveJobs } from '../utils/jobPresentation';
 
-const REPOST_PROVIDER_NAMES = { jev: 'JEV', gemini: 'Google Gemini CLI', codex: 'Codex CLI' };
+const REPOST_PROVIDER_NAMES = { jev: 'JEV', gemini: 'Google Gemini CLI', codex: 'Codex CLI', opencode: 'OpenCode CLI' };
 
 const JOBS_PER_PAGE = 20;
 

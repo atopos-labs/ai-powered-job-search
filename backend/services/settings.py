@@ -3,13 +3,15 @@ from __future__ import annotations
 from typing import Any, Literal, get_args
 from pydantic import ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pipeline.scripts.opencode_cli import valid_model as valid_opencode_model
 
 class ConfigurationError(ValueError):
     """A saved configuration is invalid or cannot be loaded."""
 
 ALLOWED_COUNTRIES = {"UK", "CA", "DE", "NL", "IE", "AU", "REMOTE"}
-ALLOWED_ENGINES = {"gemini", "codex", "direct"}
-PostingAnalysisEngine = Literal["jev", "gemini", "codex", "off"]
+ALLOWED_ENGINES = {"gemini", "codex", "opencode", "direct"}
+PREPARATION_ENGINES = ("gemini", "codex", "opencode")
+PostingAnalysisEngine = Literal["jev", "gemini", "codex", "opencode", "off"]
 ALLOWED_LEVELS = {"SDE_I", "SDE_II", "SENIOR", "STAFF", "PRINCIPAL", "ALL"}
 LEGACY_LEVEL_ALIASES = {
     "MID_OR_JUNIOR": "SDE_I",
@@ -47,6 +49,8 @@ class AppSettings(BaseSettings):
     gemini_analysis_cli_path: str = ''
     gemini_analysis_model: str = ''
     codex_cli_path: str = ''
+    opencode_cli_path: str = ''
+    opencode_model: str = ''
 
     @model_validator(mode="before")
     @classmethod
@@ -58,15 +62,15 @@ class AppSettings(BaseSettings):
         if settings.get("default_country") not in ALLOWED_COUNTRIES:
             raise ConfigurationError("Default country must be one of UK, CA, DE, NL, IE, AU, or REMOTE.")
         if settings.get("default_engine") not in ALLOWED_ENGINES:
-            raise ConfigurationError("Default engine must be Gemini, Codex, or direct ATS.")
+            raise ConfigurationError("Default discovery must use Gemini, Codex, OpenCode, or direct ATS.")
         if settings.get("default_analysis_engine") not in get_args(PostingAnalysisEngine):
-            raise ConfigurationError("Default posting analysis must be JEV, Gemini, Codex, or off.")
+            raise ConfigurationError("Default posting analysis must use JEV, Gemini, Codex, OpenCode, or off.")
         if settings.get("default_url_audit_engine") not in get_args(PostingAnalysisEngine):
-            raise ConfigurationError("Default saved posting checks must use JEV, Gemini, Codex, or no AI.")
+            raise ConfigurationError("Default saved posting checks must use JEV, Gemini, Codex, OpenCode, or no AI.")
         if settings.get("repost_matching_engine") not in get_args(PostingAnalysisEngine):
-            raise ConfigurationError("Repost matching must use JEV, Gemini, Codex, or no AI.")
-        if settings.get("default_autofill_engine") not in {"gemini", "codex"}:
-            raise ConfigurationError("Default auto-fill engine must be Gemini or Codex.")
+            raise ConfigurationError("Repost matching must use JEV, Gemini, Codex, OpenCode, or no AI.")
+        if settings.get("default_autofill_engine") not in PREPARATION_ENGINES:
+            raise ConfigurationError("Default auto-fill engine must be Gemini, Codex, or OpenCode.")
         if settings.get("default_level") not in ALLOWED_LEVELS:
             raise ConfigurationError("Default seniority is not supported.")
         maximum = settings.get("max_per_source")
@@ -89,11 +93,14 @@ class AppSettings(BaseSettings):
         guidance = settings.get("default_guidance")
         if not isinstance(guidance, str) or len(guidance) > 4000:
             raise ConfigurationError("Default guidance must be text no longer than 4000 characters.")
-        for key in ("gemini_cli_path", "gemini_analysis_cli_path", "codex_cli_path"):
+        for key in ("gemini_cli_path", "gemini_analysis_cli_path", "codex_cli_path", "opencode_cli_path"):
             if not isinstance(settings.get(key), str):
                 raise ConfigurationError(f"{key} must be a path or blank for automatic detection.")
         if not isinstance(settings.get("gemini_analysis_model"), str):
             raise ConfigurationError("Google Gemini analysis model must be text or blank for the CLI default.")
+        opencode_model = settings.get("opencode_model")
+        if not isinstance(opencode_model, str) or (opencode_model.strip() and not valid_opencode_model(opencode_model.strip())):
+            raise ConfigurationError("OpenCode model must be a provider/model ID or blank for the CLI default.")
 
         return settings
 

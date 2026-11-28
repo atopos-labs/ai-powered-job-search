@@ -78,7 +78,7 @@ class ConfigurationServiceTests(PipelineTestCase):
 
     def test_posting_analysis_request_validates_independently(self):
         self.assertEqual(RunSkillRequest().analysis_engine, "jev")
-        for engine in ("jev", "gemini", "codex", "off"):
+        for engine in ("jev", "gemini", "codex", "opencode", "off"):
             request = RunSkillRequest(analysis_engine=engine, engine="direct", use_jev_browser=False)
             self.assertEqual(request.analysis_engine, engine)
             self.assertFalse(request.use_jev_browser)
