@@ -46,6 +46,7 @@ from job_pipeline import (
     iso_now,
     jev_enabled,
     make_record,
+    normalize_level,
     preclassify_roles_jev,
     jev_verdicts,
     strip_html,
@@ -489,6 +490,7 @@ def gate_leads(
     capability_source_type: str = "official_sponsor_register",
     default_location: Optional[str] = None,
     guidance: Optional[str] = None,
+    requested_level: Optional[str] = None,
     progress: Optional[Callable[[int, int], None]] = None,
     analysis_progress: Optional[Callable[[int, int], None]] = None,
     audit_path: Optional[Path] = None,
@@ -502,6 +504,11 @@ def gate_leads(
     location evidence. Progress counts each raw input exactly once.
     """
     from job_pipeline import normalize_entity_name
+
+    if requested_level:
+        candidate = profile.get("candidate", {})
+        employment = {**candidate.get("employment", {}), "target_levels": [normalize_level(requested_level)]}
+        profile = {**profile, "candidate": {**candidate, "employment": employment}}
 
     if callable(sponsor_lookup):
         is_capable = sponsor_lookup

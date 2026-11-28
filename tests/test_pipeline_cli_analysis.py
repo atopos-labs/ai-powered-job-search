@@ -55,6 +55,33 @@ def test_country_batches_after_country_gate_and_keeps_unverified_role(monkeypatc
     assert result["resolution_queue"][0]["apply_url"] == lead["apply_url"]
 
 
+@pytest.mark.parametrize(("requested_level", "expected_gate"), [("SENIOR", "PASS"), ("STAFF", "FAIL"), ("ALL", "PASS"), (None, "FAIL")])
+def test_country_gate_uses_the_requested_seniority_without_changing_profile(monkeypatch, forbid_jev, requested_level, expected_gate):
+    lead = {
+        "company": "Test employer", "title": "Senior Backend Engineer",
+        "location": "London, United Kingdom", "apply_url": "https://jobs.example.test/jobs/123",
+        "description": "Build distributed backend services.",
+    }
+    profile = {"candidate": {**PROFILE["candidate"], "employment": {"target_levels": ["Staff Software Engineer (L6)"]}}}
+
+    def analyze(_postings, **settings):
+        return [{**dict.fromkeys(settings["want"], {"verdict": "UNKNOWN"}),
+                 "seniority": "SENIOR", "family": "SOFTWARE_ENGINEERING", "fit": (22, "Supported fit"),
+                 "blocks": dict.fromkeys(("visa", "work", "clearance", "location"), False)}]
+
+    monkeypatch.setattr(cli_job_analysis, "analyze_postings", analyze)
+    with jp.analysis_settings({"JOB_SEARCH_ANALYSIS_PROVIDER": "opencode"}, notify=lambda _: None):
+        result = ingest.gate_leads(
+            [lead], country_code="UK", profile=profile, requested_level=requested_level,
+            policy=jp.read_json(DEFAULTS / "search_policy.json"), visa_rules=jp.read_json(DEFAULTS / "visa_rules.json"),
+            sponsor_lookup=set(), sponsor_source=None,
+        )
+
+    record, = result["evaluated"]
+    assert record["eligibility"]["seniority"] == expected_gate
+    assert profile["candidate"]["employment"]["target_levels"] == ["Staff Software Engineer (L6)"]
+
+
 @pytest.mark.parametrize("provider", ["gemini", "off"])
 def test_remote_discovery_retains_review_after_missing_classification(monkeypatch, forbid_jev, provider):
     lead = {

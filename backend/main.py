@@ -4708,10 +4708,10 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
         )
         run = RUNS[run_id]
         if not match or match[1] != analysis_engine or run.get("status") != "RUNNING":
-            return
+            return False
         missing, total = int(match[2]), int(match[3])
         if missing > total:
-            return
+            return False
         run["analysis_missing"] = run.get("analysis_missing", 0) + missing
         run["analysis_total"] = run.get("analysis_total", 0) + total
         if run["analysis_missing"]:
@@ -4743,6 +4743,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             if reasons:
                 run["analysis_warning"] += " " + " ".join(guidance[reason] for reason in reasons)
         publish({"type": "analysis", "text": marker, **analysis_metadata(run)})
+        return True
 
     async def execute() -> None:
         agent_workspace = None
@@ -4779,8 +4780,8 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 async with asyncio.timeout(deadline):
                     while line := await proc.stdout.readline():
                         decoded = line.decode("utf-8", errors="replace").rstrip()
-                        if not engine and decoded.startswith("[ANALYSIS] "):
-                            track_analysis(decoded)
+                        if not engine and decoded.startswith("[ANALYSIS] ") and track_analysis(decoded):
+                            continue
                         if engine:
                             output_bytes += len(line)
                             if output_bytes > discovery_results.MAX_AGENT_OUTPUT_BYTES:
@@ -4835,7 +4836,8 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             target = max(fresh, key=lambda path: path.stat().st_mtime) if fresh else None
             records = discovery_results.read_batch(target, pipeline_api) if target is not None else []
             if target is not None and not req.dry_run:
-                RUNS[run_id].update(saved_jobs=sum(r.get("application_eligible") is True for r in records),
+                eligible_count = sum(r.get("application_eligible") is True for r in records)
+                RUNS[run_id].update(saved_jobs=eligible_count, eligible_count=eligible_count,
                                     saved_count=len(records),
                                     analysis_review_count=sum(discovery_results.requires_analysis_review(r) for r in records),
                                     batch_key=target.stem.removeprefix(f"{country_slug}_jobs_"))

@@ -125,7 +125,7 @@ def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_pa
             raw, country_code=country, profile=profile,
             policy=api.read_json(root / "config/search_policy.json"),
             visa_rules=api.read_json(root / "config/visa_rules.json"),
-            sponsor_lookup=sponsors, sponsor_source=source, guidance=guidance,
+            sponsor_lookup=sponsors, sponsor_source=source, guidance=guidance, requested_level=level or "ALL",
             audit_path=audit_path, audit_run_id=audit_id, analysis_progress=analysis_progress,
         )
         records = result["evaluated"]

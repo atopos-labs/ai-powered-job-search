@@ -224,6 +224,8 @@ def test_posting_analysis_is_independent_and_persists_degradation(tmp_path, brow
             assert response["agent_cli"] == ("Codex CLI" if browser_enabled else "Google Gemini CLI")
             await main.RUN_TASKS[response["run_id"]]
             latest = (await main.get_latest_discovery_run())["run"]
+            analysis_events = [event for event in latest["events"] if event.get("text", "").startswith("[ANALYSIS] ")]
+            assert [event["type"] for event in analysis_events] == ["analysis"]
             terminal = next(event for event in latest["events"] if event["type"] == "done")
             for payload in (latest, terminal, state.load_recent()[0], main.read_json(manifest)):
                 assert payload["analysis_engine"] == "gemini"
@@ -432,6 +434,7 @@ def test_browser_leads_use_existing_python_gates_and_independent_liveness(tmp_pa
         assert results.evaluate_browser_leads(raw, root=tmp_path, country=country, level="ALL", guidance="", api=api) == [record]
         if country == "UK":
             assert gate.call_args.args[0] is raw
+            assert gate.call_args.kwargs["requested_level"] == "ALL"
             assert "legal_employer_name" not in gate.call_args.args[0][0]
             assert gate.call_args.kwargs["sponsor_lookup"] == {"observed employer"}
             live.assert_called_once_with([record], limit=1)

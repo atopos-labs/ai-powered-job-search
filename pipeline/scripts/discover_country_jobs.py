@@ -715,6 +715,7 @@ def run_discovery(
         sponsor_source=sponsor_source,
         default_location=country_name,
         guidance=guidance_prompt,
+        requested_level=level,
         progress=_gate_progress,
         analysis_progress=_analysis_progress,
         audit_path=audit_path,
