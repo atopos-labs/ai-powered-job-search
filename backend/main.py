@@ -4892,7 +4892,13 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                         )
                     publish({"type": "system", "source": "agent_runtime", "agent_cli": agent_cli, "model": agent_model,
                              "text": f"[AGENT_LAUNCH] {agent_cli} started with {agent_model or 'CLI default'}"})
-                    code, output = await run_process(command, engine=engine_name, cwd=agent_workspace.name, deadline=300, env=browser_env)
+                    browser_deadline = discovery_results.OPENCODE_BROWSER_TIMEOUT_SECONDS if engine_name == "opencode" else 300
+                    try:
+                        code, output = await run_process(
+                            command, engine=engine_name, cwd=agent_workspace.name, deadline=browser_deadline, env=browser_env,
+                        )
+                    except TimeoutError as exc:
+                        raise TimeoutError(f"{agent_cli} browser discovery exceeded its {browser_deadline}-second limit") from exc
                     if code != 0 and engine_name != "opencode":
                         raise ValueError(f"Browser discovery exited with code {code}")
                     leads = discovery_results.decode_browser_leads(output, engine=engine_name)
@@ -4926,8 +4932,9 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                     publish({"type": "system", "text": f"[BROWSER_LEADS] Evaluated {len(evaluated)} records from {len(leads)} observed leads."})
                 except Exception as exc:
                     code = 1
-                    RUNS[run_id]["stage_outcomes"]["stage2"] = {"status": "FAILED", "exit_code": code, "error": str(exc)}
-                    publish({"type": "error", "text": f"[BROWSER_DISCOVERY_FAILED] {exc}; keeping Stage 1 results."})
+                    browser_error = str(exc) or type(exc).__name__
+                    RUNS[run_id]["stage_outcomes"]["stage2"] = {"status": "FAILED", "exit_code": code, "error": browser_error}
+                    publish({"type": "error", "text": f"[BROWSER_DISCOVERY_FAILED] {browser_error}. Stage 1 results were retained."})
             else:
                 RUNS[run_id]["stage_outcomes"]["stage2"] = {"status": "SKIPPED"}
             if RUNS[run_id].get("status") == "STOPPED":

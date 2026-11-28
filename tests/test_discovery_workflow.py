@@ -142,6 +142,7 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
                     assert "--headless" in " ".join(commands[1][0])
                 else:
                     assert commands[1][0][1:4] == ("--standalone", "run", "--archived")
+                    assert "at most 16 browser tool calls" in commands[1][0][-1]
                     assert any(event.get("state") == "ERROR" and event.get("tool_name") == "navigate_page" for event in run["lines"])
                 assert "TYPESAFE_API_KEY" not in commands[1][1]["env"]
             else:
@@ -158,6 +159,9 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
                 registry = main.read_json(root / "jobs/registry/jobs.json")
                 history = registry["records"][record["canonical_key"]]["decision_history"]
                 assert history == record["decision_history"]
+                if failure == "timeout":
+                    limit = 420 if engine == "opencode" else 300
+                    assert f"browser discovery exceeded its {limit}-second limit" in run["stage_outcomes"]["stage2"]["error"]
     asyncio.run(scenario())
 
 
