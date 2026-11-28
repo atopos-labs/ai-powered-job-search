@@ -266,3 +266,32 @@ def test_saved_audit_preserves_evidence_on_provider_failure_or_off(monkeypatch):
             assert updated[key] == record[key]
     assert len(calls) == 1
     assert "blocks" in calls[0]["want"]
+
+
+def test_saved_audit_recomputes_meta_sponsor_affiliate_from_current_register_and_gates(monkeypatch):
+    record = {
+        "title": "Senior Backend Engineer", "company": "Meta", "country_code": "UK",
+        "exact_apply_url": "https://www.metacareers.com/profile/job_details/123/",
+        "sponsorship": {"status": "UNKNOWN", "sponsor_affiliate": {"licence_holder": "Stale holder"}, "evidence": []},
+    }
+    metadata = {"description": "Build distributed backend services."}
+    policy = {"application_thresholds": {"allowed_sponsorship_statuses": ["ROLE_CONFIRMED"], "minimum_fit_score": 0}}
+    source = "https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers"
+    sponsor_names = {jp.normalize_entity_name("Facebook UK")}
+    verdicts = {
+        "seniority": "SENIOR", "family": "BACKEND", "fit": (30, "Backend work"),
+        "blocks": {"visa": False, "work": False, "clearance": False, "location": False},
+        "visa_signal": {}, "offshore_signal": {}, "relocation_signal": {},
+    }
+    monkeypatch.setattr(audit_job_urls, "cli_posting_verdicts", lambda *args, **kwargs: [verdicts])
+    with jp.analysis_settings({"JOB_SEARCH_ANALYSIS_PROVIDER": "codex"}):
+        refreshed, _ = audit_job_urls.audit_record(record, PROFILE, policy, {}, sponsor_names, source, fetched_metadata=metadata)
+        assert refreshed["sponsorship"]["sponsor_affiliate"]["licence_holder"] == "Facebook UK"
+        assert refreshed["sponsorship"]["status"] == "UNKNOWN"
+        assert refreshed["application_eligible"] is False
+        unlisted, _ = audit_job_urls.audit_record(refreshed, PROFILE, policy, {}, set(), source, fetched_metadata=metadata)
+        assert "sponsor_affiliate" not in unlisted["sponsorship"]
+        verdicts["blocks"]["work"] = True
+        restricted, _ = audit_job_urls.audit_record(refreshed, PROFILE, policy, {}, sponsor_names, source, fetched_metadata=metadata)
+        assert "EXISTING_WORK_RIGHTS_REQUIRED" in restricted["hard_disqualifiers"]
+        assert "sponsor_affiliate" not in restricted["sponsorship"]

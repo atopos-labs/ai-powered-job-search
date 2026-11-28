@@ -35,6 +35,7 @@ from job_pipeline import (
     evidence,
     fetch_json,
     fetch_url,
+    flag_uk_sponsor_affiliate,
     iso_now,
     jev_enabled,
     jev_verdicts,
@@ -622,9 +623,11 @@ def audit_record(
         "last_checked_at": checked_at,
         "posting_status": "RESTRICTED" if restricted else "OPEN",
         "eligibility": eligibility,
-        "sponsorship": {**sponsorship, "evidence": append_unique_evidence(record.get("sponsorship", {}).get("evidence", []), sponsorship["evidence"])},
+        "sponsorship": sponsorship,
         "hard_disqualifiers": sorted(set(eligibility["reasons"])),
     })
+    flag_uk_sponsor_affiliate(updated, lambda name: normalize_entity_name(name) in sponsor_names, sponsor_source)
+    sponsorship["evidence"] = append_unique_evidence(record.get("sponsorship", {}).get("evidence", []), sponsorship["evidence"])
     updated["audit"].update({"result": updated["posting_status"], "detail": "Exact requisition re-opened and parsed."})
     updated["fit"] = score_record(updated, profile, policy, precomputed_verdicts=verdicts)
     from workspace_runtime import authorization_context
