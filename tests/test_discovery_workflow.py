@@ -420,19 +420,21 @@ def test_browser_leads_use_existing_python_gates_and_independent_liveness(tmp_pa
     import remote_pipeline
     raw = [{"company": "Observed employer", "title": "Software Engineer", "location": "London, UK", "apply_url": "https://example.com/jobs/123", "description": "Agent observation", "company_hq_country": "US", "currency": "USD"}]
     record = copy.deepcopy(CONTRACTS["relocation_uk" if country == "UK" else "remote_open"])
+    rejected = {**record, "application_eligible": False, "hard_disqualifiers": ["EXISTING_WORK_RIGHTS_REQUIRED"]}
     api = Mock()
     api.load_uk_sponsors.return_value = ({"observed employer"}, "https://gov.example/register")
     api.level_matches_requested.return_value = True
     audit = {"status": "OPEN", "page_text": "Independently fetched posting"}
     with (
         patch.object(candidate_config, "load_candidate_profile", return_value={}),
-        patch.object(ingest, "gate_leads", return_value={"evaluated": [record]}) as gate,
+        patch.object(ingest, "gate_leads", return_value={"evaluated": [record, rejected]}) as gate,
         patch.object(ingest, "verify_liveness") as live,
         patch.object(remote_pipeline, "audit_remote_urls", return_value=[audit]) as fetch,
         patch.object(remote_pipeline, "make_remote_record", return_value=record) as make,
     ):
-        assert results.evaluate_browser_leads(raw, root=tmp_path, country=country, level="ALL", guidance="", api=api) == [record]
+        evaluated = results.evaluate_browser_leads(raw, root=tmp_path, country=country, level="ALL", guidance="", api=api)
         if country == "UK":
+            assert evaluated == [record, rejected]
             assert gate.call_args.args[0] is raw
             assert gate.call_args.kwargs["requested_level"] == "ALL"
             assert "legal_employer_name" not in gate.call_args.args[0][0]
@@ -440,6 +442,7 @@ def test_browser_leads_use_existing_python_gates_and_independent_liveness(tmp_pa
             live.assert_called_once_with([record], limit=1)
             fetch.assert_not_called()
         else:
+            assert evaluated == [record]
             fetch.assert_called_once_with([raw[0]["apply_url"]])
             assert make.call_args.kwargs["description"] == audit["page_text"]
             assert make.call_args.kwargs["company_hq_country"] == "US"

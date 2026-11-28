@@ -1400,6 +1400,22 @@ def score_record(
     return {"score": total, "components": components, "matched_claim_ids": sorted(set(claim_ids)), "matched_terms": matched_terms, "resume_similarity": similarity}
 
 
+def has_decisive_relocation_disqualifier(reasons: list[str]) -> bool:
+    for reason in reasons:
+        if reason in {
+            "EXPLICIT_NO_SPONSORSHIP", "EXISTING_WORK_RIGHTS_REQUIRED",
+            "CLEARANCE_OR_NATIONALITY_RESTRICTION", "LOCAL_CANDIDATE_REQUIRED",
+            "SPONSORSHIP_OR_OFFSHORE_HIRING_DENIED",
+        }:
+            return True
+        gate, _, verdict = reason.partition(":")
+        if gate == "NON_TARGET_JOB_FAMILY" and verdict in _FAMILY_CRITERIA and verdict != "UNKNOWN":
+            return True
+        if gate == "SENIORITY_NOT_TARGETED" and verdict in TARGET_LEVELS:
+            return True
+    return False
+
+
 def make_record(
     *,
     company: str,
@@ -1422,6 +1438,7 @@ def make_record(
     salary: dict[str, Any] | None = None,
     precomputed_verdicts: dict[str, Any] | None = None,
     analysis_unverified: bool = False,
+    missing_analysis_evidence: list[str] | None = None,
 ) -> dict[str, Any]:
     checked_at = iso_now()
     # One unified Jev call warms every verdict the construction below needs;
@@ -1448,15 +1465,17 @@ def make_record(
         sponsor_source, capability_source_type, title=title,
         precomputed_verdicts=precomputed_verdicts,
     )
-    if analysis_unverified:
-        eligibility["overall"] = "FAIL"
-        eligibility["reasons"].append("POSTING_ANALYSIS_UNVERIFIED")
     hard_disqualifiers = list(eligibility["reasons"])
     from workspace_runtime import authorization_context
     authorized, needs_sponsor = authorization_context(profile, country_code)
     sponsorship_needed = needs_sponsor is True or authorized is not True
     if sponsorship_needed and sponsorship["status"] == "NO_SPONSORSHIP" and "EXPLICIT_NO_SPONSORSHIP" not in hard_disqualifiers:
         hard_disqualifiers.append("SPONSORSHIP_OR_OFFSHORE_HIRING_DENIED")
+    if analysis_unverified or (missing_analysis_evidence and not has_decisive_relocation_disqualifier(hard_disqualifiers)):
+        eligibility["overall"] = "FAIL"
+        eligibility["reasons"].append("POSTING_ANALYSIS_UNVERIFIED")
+        eligibility["unresolved_questions"].extend(missing_analysis_evidence or [])
+        hard_disqualifiers.append("POSTING_ANALYSIS_UNVERIFIED")
     record = JobRecord.observation(
         identity=relocation_identity(country_code, legal_employer_name, requisition_id, apply_url),
         company=company, legal_employer_name=legal_employer_name, requisition_id=requisition_id,

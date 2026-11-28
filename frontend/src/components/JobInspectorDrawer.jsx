@@ -87,7 +87,10 @@ export default function JobInspectorDrawer({
     .filter(([, component]) => component && typeof component === 'object' && component.reason)
     .sort((left, right) => Number(right[1].score || 0) - Number(left[1].score || 0));
   const strongestSignals = fitComponents.filter(([, component]) => Number(component.score || 0) > 0).slice(0, 3);
-  const reviewUnknowns = Array.isArray(sponsorship.unresolved_questions) ? [...sponsorship.unresolved_questions] : [];
+  const reviewUnknowns = [
+    ...(Array.isArray(job?.eligibility?.unresolved_questions) ? job.eligibility.unresolved_questions : []),
+    ...(Array.isArray(sponsorship.unresolved_questions) ? sponsorship.unresolved_questions : []),
+  ];
   const hardDisqualifiers = Array.isArray(job?.hard_disqualifiers) ? job.hard_disqualifiers : [];
   const sponsorshipStatus = String(sponsorship.status || job?.sponsorship_status || 'UNKNOWN').toUpperCase();
   if (sponsorshipStatus === 'EMPLOYER_CAPABLE' || sponsorshipStatus === 'HISTORICAL_PRECEDENT') {

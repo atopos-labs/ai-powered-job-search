@@ -52,7 +52,47 @@ def test_country_batches_after_country_gate_and_keeps_unverified_role(monkeypatc
     assert record["level"] == "UNKNOWN"
     assert record["application_eligible"] is False
     assert "POSTING_ANALYSIS_UNVERIFIED" in record["hard_disqualifiers"]
+    assert any("seniority" in item for item in record["eligibility"]["unresolved_questions"])
     assert result["resolution_queue"][0]["apply_url"] == lead["apply_url"]
+
+
+def test_missing_evidence_queues_only_roles_with_no_decisive_rejection(monkeypatch, forbid_jev):
+    rows = [
+        ("Backend Engineer", "Build distributed services."),
+        ("Recruiter", "Interview candidates."),
+        ("Software Engineer II", "Two years of experience required."),
+        ("Site Reliability Engineer", "We cannot sponsor visas."),
+        ("General Application", "Upload a CV to our talent network for future opportunities."),
+    ]
+    leads = [{"company": "Test employer", "title": title, "description": description,
+              "location": "London, United Kingdom", "apply_url": f"https://jobs.example.test/jobs/{i}"}
+             for i, (title, description) in enumerate(rows)]
+
+    def analyze(postings, **_settings):
+        assert [posting["title"] for posting in postings] == [title for title, _ in rows[:4]]
+        blocks = dict.fromkeys(("visa", "work", "clearance", "location"), False)
+        return [
+            {"family": "UNKNOWN", "blocks": blocks, "fit": (22, "Supported fit")},
+            {"family": "NON_ENGINEERING", "blocks": blocks},
+            {"seniority": "SDE_II", "family": "SOFTWARE_ENGINEERING", "blocks": blocks},
+            {"family": "PLATFORM_RELIABILITY", "blocks": {**blocks, "visa": True}},
+        ]
+
+    monkeypatch.setattr(cli_job_analysis, "analyze_postings", analyze)
+    with jp.analysis_settings({"JOB_SEARCH_ANALYSIS_PROVIDER": "opencode"}, notify=lambda _: None):
+        result = ingest.gate_leads(
+            leads, country_code="UK", profile=PROFILE, requested_level="SENIOR",
+            policy=jp.read_json(DEFAULTS / "search_policy.json"), visa_rules=jp.read_json(DEFAULTS / "visa_rules.json"),
+            sponsor_lookup=set(), sponsor_source=None,
+        )
+
+    record, *rejected_records = result["evaluated"]
+    assert "POSTING_ANALYSIS_UNVERIFIED" in record["hard_disqualifiers"]
+    assert len(record["eligibility"]["unresolved_questions"]) == 2
+    assert [row["title"] for row in result["resolution_queue"]] == ["Backend Engineer"]
+    assert {row["title"] for row in result["rejected"]} == {title for title, _ in rows[1:]}
+    assert all("POSTING_ANALYSIS_UNVERIFIED" not in row["hard_disqualifiers"] for row in rejected_records)
+    assert not result["eligible"]
 
 
 @pytest.mark.parametrize(("requested_level", "expected_gate"), [("SENIOR", "PASS"), ("STAFF", "FAIL"), ("ALL", "PASS"), (None, "FAIL")])
@@ -175,7 +215,7 @@ def test_country_generic_liveness_uses_one_batch_and_keeps_uncertain_row(monkeyp
     monkeypatch.setattr(cli_job_analysis, "analyze_postings", cli)
     monkeypatch.setattr(audit_job_urls, "fetch_url", lambda url, **kwargs: (b"<title>Engineer</title>", url, None))
     records = [
-        {"exact_apply_url": f"https://jobs.example.test/jobs/{index}", "application_eligible": True}
+        {"exact_apply_url": f"https://jobs.example.test/jobs/{index}", "application_eligible": True, "eligibility": {}}
         for index in range(2)
     ]
     with jp.analysis_settings({"JOB_SEARCH_ANALYSIS_PROVIDER": "codex"}):
@@ -186,6 +226,7 @@ def test_country_generic_liveness_uses_one_batch_and_keeps_uncertain_row(monkeyp
     assert records[0]["application_eligible"] is True
     assert records[1]["application_eligible"] is False
     assert records[1]["posting_status"] == "UNVERIFIED"
+    assert len(records[1]["eligibility"]["unresolved_questions"]) == 2
 
 
 def test_provider_failure_stops_new_cli_calls_in_same_run(monkeypatch, forbid_jev):

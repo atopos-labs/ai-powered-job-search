@@ -66,6 +66,26 @@ GATE_JEV_WANT = (
 )
 
 
+def _missing_gate_evidence(verdicts: dict, guidance: str | None) -> list[str]:
+    checks = (
+        (verdicts.get("seniority") in (None, "UNKNOWN"),
+         "The posting's seniority could not be verified from required experience or an explicit level in the title."),
+        (verdicts.get("family") in (None, "UNKNOWN"), "The role's job family could not be verified."),
+        ("blocks" not in verdicts,
+         "The posting's visa, work rights, clearance, or location requirements could not be verified."),
+        ("fit" not in verdicts, "Fit against the configured skills could not be verified."),
+        (guidance and verdicts.get("guidance") not in {"FITS_GUIDANCE", "OFF_GUIDANCE"},
+         "Match against the additional search guidance could not be verified."),
+    )
+    return [message for missing, message in checks if missing]
+
+
+def is_general_application(title: str, description: str) -> bool:
+    if title.strip().casefold() not in {"general application", "open application"}:
+        return False
+    return any(phrase in description.casefold() for phrase in ("future opportunities", "talent network", "talent pool"))
+
+
 def normalize_lead(raw: Any, default_location: Optional[str] = None) -> Dict[str, Any]:
     """Compatibility entry point for the shared raw-lead contract."""
     return _normalize_lead(raw, default_location=default_location)
@@ -599,6 +619,16 @@ def gate_leads(
             continue
         seen_keys.add(ckey)
 
+        if is_general_application(title, lead["description"]):
+            reasons = ["GENERAL_APPLICATION_NO_REQUISITION"]
+            rejected.append({"title": title, "company": company, "location": location, "url": apply_url, "reasons": reasons})
+            audit_count += int(append_role_audit(
+                audit_path, run_id=audit_run_id, country_code=country_code, lead=lead,
+                decision="DROPPED", stage="eligibility_gate", reasons=reasons,
+            ))
+            _mark_completed()
+            continue
+
         country_status = classify_location_country(location, country_code, visa_rules)
         if country_status == "NO_MATCH":
             reason = f"country:NO_MATCH:{location} (location_normalizer)"
@@ -684,15 +714,14 @@ def gate_leads(
                 verdicts = {}
 
         audit_verdicts = dict(verdicts)
-        analysis_unverified = selected_provider == "off" or (
-            cli_verdicts is not None and (
-                not {"blocks", "family", "seniority", "fit"}.issubset(verdicts)
-                or (guidance and verdicts.get("guidance") not in {"FITS_GUIDANCE", "OFF_GUIDANCE"})
-            )
-        )
+        missing_analysis_evidence = []
+        if selected_provider == "off":
+            missing_analysis_evidence = ["Posting analysis was turned off for this search."]
+        elif cli_verdicts is not None:
+            missing_analysis_evidence = _missing_gate_evidence(verdicts, guidance)
         if selected_provider != "jev":
             audit_verdicts["analysis_provider"] = selected_provider
-            audit_verdicts["analysis_status"] = "UNVERIFIED" if analysis_unverified else "COMPLETE"
+            audit_verdicts["analysis_status"] = "UNVERIFIED" if missing_analysis_evidence else "COMPLETE"
         audit_verdicts["country_model"] = verdicts.get("country")
         audit_verdicts["country"] = "MATCH"
         audit_verdicts["country_source"] = "location_normalizer"
@@ -740,8 +769,9 @@ def gate_leads(
             salary=lead.get("salary"),
             original_url=lead.get("original_apply_url"),
             precomputed_verdicts=verdicts,
-            analysis_unverified=analysis_unverified,
+            missing_analysis_evidence=missing_analysis_evidence,
         )
+        analysis_unverified = "POSTING_ANALYSIS_UNVERIFIED" in rec["hard_disqualifiers"]
         if analysis_unverified:
             item = dict(lead)
             item["resolution_reasons"] = ["posting_analysis_unverified"]
@@ -835,7 +865,7 @@ def verify_liveness(
     batch_pages = analysis_provider() != "jev"
     queued = []
 
-    def apply_audit(rec: Dict[str, Any], error: str | None) -> None:
+    def apply_audit(rec: Dict[str, Any], error: str | None, *, missing_evidence: tuple[str, ...] = ()) -> None:
         nonlocal verified, closed, check_failed
         if error in LIVENESS_CLOSED_SIGNALS or error == "POSTING_ANALYSIS_UNVERIFIED":
             is_closed = error in LIVENESS_CLOSED_SIGNALS
@@ -844,6 +874,9 @@ def verify_liveness(
             rec["posting_status"] = status
             rec["application_eligible"] = False
             rec["hard_disqualifiers"] = sorted(set([*(rec.get("hard_disqualifiers") or []), reason]))
+            if missing_evidence and isinstance(eligibility := rec.get("eligibility"), dict):
+                existing = eligibility.get("unresolved_questions") or []
+                eligibility["unresolved_questions"] = list(dict.fromkeys([*existing, *missing_evidence]))
             history = rec.get("decision_history")
             if isinstance(history, list):
                 history.append({"at": iso_now(), "application_eligible": False,
@@ -883,15 +916,18 @@ def verify_liveness(
 
     verdicts = cli_posting_verdicts([posting for _, posting in queued], profile=None, want=("link", "page_status"))
     for (rec, _), verdict in zip(queued, verdicts):
+        missing_evidence = ()
         if verdict.get("page_status") == "CLOSED":
             error = "CLOSED_TEXT"
         elif verdict.get("link") == "GENERIC_CAREER_PAGE":
             error = "GENERIC_REDIRECT"
-        elif verdict.get("link") == "EXACT_REQUISITION" and verdict.get("page_status") == "OPEN":
-            error = None
         else:
-            error = "POSTING_ANALYSIS_UNVERIFIED"
-        apply_audit(rec, error)
+            missing_evidence = tuple(message for verified, message in (
+                (verdict.get("link") == "EXACT_REQUISITION", "The application link could not be verified as a specific requisition."),
+                (verdict.get("page_status") == "OPEN", "The posting page could not be verified as open."),
+            ) if not verified)
+            error = "POSTING_ANALYSIS_UNVERIFIED" if missing_evidence else None
+        apply_audit(rec, error, missing_evidence=missing_evidence)
     if progress is not None:
         try:
             progress(len(checked), len(checked))
