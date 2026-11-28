@@ -165,7 +165,7 @@ class DiscoverySSETests(unittest.TestCase):
 @unittest.skipUnless(os.name == "nt", "Windows Job Objects are platform-specific")
 class DiscoveryProcessOwnershipTests(unittest.TestCase):
     def test_closing_job_handle_terminates_worker_and_descendant(self):
-        from backend.services.discovery_process_ownership import attach_process_tree, close_job_handles
+        from backend.services.discovery_process_ownership import _assign_existing_descendants, attach_process_tree, close_job_handles
 
         with tempfile.TemporaryDirectory() as directory:
             pid_file = Path(directory) / "child.pid"
@@ -199,6 +199,9 @@ class DiscoveryProcessOwnershipTests(unittest.TestCase):
                 job = attach_process_tree(worker)
                 self.assertIsNotNone(job)
                 handles.append(job)
+                with patch.object(kernel32, "AssignProcessToJobObject", return_value=False) as assign:
+                    _assign_existing_descendants(job, worker.pid, kernel32)
+                    assign.assert_called_once()
 
                 close_job_handles(handles)
                 worker.wait(timeout=10)

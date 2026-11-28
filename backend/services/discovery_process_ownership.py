@@ -13,6 +13,7 @@ _KILL_ON_JOB_CLOSE = 0x00002000
 _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
 _PROCESS_TERMINATE = 0x0001
 _PROCESS_SET_QUOTA = 0x0100
+_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 _PROCESS_SYNCHRONIZE = 0x00100000
 _TH32CS_SNAPPROCESS = 0x00000002
 _INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
@@ -43,6 +44,8 @@ def _assign_existing_descendants(job: int, root_pid: int, kernel32: Any) -> None
     kernel32.Process32NextW.restype = wintypes.BOOL
     kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
     kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+    kernel32.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
+    kernel32.IsProcessInJob.restype = wintypes.BOOL
 
     snapshot = kernel32.CreateToolhelp32Snapshot(_TH32CS_SNAPPROCESS, 0)
     if not snapshot or snapshot == _INVALID_HANDLE_VALUE:
@@ -67,7 +70,7 @@ def _assign_existing_descendants(job: int, root_pid: int, kernel32: Any) -> None
 
         for pid in descendants:
             child = kernel32.OpenProcess(
-                _PROCESS_TERMINATE | _PROCESS_SET_QUOTA | _PROCESS_SYNCHRONIZE,
+                _PROCESS_TERMINATE | _PROCESS_SET_QUOTA | _PROCESS_QUERY_LIMITED_INFORMATION | _PROCESS_SYNCHRONIZE,
                 False,
                 pid,
             )
@@ -83,6 +86,10 @@ def _assign_existing_descendants(job: int, root_pid: int, kernel32: Any) -> None
                     continue
                 if not kernel32.AssignProcessToJobObject(job, child):
                     error = ctypes.get_last_error()
+                    # Children started after the parent was assigned can already belong to this job.
+                    assigned = wintypes.BOOL()
+                    if kernel32.IsProcessInJob(child, job, ctypes.byref(assigned)) and assigned.value:
+                        continue
                     # A process can exit between GetExitCodeProcess and assignment.
                     if kernel32.GetExitCodeProcess(child, ctypes.byref(exit_code)) and exit_code.value != 259:
                         continue
