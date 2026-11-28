@@ -93,7 +93,9 @@ export default function JobInspectorDrawer({
   ];
   const hardDisqualifiers = Array.isArray(job?.hard_disqualifiers) ? job.hard_disqualifiers : [];
   const sponsorshipStatus = String(sponsorship.status || job?.sponsorship_status || 'UNKNOWN').toUpperCase();
-  if (sponsorshipStatus === 'EMPLOYER_CAPABLE' || sponsorshipStatus === 'HISTORICAL_PRECEDENT') {
+  if (sponsorshipStatus === 'UNKNOWN' && sponsorship.sponsor_affiliate?.licence_holder) {
+    reviewUnknowns.unshift(`${sponsorship.sponsor_affiliate.licence_holder} is listed as a UK sponsor. Confirm the legal employer and sponsorship for this role.`);
+  } else if (sponsorshipStatus === 'EMPLOYER_CAPABLE' || sponsorshipStatus === 'HISTORICAL_PRECEDENT') {
     reviewUnknowns.unshift('Employer capability or historical precedent does not confirm sponsorship for this exact role.');
   } else if (sponsorshipStatus === 'UNKNOWN' || sponsorshipStatus === 'NO_SPONSORSHIP') {
     reviewUnknowns.unshift(`Role-level sponsorship is ${sponsorshipStatus === 'UNKNOWN' ? 'unknown' : 'not indicated'}.`);

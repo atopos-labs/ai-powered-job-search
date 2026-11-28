@@ -1,10 +1,11 @@
-import { sponsorshipEvidenceConflicts } from './jobPresentation.js';
+import { IMPLICIT_SPONSORSHIP_LABELS, sponsorshipEvidenceConflicts } from './jobPresentation.js';
 
 export const SIGNAL_OPTIONS = [
   { value: 'ALL', label: 'All signals' },
   { value: 'ROLE_CONFIRMED', label: 'Role visa confirmed' },
   { value: 'VISA_CONFLICT', label: 'Visa evidence conflicts' },
-  { value: 'EMPLOYER_CAPABLE', label: 'Sponsor-capable only' },
+  { value: 'EMPLOYER_CAPABLE', label: IMPLICIT_SPONSORSHIP_LABELS.EMPLOYER_CAPABLE },
+  { value: 'SPONSOR_AFFILIATE', label: IMPLICIT_SPONSORSHIP_LABELS.SPONSOR_AFFILIATE },
   { value: 'HISTORICAL_PRECEDENT', label: 'Past sponsor history' },
   { value: 'NO_SPONSORSHIP', label: 'No sponsorship' },
   { value: 'UNKNOWN', label: 'Visa unverified' },
@@ -21,7 +22,9 @@ export function getJobSignal(job) {
     const status = job?.engagement?.status;
     return status && SIGNAL_OPTIONS.some((option) => option.value === status) ? status : 'ENGAGEMENT_UNKNOWN';
   }
-  return sponsorshipEvidenceConflicts(job) ? 'VISA_CONFLICT' : job?.sponsorship?.status || job?.sponsorship_status || 'UNKNOWN';
+  if (sponsorshipEvidenceConflicts(job)) return 'VISA_CONFLICT';
+  const status = job?.sponsorship?.status || job?.sponsorship_status || 'UNKNOWN';
+  return status === 'UNKNOWN' && job?.sponsorship?.sponsor_affiliate ? 'SPONSOR_AFFILIATE' : status;
 }
 
 export function jobSignalLabel(job) {

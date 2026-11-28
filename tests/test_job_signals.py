@@ -26,7 +26,34 @@ def test_signal_classifier_matches_all_supported_filters(signal):
     record["engagement" if remote else "sponsorship"] = {"status": "UNKNOWN" if signal == "ENGAGEMENT_UNKNOWN" else "ROLE_CONFIRMED" if signal == "VISA_CONFLICT" else signal}
     if signal == "VISA_CONFLICT":
         record["eligibility"] = {"hard_disqualifiers": ["EXPLICIT_NO_SPONSORSHIP"]}
+    if signal == "SPONSOR_AFFILIATE":
+        record["sponsorship"] = {"status": "UNKNOWN", "sponsor_affiliate": {"licence_holder": "Facebook UK"}}
     assert job_signal(record) == signal
+
+
+def test_meta_sponsor_affiliate_flag_preserves_role_eligibility_and_requires_verified_evidence():
+    from job_pipeline import flag_uk_sponsor_affiliate
+
+    record = {
+        "country_code": "UK", "company": "Meta", "legal_employer_name": "Meta",
+        "exact_apply_url": "https://www.metacareers.com/profile/job_details/123/",
+        "application_eligible": False, "sponsorship": {"status": "UNKNOWN", "evidence": []},
+    }
+    source = "https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers"
+    lookup = lambda org: org == "Facebook UK"
+    assert not flag_uk_sponsor_affiliate(record, lambda _: False, source)
+    assert not flag_uk_sponsor_affiliate({**record, "exact_apply_url": "https://example.com/meta"}, lookup, source)
+    assert not flag_uk_sponsor_affiliate({**record, "sponsorship": {"status": "NO_SPONSORSHIP"}}, lookup, source)
+    blocked = {**record, "hard_disqualifiers": ["EXISTING_WORK_RIGHTS_REQUIRED"]}
+    assert not flag_uk_sponsor_affiliate(blocked, lookup, source)
+    assert blocked["sponsorship"] == {"status": "UNKNOWN", "evidence": []}
+    assert flag_uk_sponsor_affiliate(record, lookup, source)
+    assert not flag_uk_sponsor_affiliate(record, lookup, source)
+    assert record["sponsorship"]["status"] == "UNKNOWN"
+    assert record["application_eligible"] is False
+    assert record["sponsorship"]["sponsor_affiliate"]["licence_holder"] == "Facebook UK"
+    assert record["sponsorship"]["evidence"][0]["source_url"] == source
+    assert job_signal(record) == "SPONSOR_AFFILIATE"
 
 
 @pytest.mark.parametrize("sort,expected", [

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getJobSignal, jobSignalLabel } from './jobSignals.js';
+import { sponsorshipLabel } from './jobPresentation.js';
 import { buildShortlistQuery } from './shortlistQuery.js';
 import { parseUrlState, serializeUrlState } from './shortlistUrlState.js';
 
@@ -31,4 +32,16 @@ test('badges distinguish contradictory evidence from confirmed sponsorship', () 
   assert.equal(getJobSignal({ sponsorship: { status: 'ROLE_CONFIRMED' } }), 'ROLE_CONFIRMED');
   assert.equal(getJobSignal({ country_code: 'REMOTE', engagement: { status: 'B2B_CONFIRMED' } }), 'B2B_CONFIRMED');
   assert.equal(getJobSignal({ country_code: 'REMOTE' }), 'ENGAGEMENT_UNKNOWN');
+});
+
+test('affiliate licensing has its own badge and preserves explicit sponsorship denials', () => {
+  const sponsor_affiliate = { licence_holder: 'Facebook UK' };
+  const job = { country_code: 'UK', sponsorship: { status: 'UNKNOWN', sponsor_affiliate } };
+  assert.equal(getJobSignal(job), 'SPONSOR_AFFILIATE');
+  assert.equal(jobSignalLabel(job), 'Implicit visa sponsor · group company');
+  assert.equal(sponsorshipLabel(job), 'Implicit visa sponsor · group company');
+  const employer = { sponsorship: { status: 'EMPLOYER_CAPABLE' } };
+  assert.equal(jobSignalLabel(employer), 'Implicit visa sponsor · employer');
+  assert.equal(sponsorshipLabel(employer), 'Implicit visa sponsor · employer');
+  assert.equal(getJobSignal({ sponsorship: { status: 'NO_SPONSORSHIP', sponsor_affiliate } }), 'NO_SPONSORSHIP');
 });

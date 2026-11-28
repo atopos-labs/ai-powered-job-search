@@ -240,6 +240,11 @@ export function sponsorshipEvidenceConflicts(job) {
     && (job?.hard_disqualifiers || job?.eligibility?.hard_disqualifiers || []).includes('EXPLICIT_NO_SPONSORSHIP');
 }
 
+export const IMPLICIT_SPONSORSHIP_LABELS = {
+  EMPLOYER_CAPABLE: 'Implicit visa sponsor · employer',
+  SPONSOR_AFFILIATE: 'Implicit visa sponsor · group company',
+};
+
 export function sponsorshipLabel(job) {
   if (sponsorshipEvidenceConflicts(job)) return 'Sponsorship evidence conflicts';
   const remote = job?.track === 'GLOBAL_REMOTE' || job?.country_code === 'REMOTE';
@@ -249,9 +254,10 @@ export function sponsorshipLabel(job) {
   }
 
   const status = job?.sponsorship?.status || job?.sponsorship_status || 'UNKNOWN';
+  if (status === 'UNKNOWN' && job?.sponsorship?.sponsor_affiliate) return IMPLICIT_SPONSORSHIP_LABELS.SPONSOR_AFFILIATE;
   return {
     ROLE_CONFIRMED: 'Role sponsorship confirmed',
-    EMPLOYER_CAPABLE: 'Employer is sponsor-capable',
+    EMPLOYER_CAPABLE: IMPLICIT_SPONSORSHIP_LABELS.EMPLOYER_CAPABLE,
     HISTORICAL_PRECEDENT: 'Historical sponsor precedent',
     NO_SPONSORSHIP: 'No sponsorship indicated',
     UNKNOWN: 'Sponsorship unverified',
@@ -261,7 +267,8 @@ export function sponsorshipLabel(job) {
 export function sponsorshipColor(job) {
   if (sponsorshipEvidenceConflicts(job)) return 'yellow';
   if (job?.track === 'GLOBAL_REMOTE' || job?.country_code === 'REMOTE') return 'gray';
-  const status = job?.sponsorship?.status || job?.sponsorship_status;
+  const status = job?.sponsorship?.status || job?.sponsorship_status || 'UNKNOWN';
+  if (status === 'UNKNOWN' && job?.sponsorship?.sponsor_affiliate) return 'yellow';
   return {
     ROLE_CONFIRMED: 'gray',
     EMPLOYER_CAPABLE: 'cyan',

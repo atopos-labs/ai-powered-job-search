@@ -43,6 +43,7 @@ from job_pipeline import (
     canonicalize_url,
     cli_posting_verdicts,
     explicit_visa_sponsorship_excerpt,
+    flag_uk_sponsor_affiliate,
     iso_now,
     jev_enabled,
     make_record,
@@ -771,6 +772,7 @@ def gate_leads(
             precomputed_verdicts=verdicts,
             missing_analysis_evidence=missing_analysis_evidence,
         )
+        flag_uk_sponsor_affiliate(rec, is_capable, sponsor_source)
         analysis_unverified = "POSTING_ANALYSIS_UNVERIFIED" in rec["hard_disqualifiers"]
         if analysis_unverified:
             item = dict(lead)

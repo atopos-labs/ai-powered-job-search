@@ -1534,6 +1534,34 @@ def load_uk_sponsors(evidence_dir: Path) -> tuple[set[str], str | None]:
     return sponsors, "https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers"
 
 
+def flag_uk_sponsor_affiliate(record: dict[str, Any], sponsor_lookup: Callable[[str], bool], sponsor_source: str | None) -> bool:
+    """Annotate verified group-level evidence while preserving the role's eligibility verdict."""
+    sponsorship = record["sponsorship"]
+    url = urllib.parse.urlsplit(record.get("exact_apply_url") or "")
+    if (
+        record.get("country_code") != "UK" or normalize_entity_name(record.get("company")) != "meta"
+        or url.scheme != "https" or url.hostname not in {"metacareers.com", "www.metacareers.com"}
+        or normalize_entity_name(record.get("legal_employer_name")) not in {"", "meta"}
+        or sponsorship.get("status") != "UNKNOWN" or not sponsor_source
+        or {
+            "EXPLICIT_NO_SPONSORSHIP", "EXISTING_WORK_RIGHTS_REQUIRED", "SPONSORSHIP_OR_OFFSHORE_HIRING_DENIED",
+        }.intersection(record.get("hard_disqualifiers") or [])
+        or not sponsor_lookup("Facebook UK") or sponsorship.get("sponsor_affiliate")
+    ):
+        return False
+
+    sponsorship["sponsor_affiliate"] = {
+        "licence_holder": "Facebook UK",
+        "relationship_url": "https://find-and-update.company-information.service.gov.uk/company/06331310/persons-with-significant-control",
+    }
+    sponsorship["evidence"].append(evidence(
+        "official_sponsor_register", sponsor_source, iso_now(),
+        "Facebook UK, a Meta group company, is listed for Skilled Worker sponsorship. Confirm which entity employs this role.",
+        evidence_type="employer_capability",
+    ))
+    return True
+
+
 def load_registry(path: Path) -> dict[str, Any]:
     if path.exists():
         registry = read_json(path)
