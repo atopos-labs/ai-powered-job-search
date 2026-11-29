@@ -627,6 +627,16 @@ class ChromeExtensionService:
             "updated_at": operation.get("updated_at"),
         }
         job_id = operation.get("job_id")
+        if job_id and operation.get("state") == "LAUNCHED":
+            if self.autofill.has_submitted_application(job_id):
+                response["available_action"] = "track"
+                response["message"] = "This job already has a submitted application."
+            elif self.autofill.has_live_launch(job_id):
+                response["available_action"] = "check"
+                response["message"] = "Close the agent’s terminal before filling this job again."
+            else:
+                response["available_action"] = "refill"
+                response["message"] = "Review the job and confirm to fill it again."
         if job_id and pairing.get("app_origin"):
             from urllib.parse import urlencode
             response["pipeline_url"] = f"{pairing['app_origin']}/?" + urlencode({"view": "jobs", "job_id": str(job_id)})

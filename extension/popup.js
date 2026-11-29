@@ -219,6 +219,7 @@ async function readDetails(capturedText = undefined) {
 }
 
 function showDetails(result) {
+  currentOperation = null;
   previewResult = result;
   $('company').value = result.company || '';
   $('title').value = result.title || tab.title || '';
@@ -249,6 +250,7 @@ function updateReviewSummary() {
 
 function updatePrepareEnabled() {
   const busy = readingJob || operationInProgress || savingApplied || checkingStatus;
+  const alreadyApplied = appliedSaved || currentOperation?.available_action === 'track';
   const complete = $('company').value.trim() && $('title').value.trim() && $('description').value.trim();
   const settingUp = Boolean(previewResult && !$('details-section').hidden);
   $('review-incomplete').hidden = !settingUp || Boolean(complete && (previewResult.apply_url || appliedReview));
@@ -257,8 +259,8 @@ function updatePrepareEnabled() {
     : 'Add the company, role title, and job description to continue.';
   $('resume-option').hidden = !settingUp || appliedReview || !context?.resume_available || !context?.resume_confirmation_ref;
   $('applied-controls').classList.toggle('confirming', appliedReview);
-  $('applied-controls').classList.toggle('saved', appliedSaved);
-  $('applied-help').hidden = appliedSaved;
+  $('applied-controls').classList.toggle('saved', alreadyApplied);
+  $('applied-help').hidden = alreadyApplied;
   $('applied-help').textContent = appliedReview ? 'Save this only after you’ve submitted it.' : 'Already submitted on the employer’s site?';
   $('read-details').setAttribute('aria-busy', String(readingJob));
   $('mark-applied').setAttribute('aria-busy', String(savingApplied));
@@ -266,8 +268,8 @@ function updatePrepareEnabled() {
   const launchFinished = currentOperation?.state === 'LAUNCHED' || currentOperation?.available_action === 'track';
   $('read-details').hidden = Boolean(previewResult) || operationInProgress || retryAvailable || appliedSaved || launchFinished;
   $('prepare-button').hidden = retryAvailable || operationInProgress || appliedReview || appliedSaved || launchFinished;
-  $('mark-applied').disabled = busy || appliedSaved || Boolean(appliedReview && !complete);
-  $('mark-applied').textContent = savingApplied ? 'Saving…' : appliedSaved ? 'Applied ✓' : appliedReview ? 'Confirm & mark as applied' : 'Mark as applied';
+  $('mark-applied').disabled = busy || alreadyApplied || Boolean(appliedReview && !complete);
+  $('mark-applied').textContent = savingApplied ? 'Saving…' : alreadyApplied ? 'Applied ✓' : appliedReview ? 'Confirm & mark as applied' : 'Mark as applied';
   $('mark-applied').className = `button ${appliedReview ? 'primary' : 'secondary'}`;
   $('capture-details').disabled = busy;
   $('retry-button').disabled = busy || Boolean(previewResult && !complete);
@@ -275,6 +277,8 @@ function updatePrepareEnabled() {
   $('disconnect-button').disabled = busy;
   $('confirm-no-agent').disabled = resolvingLaunch;
   $('resolve-button').disabled = resolvingLaunch || !$('confirm-no-agent').checked;
+  const canCheckAgent = currentOperation?.state === 'LAUNCHED' && currentOperation.available_action === 'check';
+  $('check-status').hidden = alreadyApplied || (!pendingStatus && !canCheckAgent);
   $('check-status').disabled = checkingStatus;
   $('check-status').setAttribute('aria-busy', String(checkingStatus));
   for (const id of ['market', 'engine', 'browser-mode', 'attach-resume', 'company', 'title', 'location', 'requisition-id', 'description']) {
@@ -317,7 +321,8 @@ function drawOperation(operation) {
   const mustReviewAgain = operation.available_action === 'review' || operation.state === 'INTERRUPTED'
     || operation.error_code === 'launch_resolved';
   if (mustReviewAgain) clearReview();
-  retryAvailable = mustReviewAgain || (operation.state === 'FAILED' && operation.available_action === 'retry');
+  const canRefill = operation.available_action === 'refill';
+  retryAvailable = canRefill || mustReviewAgain || (operation.state === 'FAILED' && operation.available_action === 'retry');
   if (retryAvailable && operation.engine) {
     $('engine').value = operation.engine;
     if (operation.browser_mode) $('browser-mode').value = operation.browser_mode;
@@ -330,8 +335,8 @@ function drawOperation(operation) {
     STARTING: 'Starting agent', LAUNCHED: 'Agent launched', FAILED: 'Could not prepare',
     INTERRUPTED: 'Backend restarted', OUTCOME_UNKNOWN: 'Check launch status',
   };
-  $('operation-heading').textContent = states[operation.state] || 'Preparation status';
-  $('operation-message').textContent = operation.state === 'LAUNCHED'
+  $('operation-heading').textContent = canRefill ? 'Agent closed' : states[operation.state] || 'Preparation status';
+  $('operation-message').textContent = operation.state === 'LAUNCHED' && !operation.available_action
     ? 'Follow the agent’s instructions, then check your answers on the employer’s site.'
     : operation.message || '';
   const hideReview = operationInProgress || operation.state === 'LAUNCHED' || operation.available_action === 'track';
@@ -348,7 +353,7 @@ function drawOperation(operation) {
   warnings.hidden = !(operation.warnings || []).length;
   setLocalLink('pipeline-link', operation.pipeline_url);
   $('retry-button').hidden = !retryAvailable;
-  $('retry-button').textContent = previewResult ? 'Confirm & retry' : 'Review job again';
+  $('retry-button').textContent = canRefill ? 'Fill again' : previewResult ? 'Confirm & retry' : 'Review job again';
   const canResolve = operation.state === 'OUTCOME_UNKNOWN';
   $('resolve-confirmation').hidden = !canResolve;
   $('resolve-button').hidden = !canResolve;
@@ -394,7 +399,6 @@ async function refreshOperation(operationId, clientRequestId) {
     }
   } finally {
     checkingStatus = false;
-    $('check-status').hidden = !pendingStatus;
     updatePrepareEnabled();
   }
 }
@@ -558,6 +562,10 @@ $('mark-applied').addEventListener('click', async () => {
 
 $('prepare-button').addEventListener('click', startPreparation);
 $('retry-button').addEventListener('click', async () => {
+  if (currentOperation?.available_action === 'refill') {
+    await readJob();
+    return;
+  }
   $('retry-button').hidden = true;
   if (!previewResult) {
     retryAvailable = false;
@@ -569,6 +577,7 @@ $('retry-button').addEventListener('click', async () => {
 });
 $('check-status').addEventListener('click', () => {
   if (pendingStatus) void refreshOperation(pendingStatus.operationId, pendingStatus.clientRequestId);
+  else if (currentOperation) void refreshOperation(currentOperation.operation_id, currentOperation.client_request_id);
 });
 $('confirm-no-agent').addEventListener('change', updatePrepareEnabled);
 $('resolve-button').addEventListener('click', async () => {
@@ -601,13 +610,13 @@ function clearReview() {
 $('cancel-review').addEventListener('click', () => {
   clearReview();
   feedback();
-  if (retryAvailable) $('retry-button').textContent = 'Review job again';
+  if (retryAvailable && currentOperation?.available_action !== 'refill') $('retry-button').textContent = 'Review job again';
   updatePrepareEnabled();
   $(retryAvailable ? 'retry-button' : 'read-details').focus();
 });
 $('market').addEventListener('change', () => {
   clearReview();
-  if (retryAvailable) $('retry-button').textContent = 'Review job again';
+  if (retryAvailable && currentOperation?.available_action !== 'refill') $('retry-button').textContent = 'Review job again';
   updatePrepareEnabled();
   void chrome.storage.local.set({ market: $('market').value }).catch((error) => feedback(error.message, 'error'));
 });

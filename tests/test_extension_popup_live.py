@@ -30,8 +30,10 @@ if (params.has('stale-codex')) Object.assign(fixture.stored, {engine: 'codex'});
 if (params.has('other-job')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: 'https://jobs.example.test/other'});
 if (params.has('unknown')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: fixtureTab.url});
 if (params.has('status-offline')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: fixtureTab.url});
+if (params.has('refill-reopened')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: fixtureTab.url});
 fixture.failStatus = params.has('status-offline');
 fixture.failContext = params.has('offline');
+fixture.agentRunning = params.has('refill');
 globalThis.chrome = {
   scripting: {executeScript: async ({func}) => {
     const posting = document.createElement('main');
@@ -102,6 +104,10 @@ globalThis.chrome = {
       operation_id: 'fixture-operation', state: 'LAUNCHED', warnings: [],
       pipeline_url: 'http://localhost:5173/?job_id=fixture', message: 'Long technical launch instructions',
     };
+    if (message.type === 'status' && (params.has('refill') || params.has('refill-reopened'))) {
+      result.available_action = params.has('submitted') ? 'track' : fixture.agentRunning ? 'check' : 'refill';
+      result.message = fixture.agentRunning ? 'Close the agent’s terminal before filling this job again.' : '';
+    }
     if (message.type === 'status' && params.has('unknown')) result = {
       operation_id: 'fixture-operation', state: 'OUTCOME_UNKNOWN', warnings: [], message: 'Check for an existing agent first.',
     };
@@ -244,6 +250,20 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         read_job()
         evaluate("document.querySelector('#prepare-button').click();")
         check("fixture.messages.some(m => m.type === 'start' && m.body.engine === 'opencode' && m.body.browser_mode === 'current_tab' && m.body.chrome_tab_id === fixtureTab.id)")
+        open_popup('?opencode=1&refill=1')
+        read_job()
+        evaluate("document.querySelector('#attach-resume').click(); document.querySelector('#prepare-button').click();")
+        check("!document.querySelector('#check-status').hidden && document.querySelector('#retry-button').hidden")
+        evaluate("fixture.agentRunning = false; document.querySelector('#check-status').click();")
+        check("document.querySelector('#check-status').hidden && !document.querySelector('#retry-button').hidden && document.querySelector('#retry-button').textContent === 'Fill again'")
+        evaluate("document.querySelector('#retry-button').click();")
+        check("!document.querySelector('#details-section').hidden && !document.querySelector('#prepare-button').hidden && !document.querySelector('#prepare-button').disabled && !document.querySelector('#attach-resume').checked && fixture.messages.filter(m => m.type === 'start').length === 1")
+        evaluate("document.querySelector('#prepare-button').click();")
+        check("fixture.messages.filter(m => m.type === 'start').length === 2 && new Set(fixture.messages.filter(m => m.type === 'start').map(m => m.body.client_request_id)).size === 2 && fixture.messages.filter(m => m.type === 'start')[1].body.attach_resume_confirmed === false")
+        open_popup('?refill-reopened=1')
+        check("!document.querySelector('#retry-button').hidden && document.querySelector('#retry-button').textContent === 'Fill again'")
+        open_popup('?refill-reopened=1&submitted=1')
+        check("document.querySelector('#retry-button').hidden && document.querySelector('#mark-applied').disabled && !document.querySelector('#pipeline-link').hidden")
         open_popup('?other-job=1')
         check("!fixture.messages.some(m=>m.type==='status') && !document.querySelector('#read-details').disabled")
         open_popup('?status-offline=1')

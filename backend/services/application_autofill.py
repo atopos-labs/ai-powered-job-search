@@ -1267,12 +1267,15 @@ You may open the application from the exact URL and use clearly labeled Next/Con
         apply_url = job.get("exact_apply_url")
         country_code = str(job.get("country_code") or "").upper()
 
-        checkpoint = self._read_checkpoint_for(str(job.get("job_id") or ""))
-        status = str((checkpoint or {}).get("status") or job.get("application_status") or "").upper()
-        if status in {"SUBMITTED", "APPLIED", "APPROVED", "INTERVIEWING", "INTERVIEW", "SCREEN", "OFFER"}:
+        if self.has_submitted_application(str(job.get("job_id") or ""), job.get("application_status")):
             raise ApplicationAutofillError(409, "already_applied", "This role is already submitted or in an active application stage.", str(apply_url))
 
         return str(apply_url), country_code, []
+
+    def has_submitted_application(self, job_id: str, application_status: str | None = None) -> bool:
+        checkpoint = self._read_checkpoint_for(job_id)
+        status = str((checkpoint or {}).get("status") or application_status or "").upper()
+        return status in {"SUBMITTED", "APPLIED", "APPROVED", "INTERVIEWING", "INTERVIEW", "SCREEN", "OFFER"}
 
     def _read_checkpoint_for(self, job_id: str) -> dict[str, Any] | None:
         if self.checkpoint_reader:

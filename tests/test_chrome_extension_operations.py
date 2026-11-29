@@ -20,9 +20,13 @@ class FakeTask:
 class FakeAutofill:
     def __init__(self):
         self.live_jobs = set()
+        self.submitted_jobs = set()
 
     def has_live_launch(self, job_id):
         return job_id in self.live_jobs
+
+    def has_submitted_application(self, job_id):
+        return job_id in self.submitted_jobs
 
     @staticmethod
     def _resolve_engine(engine):
@@ -97,9 +101,17 @@ def test_launched_current_tab_stays_reserved_while_agent_process_is_live(tmp_pat
         operation["operation_id"], state="LAUNCHED", job_id="fixture-job",
     )
     autofill.live_jobs.add("fixture-job")
+    pairing = {"pairing_id": "pairing-a"}
+    operation_id = operation["operation_id"]
+    assert service.operation_response(operation_id, pairing)["available_action"] == "check"
 
     with pytest.raises(ValueError, match="owned by a running agent"):
         accept_without_running_task(service, "pairing-a", request(engine="opencode"))
+
+    autofill.live_jobs.clear()
+    assert service.operation_response(operation_id, pairing)["available_action"] == "refill"
+    autofill.submitted_jobs.add("fixture-job")
+    assert service.operation_response(operation_id, pairing)["available_action"] == "track"
 
 
 def test_operation_reports_resolved_default_engine(tmp_path):
@@ -207,6 +219,19 @@ def test_reviewed_request_imports_once_and_reaches_shared_launcher(tmp_path, mon
         assert repeated["operation_id"] == accepted["operation_id"]
         assert len(launches) == 1
         assert len(repository.registry()["records"]) == 1
+
+        assert result["available_action"] == "refill"
+        refill = payload.model_copy(update={"client_request_id": str(uuid.uuid4())})
+        accepted_refill, created = service.accept_operation("pairing-a", refill)
+        assert created
+        assert accepted_refill["operation_id"] != accepted["operation_id"]
+        await service._tasks[accepted_refill["operation_id"]]
+        refill_result = service.operation_response(accepted_refill["operation_id"], {"pairing_id": "pairing-a"})
+        assert refill_result["job_id"] == result["job_id"]
+        assert refill_result["state"] == "LAUNCHED"
+        assert refill_result["duplicate"] is True
+        assert len(repository.registry()["records"]) == 1
+        assert len(launches) == 2
 
     asyncio.run(scenario())
     _job, attach_resume, options = launches[0]

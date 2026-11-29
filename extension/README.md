@@ -28,6 +28,9 @@ form in the Chrome tab you already opened. In Chrome 144+, enable remote debuggi
 at `chrome://inspect/#remote-debugging` and approve the connection when Chrome prompts
 you. **New window** opens a separate Chrome session and is available for all agents.
 
+To fill the same saved job again, close its agent terminal and reopen Companion on
+the same page. Select **Fill again**, review the details, and confirm the new fill.
+
 An explicit metadata review permits drafting from an unverified imported role;
 it does not mark the posting verified or application-eligible. Preparation must
 stop before final submission, consent, legal attestations, login/MFA or CAPTCHA.
