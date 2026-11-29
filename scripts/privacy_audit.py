@@ -18,10 +18,10 @@ import sys
 REVIEWED_BINARIES = {
     "docs/demo.png": "bc1007a4ae9b6a862731fb806da6825a5e41f6b331aed354721f25850b343e53",
     "docs/search-progress.png": "4436d8a98976b0808af2b82b217435f0447431c678f82d63c6bcf3a710285c36",
-    "extension/icons/compass-16.png": "9c64ab3cf21324fb9b531a1b61054a9d3d55d03a333ef3e65517abd8aa871a3a",
-    "extension/icons/compass-32.png": "7fa5e1adbd4f0e56a382597505a12d9255f9f004641d0d2718a635a50ab46512",
-    "extension/icons/compass-48.png": "a1f1e2604f51676671ed0290a5db392ab0bd1e32c31167e658648aea010fa9ca",
-    "extension/icons/compass-128.png": "414b4153c1c80ba4c5eef8a98c0ca8056e054ec1952120e0f84d24501e0bb138",
+    "extension/icons/compass-16.png": "9d7185843368337ff288c4f98cafc0d885034b5f6f8f030f3c8607a63ce06b19",
+    "extension/icons/compass-32.png": "5923bf649632f93215958d62356760c93cc060191d0a22500eec81b03f5ba277",
+    "extension/icons/compass-48.png": "ed9f346e7f630b61a904683c96fe76e0be39c1bc47a523d2687c03e5457e06d7",
+    "extension/icons/compass-128.png": "0b6946ce9f9368fe3662fdb6aebded05f0e6f1a77bbf5c00857f016f4fd29dd6",
 }
 
 

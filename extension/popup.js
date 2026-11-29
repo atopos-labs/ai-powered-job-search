@@ -526,7 +526,6 @@ $('mark-applied').addEventListener('click', async () => {
     $('read-details').hidden = true;
     $('capture-details').hidden = true;
     $('retry-button').hidden = true;
-    $('pipeline-link').textContent = 'Open in My Jobs';
     setLocalLink('pipeline-link', result.pipeline_url);
     feedback(`${result.title} at ${result.company} ${result.already_applied ? 'was already marked as applied' : 'was saved as applied'}.${result.next_action_due_at ? ` Follow up on ${result.next_action_due_at}.` : ''}`, 'success');
   } catch (error) {

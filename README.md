@@ -12,10 +12,11 @@ No app account, billing or cloud storage. No automatic application submission.
 ## What changed
 
 This history covers the local-first app through **29 November 2026**. The
-version **0.6.0** applies to the optional Chrome extension.
+version **0.7.0** applies to the optional Chrome extension.
 
 | Date | Change | What you can do |
 | --- | --- | --- |
+| 29 Nov 2026 | Job Search Companion 0.7.0 | Use the redesigned Chrome popup to review a posting, prepare an application, and record a submission. [Installation and updates](#chrome-extension) |
 | 29 Nov 2026 | OpenCode and discovery reliability | Select OpenCode for any of the five AI tasks. OpenCode and Codex browse with Chrome DevTools. UK search shows OpenCode analysis progress and counts saved postings separately from eligible roles. [Provider choices](#discovery-preparation-and-privacy) |
 | 27 Nov 2026 | Job Search Prep 0.6.0 | Download the extension from Settings, review a posting in Chrome, opt in to resume attachment, and recover an interrupted preparation. [Installation and updates](#chrome-extension) |
 | 27 Nov 2026 | AI providers and models | Choose a provider separately for posting analysis, additional web discovery, saved link checks, repost matching, and application preparation. Pick one model per provider or enter a custom model ID. [Provider choices](#discovery-preparation-and-privacy) |
