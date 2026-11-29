@@ -67,7 +67,7 @@ def test_confirmation_updates_saved_role_and_retry_preserves_history_and_dates(t
     application = state["applications"][job_id]
     assert application["status"] == "SUBMITTED"
     assert application["next_action_due_at"] == (dt.date.today() + dt.timedelta(days=7)).isoformat()
-    assert application["notes"][-1]["text"] == "User marked applied from the Job Search Prep Chrome extension."
+    assert application["notes"][-1]["text"] == "User marked applied from the Job Search Companion Chrome extension."
     assert state["funnel_metrics"]["submitted"] == 1
     assert next(iter(tracker.repository.registry()["records"].values()))["application_status"] == "APPLIED"
     assert save(tracker).json()["already_applied"] is True

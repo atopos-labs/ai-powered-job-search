@@ -257,7 +257,7 @@ not proof of an employer receiving an application without evidence.
 
 ## Chrome extension
 
-**Job Search Prep** lets you review a posting, prepare an application, and record
+**Job Search Companion** lets you review a posting, prepare an application, and record
 a submission from the employer's page. Start your personal workspace with
 `Start.bat` and keep it running while using the extension.
 

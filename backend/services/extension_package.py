@@ -30,7 +30,7 @@ MANIFEST_POLICY = {
     "background": {"service_worker": "service-worker.js"},
     "icons": ICONS,
     "action": {
-        "default_title": "Prepare application",
+        "default_title": "Job Search Companion",
         "default_popup": "popup.html",
         "default_icon": {size: ICONS[size] for size in ("16", "32")},
     },
@@ -92,4 +92,4 @@ def build_extension_zip(source: Path = EXTENSION_DIR) -> tuple[str, bytes]:
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, blob)
-    return f"job-search-prep-{version}.zip", output.getvalue()
+    return f"job-search-companion-{version}.zip", output.getvalue()

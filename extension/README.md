@@ -1,4 +1,4 @@
-# Job Search Prep
+# Job Search Companion
 
 Optional unpacked Chrome extension for reviewing a posting, starting application
 preparation and recording an application you submitted yourself.
@@ -8,7 +8,7 @@ preparation and recording an application you submitted yourself.
    you can keep.
 2. Open `chrome://extensions`, enable **Developer mode**, and select **Load unpacked**.
    Choose the extracted folder that contains `manifest.json`. Use Chrome's
-   Extensions menu to open or pin **Job Search Prep**.
+   Extensions menu to open or pin **Job Search Companion**.
 3. Generate a one-use pairing code in app Settings. Enter it in the extension
    and select **Connect**.
 4. On a posting, read the extracted company, role, location and description.
@@ -50,7 +50,7 @@ From the repository root, run:
 python -m scripts.package_extension
 ```
 
-The command writes `dist/job-search-prep-<version>.zip` and prints its SHA-256.
+The command writes `dist/job-search-companion-<version>.zip` and prints its SHA-256.
 It works offline with the Python standard library from a clean checkout. Both the
 app download and the command use the manifest version and package only the
 allowlisted runtime files. Developers can also load this `extension/` folder

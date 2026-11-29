@@ -515,7 +515,7 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
                     <Stack gap="sm">
                       <Button component="a" href="/api/extension/download" download size="xs" w="fit-content" variant="light" leftSection={<Download size={14} />}>Download extension ZIP</Button>
                       <Text size="sm" c="dimmed">Extract the ZIP. Open <code>chrome://extensions</code>, enable Developer mode, and choose Load unpacked. Select the folder containing <code>manifest.json</code>.</Text>
-                      <Text size="sm" c="dimmed">Open Job Search Prep from Chrome's Extensions menu and enter the pairing code below. Keep the local app running while you use the extension.</Text>
+                      <Text size="sm" c="dimmed">Open Job Search Companion from Chrome's Extensions menu and enter the pairing code below. Keep the local app running while you use the extension.</Text>
                       <Text size="sm" c="dimmed">Current Chrome tab mode uses Chrome DevTools MCP. In Chrome 144+, enable remote debugging at <code>chrome://inspect/#remote-debugging</code> and approve the agent connection. No companion extension or browser token is required.</Text>
                       {extensionPairingError && <Alert color="red" title="Extension pairing" icon={<AlertCircle size={16} />}>{extensionPairingError}</Alert>}
                       {extensionPairingCode ? (

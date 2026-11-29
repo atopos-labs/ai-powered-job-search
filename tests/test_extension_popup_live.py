@@ -114,6 +114,13 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
             name = self.path.split('?')[0].rsplit('/', 1)[-1]
             if name == 'fixture.js':
                 body, content_type = CHROME_STUB, 'text/javascript'
+            elif self.path == '/icons/compass-48.png':
+                image = (ROOT / 'extension' / 'icons' / 'compass-48.png').read_bytes()
+                self.send_response(200)
+                self.send_header('Content-Type', 'image/png')
+                self.end_headers()
+                self.wfile.write(image)
+                return
             elif name in {'popup.html', 'popup.js', 'popup.css'}:
                 body = (ROOT / 'extension' / name).read_text(encoding='utf-8')
                 content_type = {'html': 'text/html', 'js': 'text/javascript', 'css': 'text/css'}[name.rsplit('.', 1)[-1]]
@@ -271,7 +278,7 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         check("!document.querySelector('#connection-section').hidden && document.querySelector('#prepare-section').hidden && !document.querySelector('.disclosure').open")
         screenshot('popup-connect.png')
         evaluate("document.querySelector('#settings-link').click();")
-        check("fixture.openedTab.url === 'http://localhost:5173/?view=settings' && fixture.closed === true")
+        check("fixture.openedTab.url === 'http://127.0.0.1:8050/?view=settings' && fixture.closed === true")
         evaluate("document.querySelector('#pairing-code').value = '12345678'; document.querySelector('#pair-form').requestSubmit();")
         check("fixture.messages.some(m=>m.type==='pair') && !fixture.messages.some(m=>m.type==='saveApiBase') && !document.querySelector('#prepare-section').hidden")
 

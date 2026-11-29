@@ -2384,7 +2384,7 @@ def _require_chrome_extension_request(request: Request) -> None:
     ):
         raise HTTPException(status_code=403, detail={
             "code": "extension_identity_rejected",
-            "message": "Chrome extension identity was rejected. Reload Job Search Prep at chrome://extensions, then reopen its popup.",
+            "message": "Chrome extension identity was rejected. Reload Job Search Companion at chrome://extensions, then reopen its popup.",
         })
 
 
@@ -2515,7 +2515,7 @@ def mark_chrome_extension_applied(req: ChromeExtensionAppliedRequest, request: R
         try:
             update_job_status(job_id, UpdateStatusRequest(
                 application_status="applied", confirmed_submission=True,
-                notes="User marked applied from the Job Search Prep Chrome extension.",
+                notes="User marked applied from the Job Search Companion Chrome extension.",
             ), country)
         except HTTPException as exc:
             # A simultaneous click may have completed the same transition.

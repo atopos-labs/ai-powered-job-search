@@ -24,7 +24,8 @@ def test_package_is_repeatable_and_excludes_local_files(tmp_path):
         assert archive.testzip() is None
         assert archive.namelist() == sorted(RUNTIME_FILES)
         manifest = json.loads(archive.read("manifest.json"))
-        assert name == f"job-search-prep-{manifest['version']}.zip"
+        assert name == f"job-search-companion-{manifest['version']}.zip"
+        assert manifest["name"] == manifest["action"]["default_title"] == "Job Search Companion"
         assert {manifest["background"]["service_worker"], manifest["action"]["default_popup"],
                 *manifest["icons"].values()}.issubset(archive.namelist())
 

@@ -1,6 +1,5 @@
 const $ = (id) => document.getElementById(id);
 const DEFAULT_API_BASE = 'http://127.0.0.1:8050';
-const DEFAULT_APP_ORIGIN = 'http://localhost:5173';
 const ACTIVE_STATES = new Set(['ACCEPTED', 'RESOLVING', 'IMPORTING', 'STARTING']);
 const MARKETS = [
   ['UK', 'United Kingdom'], ['CA', 'Canada'], ['DE', 'Germany'], ['NL', 'Netherlands'],
@@ -87,7 +86,8 @@ function setConnection(label, state) {
 
 async function loadPopup() {
   const saved = await chrome.storage.local.get(['apiBase', 'token', 'pipelineOrigin', 'lastClientRequestId', 'lastOperationId', 'lastSourceUrl', 'market', 'browserMode', 'chromeProfileKey']);
-  $('api-base').value = saved.apiBase || DEFAULT_API_BASE;
+  const appAddress = saved.apiBase || DEFAULT_API_BASE;
+  $('api-base').value = appAddress;
   chromeProfileKey = saved.chromeProfileKey || crypto.randomUUID();
   if (!saved.chromeProfileKey) await chrome.storage.local.set({ chromeProfileKey });
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -97,7 +97,7 @@ async function loadPopup() {
     $('page-title').textContent = tab.title || 'Current job posting';
     try { $('page-host').textContent = new URL(tab.url || '').hostname; } catch { $('page-host').textContent = ''; }
   }
-  setLocalLink('settings-link', `${saved.pipelineOrigin || DEFAULT_APP_ORIGIN}/?view=settings`);
+  setLocalLink('settings-link', `${saved.pipelineOrigin || appAddress}/?view=settings`);
   if (!saved.token) {
     showConnection('Not paired', 'Generate a pairing code in Job Search Settings.', false, true);
     return;
