@@ -17,6 +17,7 @@ except ImportError:
     from cli_support import run_cli, cli_error, Seniority
 
 import json
+import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -180,7 +181,7 @@ def _job_location_value(value: Any, job_location_type: Any = None) -> str | None
             continue
         address = location.get("address") if isinstance(location.get("address"), dict) else location
         parts = [address.get(key) for key in ("addressLocality", "addressRegion", "addressCountry") if address.get(key)]
-        label = ", ".join(str(part).strip() for part in parts if str(part).strip())
+        label = ", ".join(dict.fromkeys(str(part).strip() for part in parts if str(part).strip()))
         if label and label not in labels:
             labels.append(label)
     if "TELECOMMUTE" in str(job_location_type or "").upper():
@@ -207,6 +208,66 @@ def _posting_page_verdicts(url: str, final_url: str, plain: str) -> tuple[str | 
         return state, None
 
 
+def _parse_job_page(page: str) -> _JobPageParser:
+    parser = _JobPageParser()
+    try:
+        parser.feed(page[:2_000_000])
+        parser.close()
+    except Exception:
+        pass
+    return parser
+
+
+def _structured_job_metadata(
+    parser: _JobPageParser, requisition_id: str | None, *, expected_id: str | None = None,
+) -> dict[str, Any] | None:
+    for block in parser.jsonld:
+        try:
+            postings = _job_postings_from_jsonld(json.loads(block))
+        except (json.JSONDecodeError, TypeError):
+            continue
+        for posting in postings:
+            identifier = posting.get("identifier")
+            if isinstance(identifier, dict):
+                identifier = identifier.get("value") or identifier.get("name")
+            if expected_id and str(identifier or "").strip().casefold() != expected_id.casefold():
+                continue
+            organization = posting.get("hiringOrganization")
+            company = str(organization.get("name") or "").strip() if isinstance(organization, dict) else ""
+            return {
+                "title": str(posting.get("title") or "").strip() or None,
+                "description": strip_html(str(posting.get("description") or "")) or None,
+                "company": company or None,
+                "location": _job_location_value(posting.get("jobLocation"), posting.get("jobLocationType")),
+                "requisition_id": str(identifier or requisition_id or "").strip() or None,
+                "company_inferred": not company,
+                "metadata_source": "jobposting_jsonld",
+                "error": None,
+            }
+    return None
+
+
+def _ashby_posting_page(url: str, board: str, job_id: str) -> str | None:
+    if (urlsplit(url).hostname or "").lower().rstrip(".") != "jobs.ashbyhq.com":
+        return None
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]*", board, re.I | re.ASCII):
+        return None
+    if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", job_id, re.I):
+        return None
+    return f"https://jobs.ashbyhq.com/{board}/{job_id}"
+
+
+def _ashby_posting_metadata(posting_url: str, job_id: str) -> dict[str, Any] | None:
+    body, final_url, error = fetch_url(posting_url, accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
+    if error or not body or (final_url or posting_url).rstrip("/") != posting_url:
+        return None
+    parser = _parse_job_page(body.decode("utf-8", errors="replace"))
+    metadata = _structured_job_metadata(parser, job_id, expected_id=job_id)
+    if metadata and metadata["title"] and metadata["description"]:
+        return metadata
+    return None
+
+
 def general_job_metadata(url: str, requisition_id: str | None = None) -> dict[str, Any]:
 
     body, final_url, error = fetch_url(url, accept="text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
@@ -227,34 +288,10 @@ def general_job_metadata(url: str, requisition_id: str | None = None) -> dict[st
         result["error"] = "GENERIC_REDIRECT"
         return result
 
-    parser = _JobPageParser()
-    try:
-        parser.feed(page[:2_000_000])
-        parser.close()
-    except Exception:
-        pass
-    postings: list[dict[str, Any]] = []
-    for block in parser.jsonld:
-        try:
-            postings.extend(_job_postings_from_jsonld(json.loads(block)))
-        except (json.JSONDecodeError, TypeError):
-            continue
-    if postings:
-        posting = postings[0]
-        organization = posting.get("hiringOrganization") if isinstance(posting.get("hiringOrganization"), dict) else {}
-        identifier = posting.get("identifier")
-        if isinstance(identifier, dict):
-            identifier = identifier.get("value") or identifier.get("name")
-        result.update(
-            title=str(posting.get("title") or "").strip() or None,
-            description=strip_html(str(posting.get("description") or "")) or None,
-            company=str(organization.get("name") or "").strip() or None,
-            location=_job_location_value(posting.get("jobLocation"), posting.get("jobLocationType")),
-            requisition_id=str(identifier or requisition_id or "").strip() or None,
-            company_inferred=not bool(organization.get("name")),
-            metadata_source="jobposting_jsonld",
-            error=None,
-        )
+    parser = _parse_job_page(page)
+    structured = _structured_job_metadata(parser, requisition_id)
+    if structured:
+        result.update(structured)
     else:
         content = parser.main_text or parser.page_text
         result.update(
@@ -514,8 +551,18 @@ def fetch_job_metadata(record: dict[str, Any]) -> dict[str, Any]:
                 result["error"] = "UNSUPPORTED_ASHBY_URL"
                 return result
             board, job_id = segments[0], segments[1]
+            posting_url = _ashby_posting_page(url, board, job_id)
+            is_application = len(segments) == 3 and segments[2] == "application" and posting_url is not None
+            inferred_company = board.replace("-", " ").title()
+            if posting_url:
+                result["company"] = inferred_company
+            if is_application and (metadata := _ashby_posting_metadata(posting_url, job_id)):
+                return {**result, **metadata, "company": metadata["company"] or inferred_company}
             data, _, error = fetch_json(f"https://api.ashbyhq.com/posting-api/job-board/{board}")
             if error:
+                if error == "RESPONSE_TOO_LARGE" and posting_url and len(segments) == 2:
+                    if metadata := _ashby_posting_metadata(posting_url, job_id):
+                        return {**result, **metadata, "company": metadata["company"] or inferred_company}
                 result["error"] = error
                 return result
             job = next((item for item in data.get("jobs", []) if str(item.get("id", "")).lower() == job_id.lower()), None)
@@ -525,9 +572,9 @@ def fetch_job_metadata(record: dict[str, Any]) -> dict[str, Any]:
             company_name = text(job.get("organizationName") or job.get("companyName"))
             result.update(
                 title=text(job.get("title")), description=strip_html(job.get("descriptionPlain") or job.get("descriptionHtml") or "") or None,
-                company=company_name or board.replace("-", " ").title(), company_inferred=company_name is None,
+                company=company_name or inferred_company, company_inferred=company_name is None,
                 location=location_text(job.get("location")), requisition_id=text(job.get("id") or job_id),
-                final_url=job.get("jobUrl") or url, metadata_source="ashby_job_board_api",
+                final_url=url if is_application else job.get("jobUrl") or url, metadata_source="ashby_job_board_api",
             )
             return result
 

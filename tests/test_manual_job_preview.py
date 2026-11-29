@@ -118,6 +118,17 @@ class ManualJobPreviewTests(IsolatedTestCase):
         self.assertFalse(preview["extracted"])
         self.assertEqual(preview["extraction_error"], "HTTP_403")
 
+    def test_ashby_form_segment_is_not_shown_as_the_role_title(self):
+        url = "https://jobs.ashbyhq.com/acme/12345678-1234-1234-1234-123456789012/application"
+        self.service.fetch_job_metadata = Mock(return_value={
+            "company": "Acme", "company_inferred": True, "error": "RESPONSE_TOO_LARGE",
+        })
+        preview = self.service.preview_link("NL", url)
+        self.assertEqual(preview["title"], "")
+        self.assertEqual(preview["company"], "Acme")
+        self.assertEqual(preview["extraction_status"], "failed")
+        self.assertIn("verify the role details manually", preview["extraction_message"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -202,6 +202,8 @@ class ManualJobImportService:
             else:
                 company = path_segments[0]
         path_title = (path_segments[-1] if path_segments else "").replace("-", " ").replace("_", " ").strip()
+        if host.lower().rstrip(".") == "jobs.ashbyhq.com" and len(path_segments) >= 2:
+            path_title = ""
         extracted_fields = []
         if company_value and not company_inferred:
             extracted_fields.append("company")
@@ -220,19 +222,23 @@ class ManualJobImportService:
         )
         company_provenance = "company was inferred from the URL" if company_inferred else "company was read from the ATS posting"
         location_provenance = f" Location: {location}." if location else " Location is unknown."
+        review_fallback = (
+            "The displayed title is inferred from the URL; enter and verify the role details manually."
+            if path_title else "Enter and verify the role details manually."
+        )
         extraction_message = (
             f"Title and description were read from the posting; {company_provenance}.{location_provenance}"
             if extraction_status == "complete"
             else f"Read {', '.join(extracted_fields)} from the posting; review missing fields manually. {company_provenance}.{location_provenance}"
             if extraction_status == "partial"
-            else "No job title or description was extracted. The displayed title is inferred from the URL; enter and verify the role details manually."
+            else f"No job title or description was extracted. {review_fallback}"
         )
         if error and extraction_status == "failed":
             error_text = str(error)
             if any(marker in error_text.upper() for marker in ("CAPTCHA", "LOGIN_REQUIRED", "AUTH_REQUIRED", "SIGN_IN")):
                 extraction_message = "This posting requires a sign-in or CAPTCHA check. Open it in your browser and enter the details manually; automated reading will not bypass the check."
             else:
-                extraction_message = f"The posting reader could not retrieve job details ({error_text}). The displayed title is inferred from the URL."
+                extraction_message = f"The posting reader could not retrieve job details ({error_text}). {review_fallback}"
         preview = {
             "original_apply_url": apply_url,
             "apply_url": final_url or apply_url,

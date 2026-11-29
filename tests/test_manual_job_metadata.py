@@ -1,8 +1,27 @@
+import json
 import unittest
 from unittest.mock import patch
 
 import backend.main  # Establishes the supported pipeline import path before CLI modules load.
 from audit_job_urls import fetch_job_metadata
+
+
+ASHBY_JOB_ID = "12345678-1234-1234-1234-123456789012"
+ASHBY_POSTING_URL = f"https://jobs.ashbyhq.com/acme/{ASHBY_JOB_ID}"
+
+
+def ashby_posting_html(job_id: str) -> bytes:
+    schema = {
+        "@type": "JobPosting",
+        "identifier": {"value": job_id},
+        "title": "Staff Engineer",
+        "description": "<p>Build distributed systems.</p>",
+        "hiringOrganization": {"name": "Acme Systems"},
+        "jobLocation": {"address": {
+            "addressLocality": "Amsterdam", "addressRegion": "Netherlands", "addressCountry": "Netherlands",
+        }},
+    }
+    return f'<script type="application/ld+json">{json.dumps(schema)}</script>'.encode()
 
 
 class ManualJobMetadataTests(unittest.TestCase):
@@ -62,6 +81,52 @@ class ManualJobMetadataTests(unittest.TestCase):
         self.assertEqual(result["company"], "Acme")
         self.assertEqual(result["location"], "Dublin, Ireland")
         self.assertEqual(result["requisition_id"], job_id)
+
+    @patch("audit_job_urls.fetch_json")
+    @patch("audit_job_urls.fetch_url")
+    def test_ashby_application_reads_exact_posting_and_keeps_original_link(self, fetch_url, fetch_json):
+        fetch_url.return_value = (ashby_posting_html(ASHBY_JOB_ID), ASHBY_POSTING_URL, None)
+        application_url = ASHBY_POSTING_URL + "/application?utm_source=fixture"
+        result = fetch_job_metadata({"exact_apply_url": application_url})
+        self.assertEqual(result["title"], "Staff Engineer")
+        self.assertEqual(result["company"], "Acme Systems")
+        self.assertEqual(result["location"], "Amsterdam, Netherlands")
+        self.assertEqual(result["requisition_id"], ASHBY_JOB_ID)
+        self.assertEqual(result["description"], "Build distributed systems.")
+        self.assertEqual(result["final_url"], application_url)
+        self.assertIsNone(result["error"])
+        self.assertFalse(result["company_inferred"])
+        self.assertEqual(fetch_url.call_args.args[0], ASHBY_POSTING_URL)
+        fetch_json.assert_not_called()
+
+    @patch("audit_job_urls.fetch_json", return_value=(None, None, "RESPONSE_TOO_LARGE"))
+    @patch("audit_job_urls.fetch_url")
+    def test_ashby_posting_uses_exact_page_when_the_board_is_oversized(self, fetch_url, fetch_json):
+        fetch_url.return_value = (ashby_posting_html(ASHBY_JOB_ID), ASHBY_POSTING_URL, None)
+        result = fetch_job_metadata({"exact_apply_url": ASHBY_POSTING_URL})
+        self.assertEqual(result["metadata_source"], "jobposting_jsonld")
+        self.assertEqual(result["title"], "Staff Engineer")
+        self.assertEqual(result["final_url"], ASHBY_POSTING_URL)
+        self.assertIsNone(result["error"])
+        fetch_json.assert_called_once()
+        fetch_url.assert_called_once()
+
+    @patch("audit_job_urls.fetch_json")
+    @patch("audit_job_urls.fetch_url")
+    def test_ashby_rejects_structured_details_for_a_different_requisition(self, fetch_url, fetch_json):
+        fetch_url.return_value = (
+            ashby_posting_html("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), ASHBY_POSTING_URL, None,
+        )
+        fetch_json.return_value = ({"jobs": [{
+            "id": ASHBY_JOB_ID, "title": "Board title", "descriptionPlain": "Board job description.",
+            "jobUrl": ASHBY_POSTING_URL,
+        }]}, None, None)
+        application_url = ASHBY_POSTING_URL + "/application"
+        result = fetch_job_metadata({"exact_apply_url": application_url})
+        self.assertEqual(result["title"], "Board title")
+        self.assertEqual(result["metadata_source"], "ashby_job_board_api")
+        self.assertEqual(result["final_url"], application_url)
+        fetch_json.assert_called_once()
 
 
 if __name__ == "__main__":
