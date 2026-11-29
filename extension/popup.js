@@ -120,7 +120,7 @@ async function loadPopup() {
     }
   }
   if (!saved.token) {
-    showConnection('Not connected', 'Select Connect, then approve access in Job Search.', { canConnect: true });
+    showConnection('Not connected', 'Approve this browser in Job Search.', { canConnect: true });
     return;
   }
   try {

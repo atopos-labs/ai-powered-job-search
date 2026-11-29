@@ -299,6 +299,23 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         open_popup('?unsupported=1')
         check("!document.querySelector('#unsupported-section').hidden && document.querySelector('#prepare-section').hidden && !fixture.messages.some(m=>m.type==='preview')")
         screenshot('popup-unsupported.png')
+
+        tool('emulate', colorScheme='dark', viewport='150x600x2')
+        open_popup('?unpaired=1')
+        narrow_layout = evaluate("""
+            const box = selector => document.querySelector(selector).getBoundingClientRect();
+            const title = box('.brand h1');
+            const status = box('#connection-indicator');
+            const connect = box('#connect-button');
+            return document.body.clientWidth === 380
+                && box('main').width <= innerWidth
+                && title.right <= innerWidth
+                && status.top >= title.bottom
+                && status.right <= innerWidth
+                && connect.right <= innerWidth && connect.bottom < innerHeight;
+        """)
+        assert re.search(r"```json\s*true\s*```", narrow_layout), narrow_layout
+        screenshot('popup-narrow.png')
     finally:
         if client:
             client.close()
