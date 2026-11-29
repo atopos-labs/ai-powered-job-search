@@ -25,7 +25,7 @@ export default function ScoutView({
   return <div className="find-run-panel">
     <SearchActivity titleRef={activityTitle} progress={progress} isRunning={isRunning} status={runStatus}
       batch={completedBatch} onReview={onReview} onStop={onStop} canStop={canStop} stopRequest={stopRequest}
-      countryName={countryName} dryRun={dryRun} reconnecting={reconnecting} recovered={logs.some(line => line.startsWith('[RECOVERY]'))}
+      countryName={countryName} dryRun={dryRun} reconnecting={reconnecting}
       errorMessage={logs.findLast(line => line.startsWith('[ERROR]'))?.slice(7).trim()} />
     {(traceEvents.length > 0 || logs.length > 0) && <details className="find-diagnostics">
       <summary><Terminal size={16} aria-hidden="true" />Diagnostics and run logs<ChevronDown size={16} aria-hidden="true" /></summary>

@@ -1,7 +1,7 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@mantine/core';
-import { ArrowRight, Check, Minus, Square, X } from 'lucide-react';
-import SignalDiagram from './SignalDiagram';
+import { ArrowRight, Check, Minus, Pause, Play, Square, X } from 'lucide-react';
+import LiveSearchFlow from './LiveSearchFlow';
 import './search-activity.css';
 
 const STEPS = {
@@ -114,9 +114,10 @@ function SearchNumbers({ label, items, className }) {
 
 export default function SearchActivity({
   titleRef, progress, isRunning, status, batch, onReview, onStop, canStop, stopRequest,
-  errorMessage, countryName, levelLabel, recovered, dryRun, reconnecting,
+  errorMessage, countryName, levelLabel, dryRun, reconnecting,
 }) {
   const titleId = useId();
+  const [motionPaused, setMotionPaused] = useState(false);
   const overall = progress?.overall;
   const stats = batch?.metrics;
   const preview = stats?.preview;
@@ -166,10 +167,17 @@ export default function SearchActivity({
       <div className="search-activity-overview">
         {isRunning ? <>
           <div className="search-activity-instrument">
-            <span className="search-instrument-label">{activeStep ? `Step ${stages.indexOf(activeStep) + 1} of ${stages.length}` : 'Preparing search'}</span>
+            <div className="search-instrument-toolbar">
+              <span className="search-instrument-label">{activeStep ? `Step ${stages.indexOf(activeStep) + 1} of ${stages.length}` : 'Preparing search'}</span>
+              <button type="button" className="search-flow-toggle" disabled={stopping || reconnecting}
+                aria-label={motionPaused ? 'Resume flow animation' : 'Pause flow animation'}
+                title={motionPaused ? 'Resume flow animation' : 'Pause flow animation'}
+                onClick={() => setMotionPaused(value => !value)}>
+                {motionPaused ? <Play size={15} /> : <Pause size={15} />}
+              </button>
+            </div>
             <h3 aria-live="polite" aria-atomic="true"><span key={activeName} className="search-phase-name">{activeName}</span></h3>
-            {pct != null && <SignalDiagram position={.04 + .92 * pct / 100} className="search-live-signal"
-              paused={Boolean(stopping || reconnecting)} />}
+            <LiveSearchFlow percent={pct} stage={activeStep?.key} paused={motionPaused || stopping || reconnecting} />
             <div className="search-instrument-measure" data-determinate={pct != null}>
               <progress aria-label="Estimated overall search progress" max={100} value={pct} />
               {pct != null && <span className="search-instrument-percent" aria-hidden="true">{pct}%</span>}
@@ -184,7 +192,6 @@ export default function SearchActivity({
           </div>
           {stopping && <p role="status">Waiting for the search to stop.</p>}
           {reconnecting && <p role="status">Reconnecting to live updates. Counts show the last update received.</p>}
-          {recovered && !reconnecting && <p role="status">Reconnected to the running search.</p>}
           {stopRequest?.error && <p className="search-activity-error" role="alert">{stopRequest.error}. You can try stopping the search again.</p>}
         </> : <>
           {batch && <SearchNumbers className="search-result-numbers" label={isPreview ? 'Preview results' : 'Search results'} items={[

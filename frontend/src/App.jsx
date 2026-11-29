@@ -419,11 +419,21 @@ function Workspace() {
           setCurrentView('find');
           const eventSource = new EventSource(`/api/skills/stream/${encodeURIComponent(run.run_id)}`);
           eventSourceRef.current = eventSource;
+          let streamConnected = false;
+          let streamDisconnected = false;
           eventSource.onopen = () => {
+            if (eventSourceRef.current !== eventSource) return;
             setStreamReconnecting(false);
-            setSearchLogs(previous => previous.length ? previous : ['[RECOVERY] Reconnected to the running discovery; saved events are replaying.']);
+            if (!streamConnected) {
+              setSearchLogs(previous => [...previous, '[RECOVERY] Reconnected to the running discovery; saved events are replaying.'].slice(-500));
+            } else if (streamDisconnected) {
+              setSearchLogs(previous => [...previous, '[STREAM] Live updates reconnected; missed events are replaying.'].slice(-500));
+            }
+            streamConnected = true;
+            streamDisconnected = false;
           };
           eventSource.onmessage = (event) => {
+            if (eventSourceRef.current !== eventSource) return;
             try {
               const payload = JSON.parse(event.data);
               if (payload.progress && (payload.type === 'progress' || payload.type === 'done')) setSearchProgress(payload.progress);
@@ -436,6 +446,7 @@ function Workspace() {
                 const terminalStatus = String(payload.status || 'COMPLETED').toUpperCase();
                 setSearchRunStatus(terminalStatus);
                 setSearchIsRunning(false);
+                setStreamReconnecting(false);
                 setActiveRunId(null);
                 setSearchCompletedBatch(discoveryBatch({ ...payload, status: terminalStatus }, run));
                 eventSource.close();
@@ -446,7 +457,10 @@ function Workspace() {
             }
           };
           eventSource.onerror = () => {
+            if (eventSourceRef.current !== eventSource || streamDisconnected) return;
+            streamDisconnected = true;
             setStreamReconnecting(true);
+            setSearchLogs(previous => [...previous, '[STREAM] Live updates disconnected. Reconnecting; the run and Stop control remain active.'].slice(-500));
           };
         } else {
           setActiveRunId(null);
@@ -1067,6 +1081,7 @@ function Workspace() {
         eventSource.close();
         if (eventSourceRef.current === eventSource) eventSourceRef.current = null;
         setSearchIsRunning(false);
+        setStreamReconnecting(false);
         setActiveRunId(null);
         fetchCountries();
       };
