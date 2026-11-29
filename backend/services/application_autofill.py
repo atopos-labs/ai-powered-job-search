@@ -480,6 +480,43 @@ class ApplicationAutofillService:
             return self._pid_matches(ownership.get("backend_pid"), ownership.get("backend_created"))
         return False
 
+    def stop_owned_launch(self, job_id: str, terminal_pid: int | None, launched_at: str) -> None:
+        """Stop the agent belonging to this launch receipt, even after a backend restart."""
+        from job_pipeline import json_file_lock, read_json, write_json
+        with json_file_lock(self._launch_ownership_path):
+            try:
+                state = read_json(self._launch_ownership_path)
+            except FileNotFoundError:
+                state = {"jobs": {}}
+            entries = state.get("jobs", {})
+            owner = entries.get(job_id)
+            if (
+                not isinstance(owner, dict) or owner.get("state") != "running"
+                or not terminal_pid or owner.get("process_pid") != terminal_pid
+                or owner.get("created_at", "") > launched_at
+            ):
+                if self._pid_matches(terminal_pid):
+                    raise ApplicationAutofillError(409, "cancel_unverified", "Could not verify the agent process. Close its terminal and check launch status.")
+                return
+            if self._owned_process_is_live(owner):
+                created = owner.get("process_created")
+                if not created or self._pid_creation_identity(terminal_pid) != created:
+                    raise ApplicationAutofillError(409, "cancel_unverified", "Could not verify the agent process. Close its terminal and check launch status.")
+                try:
+                    subprocess.run(
+                        ["taskkill", "/F", "/T", "/PID", str(terminal_pid)],
+                        capture_output=True, check=False, timeout=5, **_hidden_subprocess_kwargs(),
+                    )
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+                if self._owned_process_is_live(owner):
+                    raise ApplicationAutofillError(503, "cancel_failed", "Could not stop the agent. Try Back again or close its terminal.")
+            process = self._autofill_processes.get(job_id)
+            if process is not None and process.pid == terminal_pid and process.poll() is not None:
+                self._autofill_processes.pop(job_id, None)
+            entries.pop(job_id)
+            write_json(self._launch_ownership_path, state)
+
     def _reserve_persistent_job(self, job_id: str, apply_url: str) -> str:
         from job_pipeline import json_file_lock, read_json, write_json
         owner_token = uuid.uuid4().hex

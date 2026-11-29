@@ -12,10 +12,11 @@ No app account, billing or cloud storage. No automatic application submission.
 ## What changed
 
 This history covers the local-first app through **29 November 2026**. The
-version **0.8.4** applies to the optional Chrome extension.
+version **0.8.5** applies to the optional Chrome extension.
 
 | Date | Change | What you can do |
 | --- | --- | --- |
+| 29 Nov 2026 | Job Search Companion 0.8.5 | Select **Back** in Companion to stop the fill and review the job again. [Installation and updates](#chrome-extension) |
 | 29 Nov 2026 | Job Search Companion 0.8.4 | Use **Fill again** to retry preparation for the same saved job after closing its agent. [Installation and updates](#chrome-extension) |
 | 29 Nov 2026 | Job Search Companion 0.8.3 | Select **This tab** with OpenCode to fill the application in the Chrome tab you already have open. [Installation and updates](#chrome-extension) |
 | 29 Nov 2026 | Job Search Companion 0.8.2 | Use the Newsprint palette in the Chrome popup in light or dark mode. [Installation and updates](#chrome-extension) |

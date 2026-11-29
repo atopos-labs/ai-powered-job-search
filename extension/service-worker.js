@@ -75,10 +75,13 @@ async function callApi(message) {
   if (message.type === 'resolveLaunch' && message.operationId) {
     paths.resolveLaunch = `/api/extension/operations/${encodeURIComponent(message.operationId)}/resolve-launch`;
   }
+  if (message.type === 'cancel' && message.operationId) {
+    paths.cancel = `/api/extension/operations/${encodeURIComponent(message.operationId)}/cancel`;
+  }
   const path = Object.hasOwn(paths, message.type) ? paths[message.type] : null;
   if (!path) throw new Error('Unsupported extension request.');
   const options = {
-    method: ['preview', 'start', 'resolveLaunch', 'appliedPreview', 'markApplied'].includes(message.type) ? 'POST' : 'GET',
+    method: ['preview', 'start', 'resolveLaunch', 'cancel', 'appliedPreview', 'markApplied'].includes(message.type) ? 'POST' : 'GET',
     headers: { Authorization: `Bearer ${stored.token}`, 'X-Mission-Control-Extension-Id': chrome.runtime.id },
     signal: AbortSignal.timeout(['preview', 'appliedPreview', 'markApplied'].includes(message.type) ? 60000 : 15000),
   };

@@ -114,6 +114,9 @@ globalThis.chrome = {
     if (message.type === 'resolveLaunch') result = {
       operation_id: 'fixture-operation', state: 'FAILED', available_action: 'retry', warnings: [], message: 'Launch resolved.',
     };
+    if (message.type === 'cancel') result = {
+      operation_id: 'fixture-operation', state: 'CANCELLED', warnings: [], message: 'Review the job again.',
+    };
     callback({ok: true, result: result || {}});
   }},
 };
@@ -262,6 +265,8 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         check("fixture.messages.filter(m => m.type === 'start').length === 2 && new Set(fixture.messages.filter(m => m.type === 'start').map(m => m.body.client_request_id)).size === 2 && fixture.messages.filter(m => m.type === 'start')[1].body.attach_resume_confirmed === false")
         open_popup('?refill-reopened=1')
         check("!document.querySelector('#retry-button').hidden && document.querySelector('#retry-button').textContent === 'Fill again'")
+        evaluate("document.querySelector('#back-from-fill').click();")
+        check("fixture.messages.some(m => m.type === 'cancel' && m.operationId === 'fixture-operation') && !document.querySelector('#details-section').hidden && document.querySelector('#back-from-fill').hidden && !document.querySelector('#attach-resume').checked")
         open_popup('?refill-reopened=1&submitted=1')
         check("document.querySelector('#retry-button').hidden && document.querySelector('#mark-applied').disabled && !document.querySelector('#pipeline-link').hidden")
         open_popup('?other-job=1')

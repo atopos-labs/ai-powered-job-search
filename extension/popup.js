@@ -16,6 +16,7 @@ let pendingStatus = null;
 let checkingStatus = false;
 let connecting = false;
 let resolvingLaunch = false;
+let cancellingFill = false;
 let currentOperation = null;
 let supportedTab = false;
 let readingJob = false;
@@ -249,7 +250,7 @@ function updateReviewSummary() {
 }
 
 function updatePrepareEnabled() {
-  const busy = readingJob || operationInProgress || savingApplied || checkingStatus;
+  const busy = readingJob || operationInProgress || savingApplied || checkingStatus || cancellingFill;
   const alreadyApplied = appliedSaved || currentOperation?.available_action === 'track';
   const complete = $('company').value.trim() && $('title').value.trim() && $('description').value.trim();
   const settingUp = Boolean(previewResult && !$('details-section').hidden);
@@ -281,6 +282,9 @@ function updatePrepareEnabled() {
   $('check-status').hidden = alreadyApplied || (!pendingStatus && !canCheckAgent);
   $('check-status').disabled = checkingStatus;
   $('check-status').setAttribute('aria-busy', String(checkingStatus));
+  const canCancelFill = currentOperation && (ACTIVE_STATES.has(currentOperation.state) || currentOperation.state === 'LAUNCHED');
+  $('back-from-fill').hidden = !canCancelFill || $('operation-section').hidden || alreadyApplied;
+  $('back-from-fill').disabled = cancellingFill || checkingStatus || savingApplied || Boolean(currentOperation?.cancel_requested);
   for (const id of ['market', 'engine', 'browser-mode', 'attach-resume', 'company', 'title', 'location', 'requisition-id', 'description']) {
     $(id).disabled = busy;
   }
@@ -334,12 +338,15 @@ function drawOperation(operation) {
     ACCEPTED: 'Request accepted', RESOLVING: 'Checking posting', IMPORTING: 'Saving role',
     STARTING: 'Starting agent', LAUNCHED: 'Agent launched', FAILED: 'Could not prepare',
     INTERRUPTED: 'Backend restarted', OUTCOME_UNKNOWN: 'Check launch status',
+    CANCELLED: 'Fill cancelled',
   };
-  $('operation-heading').textContent = canRefill ? 'Agent closed' : states[operation.state] || 'Preparation status';
+  $('operation-heading').textContent = operation.cancel_requested ? 'Cancelling fill…'
+    : canRefill ? 'Agent closed' : states[operation.state] || 'Preparation status';
   $('operation-message').textContent = operation.state === 'LAUNCHED' && !operation.available_action
     ? 'Follow the agent’s instructions, then check your answers on the employer’s site.'
     : operation.message || '';
   const hideReview = operationInProgress || operation.state === 'LAUNCHED' || operation.available_action === 'track';
+  if (operation.state === 'CANCELLED') $('attach-resume').checked = false;
   $('details-section').hidden = !previewResult || hideReview;
   if (hideReview) {
     $('capture-details').hidden = true;
@@ -365,7 +372,7 @@ function drawOperation(operation) {
 }
 
 async function refreshOperation(operationId, clientRequestId) {
-  if (checkingStatus || (!operationId && !clientRequestId)) return;
+  if (checkingStatus || cancellingFill || (!operationId && !clientRequestId)) return;
   checkingStatus = true;
   pendingStatus = { operationId, clientRequestId };
   updatePrepareEnabled();
@@ -578,6 +585,30 @@ $('retry-button').addEventListener('click', async () => {
 $('check-status').addEventListener('click', () => {
   if (pendingStatus) void refreshOperation(pendingStatus.operationId, pendingStatus.clientRequestId);
   else if (currentOperation) void refreshOperation(currentOperation.operation_id, currentOperation.client_request_id);
+});
+$('back-from-fill').addEventListener('click', async () => {
+  if ($('back-from-fill').disabled || !currentOperation?.operation_id) return;
+  window.clearTimeout(operationTimer);
+  cancellingFill = true;
+  updatePrepareEnabled();
+  let operation;
+  try {
+    operation = await tellWorker({ type: 'cancel', operationId: currentOperation.operation_id });
+  } catch (error) {
+    drawOperation(currentOperation);
+    feedback(error.message, 'error');
+  } finally {
+    cancellingFill = false;
+    updatePrepareEnabled();
+  }
+  if (operation) {
+    feedback();
+    drawOperation(operation);
+    if (operation.state === 'CANCELLED') {
+      if (previewResult) $('review-heading').focus();
+      else await readJob();
+    }
+  }
 });
 $('confirm-no-agent').addEventListener('change', updatePrepareEnabled);
 $('resolve-button').addEventListener('click', async () => {

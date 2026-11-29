@@ -122,6 +122,46 @@ def test_operation_reports_resolved_default_engine(tmp_path):
     assert operation["engine"] == "gemini"
 
 
+def test_back_cancels_only_the_pairings_operation_even_while_agent_starts(tmp_path):
+    autofill = FakeAutofill()
+    autofill._resume_path = lambda: None
+    service = make_service(tmp_path, autofill)
+    payload = request(engine="opencode")
+    service.manual_import = SimpleNamespace(
+        preview_link=lambda *_: {"apply_url": payload.reviewed_apply_url},
+        import_link=lambda _: {"job_id": "fixture-job"},
+    )
+    stopped = []
+    autofill.stop_owned_launch = lambda job_id, pid, _stamp: stopped.append((job_id, pid))
+
+    async def scenario():
+        starting, ready = asyncio.Event(), asyncio.Event()
+
+        async def launch(*_args, **_kwargs):
+            starting.set()
+            await ready.wait()
+            return SimpleNamespace(preparation_session_id=None, terminal_pid=123, tracker_updated=True, warnings=[])
+
+        service.launch_application = launch
+        accepted, _ = service.accept_operation("pairing-a", payload)
+        operation_id = accepted["operation_id"]
+        task = service._tasks[operation_id]
+        await asyncio.wait_for(starting.wait(), timeout=5)
+        assert await service.cancel_operation(operation_id, {"pairing_id": "other"}) is None
+        pairing = {"pairing_id": "pairing-a"}
+        progress = await service.cancel_operation(operation_id, pairing)
+        assert progress["cancel_requested"] is True
+        assert not stopped
+        ready.set()
+        await asyncio.wait_for(task, timeout=5)
+        cancelled = await service.cancel_operation(operation_id, pairing)
+        assert cancelled["state"] == "CANCELLED"
+        assert not cancelled["cancel_requested"]
+        assert stopped == [("fixture-job", 123)]
+
+    asyncio.run(scenario())
+
+
 def test_cancelled_launch_retains_current_tab_reservation_until_checked(tmp_path):
     autofill = FakeAutofill()
     autofill._resume_path = lambda: None

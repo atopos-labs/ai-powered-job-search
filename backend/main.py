@@ -2625,6 +2625,15 @@ def resolve_chrome_extension_launch(
     return operation
 
 
+@jobs_router.post("/extension/operations/{operation_id}/cancel")
+async def cancel_chrome_extension_operation(operation_id: str, request: Request) -> dict[str, Any]:
+    pairing = _get_chrome_extension_pairing(request)
+    operation = await chrome_extension_service.cancel_operation(operation_id, pairing)
+    if not operation:
+        raise HTTPException(status_code=404, detail="Preparation operation was not found.")
+    return operation
+
+
 @jobs_router.post("/applications/{job_id}/resolve-launch-ownership")
 def resolve_application_launch_ownership(
     job_id: str, req: AutofillLaunchResolutionRequest,

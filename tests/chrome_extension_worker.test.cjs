@@ -78,6 +78,7 @@ test('status, preview, preparation and launch resolution retain identity and tok
     { type: 'status', operationId: 'fixture-operation' },
     { type: 'status', clientRequestId: 'fixture-request' },
     { type: 'resolveLaunch', operationId: 'fixture-operation', body: { confirm_no_running_process: true } },
+    { type: 'cancel', operationId: 'fixture-operation' },
     { type: 'appliedPreview', body: { url: 'https://employer.example/job/confirmation' } },
     { type: 'markApplied', body: { url: 'https://employer.example/job', confirmed_submission: true } },
   ]) {
@@ -85,6 +86,10 @@ test('status, preview, preparation and launch resolution retain identity and tok
     const request = worker.requests.at(-1);
     assert.equal(request.options.headers['X-Mission-Control-Extension-Id'], extensionId);
     assert.equal(request.options.headers.Authorization, 'Bearer disposable-fixture-token');
+    if (message.type === 'cancel') {
+      assert.equal(request.options.method, 'POST');
+      assert.match(request.url, /\/api\/extension\/operations\/fixture-operation\/cancel$/);
+    }
     if (['appliedPreview', 'markApplied'].includes(message.type)) {
       assert.equal(request.options.method, 'POST');
       assert.deepEqual(JSON.parse(request.options.body), message.body);

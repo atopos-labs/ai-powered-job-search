@@ -520,6 +520,9 @@ class ChromeExtensionService:
             )
 
             job = await asyncio.to_thread(self.job_lookup, job_id)
+            if self._read_operation(operation_id).get("cancel_requested"):
+                self._mark_cancelled(operation_id)
+                return
             # accept_operation requires metadata_reviewed and rechecks its URL.
             # This permits drafting; it does not upgrade posting eligibility.
             job = {**job, "_preparation_reviewed": True}
@@ -538,9 +541,12 @@ class ChromeExtensionService:
                 target_url=str(payload["url"]),
                 target_page_title=str(payload.get("page_title") or ""),
             )
+            cancellation = self._read_operation(operation_id).get("cancel_requested")
             self._update_operation(
                 operation_id,
                 state="LAUNCHED",
+                launched_at=self._stamp(),
+                cancel_requested=False,
                 message=(
                     "Agent launched. Enable remote debugging at chrome://inspect/#remote-debugging in Chrome 144+ and approve the connection. Check the agent's terminal for tab verification and filling progress."
                     if payload.get("browser_mode") == "current_tab"
@@ -551,6 +557,13 @@ class ChromeExtensionService:
                 tracker_updated=bool(result.tracker_updated),
                 warnings=list(result.warnings or []),
             )
+            if cancellation:
+                try:
+                    await asyncio.to_thread(self._cancel_launched, operation_id)
+                except Exception as exc:
+                    LOGGER.warning("Could not cancel an extension agent after launch (%s)", type(exc).__name__)
+                    warning = exc.message if isinstance(exc, ApplicationAutofillError) else "Could not stop the agent. Try Back again."
+                    self._update_operation(operation_id, warnings=[*(result.warnings or []), warning])
         except ManualJobImportError as exc:
             self._fail_operation(operation_id, "import_failed", exc.detail)
         except ApplicationAutofillError as exc:
@@ -575,6 +588,7 @@ class ChromeExtensionService:
         self._update_operation(
             operation_id,
             state=state,
+            cancel_requested=False,
             message=message,
             error_code=error_code,
             available_action=action,
@@ -625,6 +639,7 @@ class ChromeExtensionService:
             "tracker_updated": operation.get("tracker_updated", False),
             "warnings": operation.get("warnings", []),
             "updated_at": operation.get("updated_at"),
+            "cancel_requested": operation.get("cancel_requested", False),
         }
         job_id = operation.get("job_id")
         if job_id and operation.get("state") == "LAUNCHED":
@@ -633,7 +648,7 @@ class ChromeExtensionService:
                 response["message"] = "This job already has a submitted application."
             elif self.autofill.has_live_launch(job_id):
                 response["available_action"] = "check"
-                response["message"] = "Close the agent’s terminal before filling this job again."
+                response["message"] = "Select Back to stop the fill and return to the job review."
             else:
                 response["available_action"] = "refill"
                 response["message"] = "Review the job and confirm to fill it again."
@@ -688,6 +703,49 @@ class ChromeExtensionService:
         )
         return self.operation_response(operation_id, pairing)
 
+    def _mark_cancelled(self, operation_id: str) -> None:
+        self._update_operation(
+            operation_id, state="CANCELLED", cancel_requested=False,
+            message="Review the job when you’re ready to fill again.", available_action=None,
+            error_code=None, warnings=[],
+        )
+
+    def _cancel_launched(self, operation_id: str) -> None:
+        with self._lock:
+            operation = self._read_operation(operation_id)
+            if not operation or operation["state"] != "LAUNCHED":
+                return
+            self.autofill.stop_owned_launch(
+                operation["job_id"], operation.get("terminal_pid"),
+                operation.get("launched_at") or operation["updated_at"],
+            )
+            if session_id := operation.get("preparation_session_id"):
+                try:
+                    self.autofill.preparation_state.update(session_id, "CLOSED")
+                except (OSError, ValueError):
+                    LOGGER.warning("Could not close the agent's preparation record.", exc_info=True)
+            self._mark_cancelled(operation_id)
+
+    async def cancel_operation(self, operation_id: str, pairing: dict[str, Any]) -> dict[str, Any] | None:
+        operation = self._read_operation(operation_id)
+        if not operation or operation.get("pairing_id") != pairing.get("pairing_id"):
+            return None
+        state = operation["state"]
+        if state == "LAUNCHED":
+            await asyncio.to_thread(self._cancel_launched, operation_id)
+        elif state in ACTIVE_OPERATION_STATES:
+            task = self._tasks.get(operation_id)
+            if task is None:
+                raise ApplicationAutofillError(409, "cancel_unavailable", "Check the launch status before trying again.")
+            if state == "STARTING":
+                self._update_operation(operation_id, cancel_requested=True, message="Stopping the preparation…")
+            else:
+                self._mark_cancelled(operation_id)
+                task.cancel()
+        elif state != "CANCELLED":
+            raise ApplicationAutofillError(409, "cancel_unavailable", "There is no running fill to cancel.")
+        return self.operation_response(operation_id, pairing)
+
     @staticmethod
     def _interrupted_operation(previous_state: str) -> dict[str, str]:
         if previous_state == "STARTING":
@@ -713,7 +771,7 @@ class ChromeExtensionService:
             for operation in value.setdefault("operations", {}).values():
                 if not isinstance(operation, dict) or operation.get("state") not in ACTIVE_OPERATION_STATES:
                     continue
-                operation.update(self._interrupted_operation(operation["state"]))
+                operation.update(self._interrupted_operation(operation["state"]), cancel_requested=False)
                 operation["updated_at"] = now
                 changed += 1
 
