@@ -381,6 +381,11 @@ def ashby_details(url: str, requisition_id: str | None) -> tuple[str | None, str
         return None, None, None, "UNSUPPORTED_ASHBY_URL"
     data, _, error = fetch_json(f"https://api.ashbyhq.com/posting-api/job-board/{board}")
     if error:
+        is_posting = len(segs) == 2 or (len(segs) == 3 and segs[2].casefold() == "application")
+        if error == "RESPONSE_TOO_LARGE" and is_posting:
+            posting_url = _ashby_posting_page(url, board, job_id)
+            if posting_url and (metadata := _ashby_posting_metadata(posting_url, job_id)):
+                return metadata["title"], metadata["description"], url, None
         return None, None, None, error
     for job in data.get("jobs", []):
         if str(job.get("id")).lower() == job_id.lower():
@@ -552,7 +557,7 @@ def fetch_job_metadata(record: dict[str, Any]) -> dict[str, Any]:
                 return result
             board, job_id = segments[0], segments[1]
             posting_url = _ashby_posting_page(url, board, job_id)
-            is_application = len(segments) == 3 and segments[2] == "application" and posting_url is not None
+            is_application = len(segments) == 3 and segments[2].casefold() == "application" and posting_url is not None
             inferred_company = board.replace("-", " ").title()
             if posting_url:
                 result["company"] = inferred_company

@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 import backend.main  # Establishes the supported pipeline import path before CLI modules load.
-from audit_job_urls import fetch_job_metadata
+from audit_job_urls import fetch_details, fetch_job_metadata
 
 
 ASHBY_JOB_ID = "12345678-1234-1234-1234-123456789012"
@@ -86,7 +86,7 @@ class ManualJobMetadataTests(unittest.TestCase):
     @patch("audit_job_urls.fetch_url")
     def test_ashby_application_reads_exact_posting_and_keeps_original_link(self, fetch_url, fetch_json):
         fetch_url.return_value = (ashby_posting_html(ASHBY_JOB_ID), ASHBY_POSTING_URL, None)
-        application_url = ASHBY_POSTING_URL + "/application?utm_source=fixture"
+        application_url = ASHBY_POSTING_URL + "/Application?utm_source=fixture"
         result = fetch_job_metadata({"exact_apply_url": application_url})
         self.assertEqual(result["title"], "Staff Engineer")
         self.assertEqual(result["company"], "Acme Systems")
@@ -110,6 +110,25 @@ class ManualJobMetadataTests(unittest.TestCase):
         self.assertIsNone(result["error"])
         fetch_json.assert_called_once()
         fetch_url.assert_called_once()
+
+    @patch("audit_job_urls.fetch_json", return_value=(None, None, "RESPONSE_TOO_LARGE"))
+    @patch("audit_job_urls.fetch_url")
+    def test_saved_ashby_application_uses_exact_page_when_the_board_is_oversized(self, fetch_url, fetch_json):
+        fetch_url.return_value = (ashby_posting_html(ASHBY_JOB_ID), ASHBY_POSTING_URL, None)
+        application_url = ASHBY_POSTING_URL + "/application?utm_source=fixture"
+        result = fetch_details({"exact_apply_url": application_url})
+        self.assertEqual(result, ("Staff Engineer", "Build distributed systems.", application_url, None))
+        fetch_json.assert_called_once()
+        self.assertEqual(fetch_url.call_args.args[0], ASHBY_POSTING_URL)
+
+    @patch("audit_job_urls.fetch_json")
+    @patch("audit_job_urls.fetch_url", return_value=(None, None, "HTTP_403"))
+    def test_ashby_lookalike_host_uses_generic_reader(self, fetch_url, fetch_json):
+        url = f"https://jobs.ashbyhq.com.example.com/acme/{ASHBY_JOB_ID}/application"
+        result = fetch_job_metadata({"exact_apply_url": url})
+        self.assertEqual(result["error"], "HTTP_403")
+        self.assertEqual(fetch_url.call_args.args[0], url)
+        fetch_json.assert_not_called()
 
     @patch("audit_job_urls.fetch_json")
     @patch("audit_job_urls.fetch_url")

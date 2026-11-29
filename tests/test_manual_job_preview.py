@@ -127,6 +127,8 @@ class ManualJobPreviewTests(IsolatedTestCase):
         self.assertEqual(preview["title"], "")
         self.assertEqual(preview["company"], "Acme")
         self.assertEqual(preview["extraction_status"], "failed")
+        self.assertEqual(preview["extraction_error"], "RESPONSE_TOO_LARGE")
+        self.assertIn("too much data to read", preview["extraction_message"])
         self.assertIn("verify the role details manually", preview["extraction_message"])
 
 

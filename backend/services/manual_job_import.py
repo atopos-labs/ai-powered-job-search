@@ -237,6 +237,8 @@ class ManualJobImportService:
             error_text = str(error)
             if any(marker in error_text.upper() for marker in ("CAPTCHA", "LOGIN_REQUIRED", "AUTH_REQUIRED", "SIGN_IN")):
                 extraction_message = "This posting requires a sign-in or CAPTCHA check. Open it in your browser and enter the details manually; automated reading will not bypass the check."
+            elif error_text == "RESPONSE_TOO_LARGE":
+                extraction_message = f"The job source returned too much data to read. {review_fallback}"
             else:
                 extraction_message = f"The posting reader could not retrieve job details ({error_text}). {review_fallback}"
         preview = {
