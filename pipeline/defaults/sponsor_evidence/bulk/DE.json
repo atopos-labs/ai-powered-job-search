@@ -1,0 +1,4969 @@
+{
+ "sources": [
+  {
+   "url": "https://www.bamf.de/SharedDocs/Anlagen/DE/Forschung/ListenAnerkennungsverfahren/001-liste-der-anerkennungen.html",
+   "date": "2026-11-03",
+   "kind": "research_host",
+   "summary": "BAMF lists this institution as a recognised host for researchers under section 18d. Confirm the research project and hosting agreement for the vacancy.",
+   "sha256": "e89d20ebdce52d8d145dd3023792ac5d3c38c4ed3f3b485d919c2e25dac7ac11",
+   "source_rows": 701,
+   "federal_states": 16
+  }
+ ],
+ "employers": [
+  [
+   "Hochschule Aalen",
+   0,
+   {
+    "city": "Aalen"
+   }
+  ],
+  [
+   "Internationale Hochschule Liebenzell",
+   0,
+   {
+    "city": "Bad Liebenzell"
+   }
+  ],
+  [
+   "Hochschule Biberach",
+   0,
+   {
+    "city": "Biberbach"
+   }
+  ],
+  [
+   "Bildungs- und Wissenszentrum Boxberg (Landesanstalt für Schweinezucht - LSZ)",
+   0,
+   {
+    "city": "Boxberg"
+   }
+  ],
+  [
+   "SRH Hochschule Calw",
+   0,
+   {
+    "city": "Calw"
+   }
+  ],
+  [
+   "FIZ Karlsruhe-Leibniz-Institut für Informationsinfrastruktur",
+   0,
+   {
+    "city": "Eggenstein-Leopoldshafen"
+   }
+  ],
+  [
+   "Hochschule Esslingen",
+   0,
+   {
+    "city": "Esslingen"
+   }
+  ],
+  [
+   "Arnold-Bergstraesser-Institut für kulturwissenschaftliche Forschung (ABI) e.V.",
+   0,
+   {
+    "city": "Freiburg"
+   }
+  ],
+  [
+   "Evangelische Hochschule Freiburg",
+   0,
+   {
+    "city": "Freiburg"
+   }
+  ],
+  [
+   "Hochschule für Kunst, Design und Populäre Musik",
+   0,
+   {
+    "city": "Freiburg"
+   }
+  ],
+  [
+   "Hochschule für Musik Freiburg",
+   0,
+   {
+    "city": "Freiburg"
+   }
+  ],
+  [
+   "Katholische Hochschule Freiburg",
+   0,
+   {
+    "city": "Freiburg"
+   }
+  ],
+  [
+   "Leibniz-Institut für Sonnenphysik (KIS)",
+   0,
+   {
+    "city": "Freiburg"
+   }
+  ],
+  [
+   "Pädagogische Hochschule Freiburg",
+   0,
+   {
+    "city": "Freiburg"
+   }
+  ],
+  [
+   "Universität Freiburg im Breisgau",
+   0,
+   {
+    "city": "Freiburg"
+   }
+  ],
+  [
+   "Zeppelin Universität",
+   0,
+   {
+    "city": "Friedrichshafen"
+   }
+  ],
+  [
+   "Hochschule Furtwangen",
+   0,
+   {
+    "city": "Furtwangen"
+   }
+  ],
+  [
+   "BioMed X GmbH",
+   0,
+   {
+    "city": "Heidelberg",
+    "valid_until": "2028-05-31",
+    "site_note": "gültig für Forschungsstätten Im Neuenheimer Feld 515 & 583, 69120",
+    "required_sites": [
+     "Im Neuenheimer Feld 515",
+     "Im Neuenheimer Feld 583"
+    ]
+   }
+  ],
+  [
+   "Deutsches Krebsforschungszentrum (DKFZ)",
+   0,
+   {
+    "city": "Heidelberg"
+   }
+  ],
+  [
+   "European Vaccine Initiative e.V.",
+   0,
+   {
+    "city": "Heidelberg"
+   }
+  ],
+  [
+   "Heidelberger Akademie der Wissenschaften",
+   0,
+   {
+    "city": "Heidelberg"
+   }
+  ],
+  [
+   "HITS gGmbH -Heidelberg Institute for Theoretical Studies",
+   0,
+   {
+    "city": "Heidelberg",
+    "valid_until": "2027-11-30"
+   }
+  ],
+  [
+   "Hochschule für Internationales Management Heidelberg",
+   0,
+   {
+    "city": "Heidelberg"
+   }
+  ],
+  [
+   "Hochschule für Jüdische Studien",
+   0,
+   {
+    "city": "Heidelberg"
+   }
+  ],
+  [
+   "Hochschule für Kirchenmusik Heidelberg",
+   0,
+   {
+    "city": "Heidelberg"
+   }
+  ],
+  [
+   "ifeu - Institut für Energie- und Umweltforschung Heidelberg GmbH",
+   0,
+   {
+    "city": "Heidelberg"
+   }
+  ],
+  [
+   "kausable GmbH",
+   0,
+   {
+    "city": "Heidelberg",
+    "valid_until": "2031-08-31"
+   }
+  ],
+  [
+   "Pädagogische Hochschule Heidelberg",
+   0,
+   {
+    "city": "Heidelberg"
+   }
+  ],
+  [
+   "SRH Hochschule Heidelberg",
+   0,
+   {
+    "city": "Heidelberg"
+   }
+  ],
+  [
+   "Thoraxklinik Heidelberg gGmbH",
+   0,
+   {
+    "city": "Heidelberg",
+    "valid_until": "2028-02-29",
+    "site_note": "ohne Abgabe einer allgemeinen Kostenübernahmeerklärung"
+   }
+  ],
+  [
+   "Universität Heidelberg",
+   0,
+   {
+    "city": "Heidelberg"
+   }
+  ],
+  [
+   "German Graduate School of Management and Law",
+   0,
+   {
+    "city": "Heilbronn"
+   }
+  ],
+  [
+   "Hochschule Heilbronn",
+   0,
+   {
+    "city": "Heilbronn"
+   }
+  ],
+  [
+   "nta Hochschule",
+   0,
+   {
+    "city": "Isny"
+   }
+  ],
+  [
+   "Bundesanstalt für Wasserbau",
+   0,
+   {
+    "city": "Karlsruhe"
+   }
+  ],
+  [
+   "FZI Forschungszentrum Informatik",
+   0,
+   {
+    "city": "Karlsruhe"
+   }
+  ],
+  [
+   "Hochschule für Musik Karlsruhe",
+   0,
+   {
+    "city": "Karlsruhe"
+   }
+  ],
+  [
+   "Hochschule Karlsruhe",
+   0,
+   {
+    "city": "Karlsruhe"
+   }
+  ],
+  [
+   "Internationale Karlshochschule",
+   0,
+   {
+    "city": "Karlsruhe"
+   }
+  ],
+  [
+   "Karlsruher Institut für Technologie",
+   0,
+   {
+    "city": "Karlsruhe"
+   }
+  ],
+  [
+   "Max Rubner-Institut, Bundesforschungsinstitut für Ernährung und Lebensmittel",
+   0,
+   {
+    "city": "Karlsruhe"
+   }
+  ],
+  [
+   "Pädagogische Hochschule Karlsruhe",
+   0,
+   {
+    "city": "Karlsruhe"
+   }
+  ],
+  [
+   "Projektträger Karlsruhe",
+   0,
+   {
+    "city": "Karlsruhe"
+   }
+  ],
+  [
+   "Staatliche Akademie der Bildenden Künste Karlsruhe",
+   0,
+   {
+    "city": "Karlsruhe"
+   }
+  ],
+  [
+   "Staatliche Hochschule für Gestaltung Karlsruhe",
+   0,
+   {
+    "city": "Karlsruhe"
+   }
+  ],
+  [
+   "Allensbach Hochschule Konstanz",
+   0,
+   {
+    "city": "Konstanz"
+   }
+  ],
+  [
+   "Hochschule Konstanz",
+   0,
+   {
+    "city": "Konstanz"
+   }
+  ],
+  [
+   "Universität Konstanz",
+   0,
+   {
+    "city": "Konstanz"
+   }
+  ],
+  [
+   "Evangelische Hochschule Ludwigsburg",
+   0,
+   {
+    "city": "Ludwigsburg"
+   }
+  ],
+  [
+   "Pädagogische Hochschule Ludwigsburg",
+   0,
+   {
+    "city": "Ludwigsburg"
+   }
+  ],
+  [
+   "GESIS - Leibniz-Institut für Sozialwissenschaften",
+   0,
+   {
+    "city": "Mannheim"
+   }
+  ],
+  [
+   "Hochschule der Bundesagentur für Arbeit",
+   0,
+   {
+    "city": "Mannheim"
+   }
+  ],
+  [
+   "Hochschule der Wirtschaft für Management",
+   0,
+   {
+    "city": "Mannheim"
+   }
+  ],
+  [
+   "Hochschule für Musik und Darstellende Kunst Mannheim",
+   0,
+   {
+    "city": "Mannheim"
+   }
+  ],
+  [
+   "Hochschule Mannheim",
+   0,
+   {
+    "city": "Mannheim"
+   }
+  ],
+  [
+   "Institut für Deutsche Sprache Mannheim",
+   0,
+   {
+    "city": "Mannheim"
+   }
+  ],
+  [
+   "Mannheimer Zentrum für Evaluation und Entwicklungsforschung gGmbH",
+   0,
+   {
+    "city": "Mannheim",
+    "valid_until": "2030-06-30"
+   }
+  ],
+  [
+   "Universität Mannheim",
+   0,
+   {
+    "city": "Mannheim"
+   }
+  ],
+  [
+   "Zentralinstitut für Seelische Gesundheit",
+   0,
+   {
+    "city": "Mannheim"
+   }
+  ],
+  [
+   "Zentrum für Europäische Wirtschaftsforschung GmbH",
+   0,
+   {
+    "city": "Mannheim"
+   }
+  ],
+  [
+   "Hochschule für Wirtschaft und Umwelt Nürtingen-Geislingen",
+   0,
+   {
+    "city": "Nürtingen"
+   }
+  ],
+  [
+   "Mathematisches Forschungsinstitut Oberwolfach gGmbH",
+   0,
+   {
+    "city": "Oberwolfach"
+   }
+  ],
+  [
+   "Hochschule für Technik, Wirtschaft und Medien Offenburg",
+   0,
+   {
+    "city": "Offenburg"
+   }
+  ],
+  [
+   "Hochschule Pforzheim",
+   0,
+   {
+    "city": "Pforzheim"
+   }
+  ],
+  [
+   "Kompetenzzentrum Obstbau Bodensee",
+   0,
+   {
+    "city": "Ravensburg"
+   }
+  ],
+  [
+   "SRH FernHochschule Riedlingen",
+   0,
+   {
+    "city": "Riedlingen"
+   }
+  ],
+  [
+   "Hochschule Reutlingen",
+   0,
+   {
+    "city": "Reutlingen"
+   }
+  ],
+  [
+   "NMI Naturwissenschaftliches und Medizinisches Institut an der Universität Tübingen",
+   0,
+   {
+    "city": "Reutlingen"
+   }
+  ],
+  [
+   "Theologische Hochschule Reutlingen",
+   0,
+   {
+    "city": "Reutlingen"
+   }
+  ],
+  [
+   "Hochschule für Forstwirtschaft Rottenburg",
+   0,
+   {
+    "city": "Rottenburg"
+   }
+  ],
+  [
+   "Hochschule für Kirchenmusik Rottenburg",
+   0,
+   {
+    "city": "Rottenburg"
+   }
+  ],
+  [
+   "Hochschule für Gestaltung Schwäbisch Gmünd",
+   0,
+   {
+    "city": "Schwäbisch Gmünd"
+   }
+  ],
+  [
+   "Pädagogische Hochschule Schwäbisch Gmünd",
+   0,
+   {
+    "city": "Schwäbisch Gmünd"
+   }
+  ],
+  [
+   "Hochschule Albstadt- Sigmaringen",
+   0,
+   {
+    "city": "Sigmaringen"
+   }
+  ],
+  [
+   "AKAD Hochschule Stuttgart",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "Duale Hochschule Baden-Württemberg",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "Freie Hochschule Stuttgart- Seminar für Waldorfpädagogik",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "Hochschule der Medien Stuttgart",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "Hochschule für Kommunikation und Gestaltung",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "Hochschule für Musik und Darstellende Kunst Stuttgart",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "Hochschule für Technik Stuttgart",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "ifa - Institut für Auslandsbeziehungen e. V.",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "media Akademie-Hochschule Stuttgart",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "Merz Akademie Stuttgart",
+   0,
+   {
+    "city": "Stuttgart",
+    "valid_until": "2030-04-30"
+   }
+  ],
+  [
+   "Robert Bosch Gesellschaft für Medizinische Forschung mbH",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "Staatliche Akademie der Bildenden Künste Stuttgart",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "Staatliches Museum für Naturkunde Stuttgart",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "Universität Stuttgart",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "Universität Hohenheim",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "VWA- Hochschule für berufsbegleitendes Studium Stuttgart",
+   0,
+   {
+    "city": "Stuttgart"
+   }
+  ],
+  [
+   "Staatliche Hochschule für Musik Trossingen",
+   0,
+   {
+    "city": "Trossingen"
+   }
+  ],
+  [
+   "Hochschule für Kirchenmusik Tübingen",
+   0,
+   {
+    "city": "Tübingen"
+   }
+  ],
+  [
+   "KE:SAI - Kyutai ELLIS Scalable Autonomous Intelligence gGmbH",
+   0,
+   {
+    "city": "Tübingen",
+    "valid_until": "2031-09-30"
+   }
+  ],
+  [
+   "Stiftung \"Medien in der Bildung\" - Leibniz-Institut für Wissensmedien",
+   0,
+   {
+    "city": "Tübingen"
+   }
+  ],
+  [
+   "Universität Tübingen",
+   0,
+   {
+    "city": "Tübingen"
+   }
+  ],
+  [
+   "Hochschule Ulm",
+   0,
+   {
+    "city": "Ulm"
+   }
+  ],
+  [
+   "Stiftung für Lasertechnologien in der Medizin und Meßtechnik an der Universität Ulm",
+   0,
+   {
+    "city": "Ulm"
+   }
+  ],
+  [
+   "Universität Ulm",
+   0,
+   {
+    "city": "Ulm"
+   }
+  ],
+  [
+   "Gustav- Siewerth-Akademie",
+   0,
+   {
+    "city": "Weilheim"
+   }
+  ],
+  [
+   "Hochschule Ravensburg- Weingarten",
+   0,
+   {
+    "city": "Weingarten"
+   }
+  ],
+  [
+   "Pädagogische Hochschule Weingarten",
+   0,
+   {
+    "city": "Weingarten"
+   }
+  ],
+  [
+   "Ostbayerische Technische Hochschule Amberg-Weiden",
+   0,
+   {
+    "city": "Amberg"
+   }
+  ],
+  [
+   "Hochschule Ansbach",
+   0,
+   {
+    "city": "Ansbach"
+   }
+  ],
+  [
+   "Hochschule Augsburg",
+   0,
+   {
+    "city": "Augsburg"
+   }
+  ],
+  [
+   "Universität Augsburg",
+   0,
+   {
+    "city": "Augsburg"
+   }
+  ],
+  [
+   "TCM-Klinik Bad Kötzting - Erste Deutsche Klinik für Traditionelle Chinesische Medizin GmbH",
+   0,
+   {
+    "city": "Bad Kötzting",
+    "valid_until": "2031-04-30"
+   }
+  ],
+  [
+   "Leibniz-Institut für Bildungsverläufe e.V. (LIfBi)",
+   0,
+   {
+    "city": "Bamberg"
+   }
+  ],
+  [
+   "Universität Bamberg",
+   0,
+   {
+    "city": "Bamberg"
+   }
+  ],
+  [
+   "Hochschule Aschaffenburg",
+   0,
+   {
+    "city": "Bayreuth"
+   }
+  ],
+  [
+   "Hochschule für evangelische Kirchenmusik",
+   0,
+   {
+    "city": "Bayreuth"
+   }
+  ],
+  [
+   "Neue Materialien Bayreuth GmbH",
+   0,
+   {
+    "city": "Bayreuth",
+    "site_note": "weitere Forschungsstätte an Universität Bayreuth, Universitätsstraße 30, 95447"
+   }
+  ],
+  [
+   "Universität Bayreuth",
+   0,
+   {
+    "city": "Bayreuth"
+   }
+  ],
+  [
+   "Hochschule Coburg",
+   0,
+   {
+    "city": "Coburg"
+   }
+  ],
+  [
+   "Technische Hochschule Deggendorf",
+   0,
+   {
+    "city": "Deggendorf"
+   }
+  ],
+  [
+   "Katholische Universität Eichstätt - Ingolstadt",
+   0,
+   {
+    "city": "Eichstätt"
+   }
+  ],
+  [
+   "Hochschule für angewandtes Management",
+   0,
+   {
+    "city": "Erding"
+   }
+  ],
+  [
+   "Wehrwissenschaftliche Institut für Werk- und Betriebsstoffe",
+   0,
+   {
+    "city": "Erding"
+   }
+  ],
+  [
+   "Friedrich-Alexander-Universität Erlangen-Nürnberg (FAU)",
+   0,
+   {
+    "city": "Erlangen"
+   }
+  ],
+  [
+   "Universitätsklinikum Erlangen",
+   0,
+   {
+    "city": "Erlangen"
+   }
+  ],
+  [
+   "Bayerische Landesanstalt für Landwirtschaft",
+   0,
+   {
+    "city": "Freising"
+   }
+  ],
+  [
+   "Deutsche Forschungsanstalt für Lebensmittelchemie (DFA)",
+   0,
+   {
+    "city": "Freising"
+   }
+  ],
+  [
+   "Hochschule Weihenstephan-Triesdorf",
+   0,
+   {
+    "city": "Freising"
+   }
+  ],
+  [
+   "Wilhelm Löhe Hochschule",
+   0,
+   {
+    "city": "Fürth"
+   }
+  ],
+  [
+   "TUMint Energy Research GmbH",
+   0,
+   {
+    "city": "Garching bei München"
+   }
+  ],
+  [
+   "George C. Marshall European Center for Security Studies",
+   0,
+   {
+    "city": "Garmisch-Partenkirchen"
+   }
+  ],
+  [
+   "Hochschule Hof",
+   0,
+   {
+    "city": "Hof"
+   }
+  ],
+  [
+   "Technische Hochschule Ingolstadt",
+   0,
+   {
+    "city": "Ingolstadt"
+   }
+  ],
+  [
+   "Hochschule Kempten",
+   0,
+   {
+    "city": "Kempten"
+   }
+  ],
+  [
+   "Hochschule Landshut",
+   0,
+   {
+    "city": "Landshut"
+   }
+  ],
+  [
+   "Akademie der Bildenden Künste München",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Bayerische Akademie der Wissenschaften",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Deutsche Akademie der Technikwissenschaften e.V.",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Deutsches Geodätisches Forschungsinstitut",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Deutsches Jugendinstitut e.V.",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Deutsches Museum",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "fortiss GmbH",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Fraunhofer-Gesellschaft zur Förderung der angewandten Forschung e.V.",
+   0,
+   {
+    "city": "München",
+    "site_note": "einschließlich sämtlicher Forschungsstätten in Deutschland"
+   }
+  ],
+  [
+   "Hochschule der Bayerischen Wirtschaft für angewandte Wissenschaften",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Hochschule für Angewandte Sprachen",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Hochschule für Fernsehen und Film München",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Hochschule für Musik und Theater München",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Hochschule für Philosophie",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Hochschule Macromedia",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Hochschule München",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "ifo Institut - Leibniz Institut für Wirtschaftsforschung an der Universität München e.V.",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Institut für Mikrobiologie der Bundeswehr",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Institut für Pharmakologie und Toxikologie der Bundeswehr",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Institut für Radiobiologie der Bundeswehr",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Katholische Stiftungsfachhochschule München",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Klinikum der Ludwig-Maximilians-Universität München, Anstalt des öffentlichen Rechts (AöR)",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Klinikum rechts der Isar der Technischen Universität München",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Ludwig-Maximilians-Universität München",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Max-Planck-Gesellschaft zur Förderung der Wissenschaften e.V.",
+   0,
+   {
+    "city": "München",
+    "site_note": "einschließlich sämtlicher Forschungsstätten"
+   }
+  ],
+  [
+   "Munich Business School",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "QUBIG GmbH",
+   0,
+   {
+    "city": "München",
+    "valid_until": "2029-03-31"
+   }
+  ],
+  [
+   "Technische Universität München",
+   0,
+   {
+    "city": "München"
+   }
+  ],
+  [
+   "Universität der Bundeswehr München",
+   0,
+   {
+    "city": "Neubiberg"
+   }
+  ],
+  [
+   "Augustana-Hochschule",
+   0,
+   {
+    "city": "Neuendettelsau"
+   }
+  ],
+  [
+   "Helmholtz-Zentrum München-Deutsches Forschungszentrum für Gesundheit und Umwelt GmbH",
+   0,
+   {
+    "city": "Neuherberg"
+   }
+  ],
+  [
+   "Hochschule Neu-Ulm",
+   0,
+   {
+    "city": "Neu-Ulm"
+   }
+  ],
+  [
+   "Akademie der Bildenden Künste Nürnberg",
+   0,
+   {
+    "city": "Nürnberg"
+   }
+  ],
+  [
+   "Evangelische Hochschule Nürnberg",
+   0,
+   {
+    "city": "Nürnberg"
+   }
+  ],
+  [
+   "Germanisches Nationalmuseum",
+   0,
+   {
+    "city": "Nürnberg"
+   }
+  ],
+  [
+   "Hochschule für Musik Nürnberg",
+   0,
+   {
+    "city": "Nürnberg"
+   }
+  ],
+  [
+   "Institut für Arbeitsmarkt- und Berufsforschung der Bundesagentur für Arbeit",
+   0,
+   {
+    "city": "Nürnberg"
+   }
+  ],
+  [
+   "Internationale Akademie Nürnberger Prinzipien",
+   0,
+   {
+    "city": "Nürnberg"
+   }
+  ],
+  [
+   "Klinikum Nürnberg Medical School GmbH",
+   0,
+   {
+    "city": "Nürnberg",
+    "valid_until": "2027-06-30"
+   }
+  ],
+  [
+   "Technische Hochschule Nürnberg",
+   0,
+   {
+    "city": "Nürnberg"
+   }
+  ],
+  [
+   "Technische Universität Nürnberg",
+   0,
+   {
+    "city": "Nürnberg"
+   }
+  ],
+  [
+   "Universität Passau",
+   0,
+   {
+    "city": "Passau"
+   }
+  ],
+  [
+   "Hochschule für Katholische Kirchenmusik und Musikpädagogik",
+   0,
+   {
+    "city": "Regensburg"
+   }
+  ],
+  [
+   "Institut für Ostrecht München e. V.",
+   0,
+   {
+    "city": "Regensburg"
+   }
+  ],
+  [
+   "Ostbayerische Technische Hochschule Regensburg",
+   0,
+   {
+    "city": "Regensburg"
+   }
+  ],
+  [
+   "Universität Regensburg",
+   0,
+   {
+    "city": "Regensburg"
+   }
+  ],
+  [
+   "Hochschule Rosenheim",
+   0,
+   {
+    "city": "Rosenheim"
+   }
+  ],
+  [
+   "Hochschule für Musik Würzburg",
+   0,
+   {
+    "city": "Würzburg"
+   }
+  ],
+  [
+   "Technische Hochschule Würzburg-Schweinfurt",
+   0,
+   {
+    "city": "Würzburg"
+   }
+  ],
+  [
+   "Universität Würzburg",
+   0,
+   {
+    "city": "Würzburg"
+   }
+  ],
+  [
+   "Adelphi Research GmbH",
+   0,
+   {
+    "city": "Berlin",
+    "valid_until": "2027-06-30"
+   }
+  ],
+  [
+   "AiF Projekt GmbH",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Akademie der Künste Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Akkon-Hochschule",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Alice Salomon Hochschule Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "American Academy in Berlin GmbH",
+   0,
+   {
+    "city": "Berlin",
+    "valid_until": "2030-06-30"
+   }
+  ],
+  [
+   "Bard College Berlin, A Liberal Arts University",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "BAU International Berlin University of Applied Sciences",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Bauhaus der Erde gGmbH",
+   0,
+   {
+    "city": "Berlin",
+    "valid_until": "2028-12-31"
+   }
+  ],
+  [
+   "bbw Hochschule",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Berlin-Brandenburgische Akademie der Wissenschaften",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Berliner Institut für Gesundheitsforschung",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Berliner Technische Kunsthochschule",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Beuth Hochschule für Technik Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Bundesamt für kerntechnische Entsorgung",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Bundesanstalt für Materialforschung und -prüfung",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Bundesinstitut für Risikobewertung",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Business School Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "DEKRA Hochschule Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Design akademie Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Deutsche Industrieforschungsgemeinschaft Konrad Zuse e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Deutsche Institut für Normung e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Deutsches Archäologisches Institut",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Deutsches Institut für Wirtschaftsforschung",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Deutsches Rheuma-Forschungszentrum Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Deutsches Rheuma-Forschungszentrum Berlin (DRFZ)",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Deutsches Zentrum für Altersfragen",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "ECCHR European Center for Constitutional and Human Rights e.V.",
+   0,
+   {
+    "city": "Berlin",
+    "valid_until": "2031-05-31"
+   }
+  ],
+  [
+   "Ecologic Institut gGmbH",
+   0,
+   {
+    "city": "Berlin",
+    "valid_until": "2028-10-31"
+   }
+  ],
+  [
+   "ESCP Europe Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "ESMOD Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "ESMT European School of Management and Technology",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "EuroNorm GmbH",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Evangelische Hochschule Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Fachinformationsverbund Internationale Beziehungen und Länderkunde",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Ferdinand-Braun-Institut-Leibniz-Institut für Höchstfrequenztechnik",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Forschungsverbund Berlin e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Forum Transregionale Studien e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Freie Universität Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Geisteswissenschaftliche Zentren Berlin e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "German Marshall Fund of the United States (GMF)",
+   0,
+   {
+    "city": "Berlin",
+    "valid_until": "2030-10-31"
+   }
+  ],
+  [
+   "Germany Trade and Invest-Gesellschaft für Außenwirtschaft und Standortmarketing",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "H2 Think gGmbH",
+   0,
+   {
+    "city": "Berlin",
+    "valid_until": "2029-02-28"
+   }
+  ],
+  [
+   "Helmholtz-Zentrum Berlin für Materialien und Energie GmbH (HZB)",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Hertie School of Governance",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Hochschule für angewandte Pädagogik",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Hochschule für Gesundheit & Sport, Technik & Kunst",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Hochschule für Medien, Kommunikation und Wirtschaft",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Hochschule für Musik Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Hochschule für Schauspielkunst Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Hochschule für Technik und Wirtschaft Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Hochschule für Wirtschaft und Recht Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Hochschule für Wirtschaft, Technik und Kultur",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Humboldt-Universität zu Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "IB-Hochschule Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "ICI Gemeinnütziges Institut für Cultural Inquiry Berlin GmbH",
+   0,
+   {
+    "city": "Berlin",
+    "valid_until": "2027-06-30"
+   }
+  ],
+  [
+   "Institut für Europäische Politik e.V. (IEP)",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Jüdisches Museum Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Katholische Hochschule für Sozialwesen Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Konrad-Zuse-Zentrum für Informationstechnik Berlin",
+   0,
+   {
+    "city": "Berlin-Dahlem"
+   }
+  ],
+  [
+   "KWB Kompetenzzentrum Wasser Berlin gGmbH",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Leibniz-Insitut für Kristallzüchtung im Forschungsverbund Berlin e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Leibniz-Institut für Gewässerökologie und Binnenfischerei im Forschungsverbund Berlin e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Leibniz-Institut für Molekulare Pharmakologie im Forschungsverbund Berlin e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Leibniz-Institut für Zoo-und Wildtierforschung im Forschungsverbund Berlin e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Max-Born-Institut für Nichtlineare Optik und Kurzzeitspektroskopie im Forschungsverbund Berlin e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Max-Delbrück-Centrum für Molekulare Medizin in der Helmholtz-Gemeinschaft (MDC)",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Mediadesign Hochschule",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Medical School Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Museum für Naturkunde- Leibniz-Institut für Evolutions-und Biodiversitätsforschung",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Paul-Drude-Institut für Festkörperelektronik-Leibniz-Institut im Forschungsverbund Berlin e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Psychologische Hochschule Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Quadriga Hochschule Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Robert-Koch-Institut, Bundesinstitut für Infektionskrankheiten und nicht übertragbare Krankheiten",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Rockwool Foundation Berlin",
+   0,
+   {
+    "city": "Berlin",
+    "valid_until": "2031-09-30"
+   }
+  ],
+  [
+   "SRH Hochschule Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "SRH Hochschule der populären Künste",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Staatsbibliothek zu Berlin - Preußischer Kulturbesitz",
+   0,
+   {
+    "city": "Berlin",
+    "site_note": "beide Standorte"
+   }
+  ],
+  [
+   "Steinbeis-Hochschule Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Stiftung der Deutschen Wirtschaft gGmbH im Haus der Deutschen Wirtschaft",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Stiftung Wissenschaft und Politik",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Touro College Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "TU Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Universität der Künste Berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Urban Electric Mobility Initiative (UEMI) gGmbH",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "VDI/VDE Innovation + Technik GmbH",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Weierstraß-Institut für angewandte Analysis und Stochastik im Forschungsverbund Berlin e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "weißensee kunsthochschule berlin",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Wissenschaftskolleg zu Berlin Institute for Advanced Study e.V.",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Wissenschaftszentrum Berlin für Sozialforschung gGmbH",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Zentrum für Osteuropa- und internationale Studien (ZOiS) gGmbH",
+   0,
+   {
+    "city": "Berlin"
+   }
+  ],
+  [
+   "Technische Hochschule Brandenburg",
+   0,
+   {
+    "city": "Brandenburg"
+   }
+  ],
+  [
+   "Brandenburgische Technische Universität (BTU) Cottbus–Senftenberg",
+   0,
+   {
+    "city": "Cottbus"
+   }
+  ],
+  [
+   "Hochschule für nachhaltige Entwicklung",
+   0,
+   {
+    "city": "Eberswalde"
+   }
+  ],
+  [
+   "Leibniz-Institut für Regionalentwicklung und Strukturplanung e.V.",
+   0,
+   {
+    "city": "Erkner"
+   }
+  ],
+  [
+   "Leibniz-Institut für Raumbezogene Sozialforschung e.V.",
+   0,
+   {
+    "city": "Erkner"
+   }
+  ],
+  [
+   "Europa-Universität Viadrina Frankfurt (Oder)",
+   0,
+   {
+    "city": "Frankfurt (Oder)"
+   }
+  ],
+  [
+   "Leibniz-Institut für Innovative Mikroelektronik GmbH",
+   0,
+   {
+    "city": "Frankfurt (Oder)"
+   }
+  ],
+  [
+   "Leibniz-Institut für Gemüse- und Zierpflanzenbau (IGZ) e.V.",
+   0,
+   {
+    "city": "Großbeeren"
+   }
+  ],
+  [
+   "Länderinstitut für Bienenkunde Hohen Neuendorf e.V.",
+   0,
+   {
+    "city": "Hohen Neuendorf"
+   }
+  ],
+  [
+   "Leibniz-Zentrum für Agrarlandschaftsforschung e.V.",
+   0,
+   {
+    "city": "Müncheberg"
+   }
+  ],
+  [
+   "Medizinische Hochschule Brandenburg Theodor Fontane",
+   0,
+   {
+    "city": "Neuruppin"
+   }
+  ],
+  [
+   "Deutsches Institut für Ernährungsforschung Potsdam-Rehbrücke (DIfE)",
+   0,
+   {
+    "city": "Nuthetal"
+   }
+  ],
+  [
+   "Fachhochschule Clara Hoffbauer Potsdam - University of Applied Sciences",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Fachhochschule für Sport und Management Potsdam",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Fachhochschule Potsdam",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Filmuniversität Babelsberg",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Hasso-Plattner-Institut für Digital Engineering gGmbH",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Helmholtz-Zentrum Potsdam - Deutsches GeoForschungsZentrum",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Institute for Advanced Sustainability Studies e.V.",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Leibniz-Institut für Agrartechnik Potsdam-Bornim e.V.",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Leibniz-Institut für Astrophysik Potsdam",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Potsdam-Institut für Klimafolgenforschung e.V.",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Stiftung Einstein Forum",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Universität Potsdam",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Zentrum für Militärgeschichte und Sozialwissenschaften der Bundeswehr",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Zentrum für Zeithistorische Forschung Potsdam e.V.",
+   0,
+   {
+    "city": "Potsdam"
+   }
+  ],
+  [
+   "Technische Hochschule Wildau",
+   0,
+   {
+    "city": "Wildau"
+   }
+  ],
+  [
+   "Theologische Hochschule Elstal",
+   0,
+   {
+    "city": "Wustermark"
+   }
+  ],
+  [
+   "Alfred-Wegner-Institut Helmholtz-Zentrum für Polar-und Meeresforschung",
+   0,
+   {
+    "city": "Bremen"
+   }
+  ],
+  [
+   "APOLLON Hochschule der Gesundheitswirtschaft",
+   0,
+   {
+    "city": "Bremen"
+   }
+  ],
+  [
+   "BIBA - Bremer Institut für Produktion und Logsitik GmbH",
+   0,
+   {
+    "city": "Bremen"
+   }
+  ],
+  [
+   "Constructor University Bremen gGmbH",
+   0,
+   {
+    "city": "Bremen"
+   }
+  ],
+  [
+   "Faserinstitut Bremen e.V.",
+   0,
+   {
+    "city": "Bremen"
+   }
+  ],
+  [
+   "FWBI Friedrich Wilhelm Bessel Institut",
+   0,
+   {
+    "city": "Bremen"
+   }
+  ],
+  [
+   "Hochschule Bremen",
+   0,
+   {
+    "city": "Bremen"
+   }
+  ],
+  [
+   "Hochschule für Künste Bremen",
+   0,
+   {
+    "city": "Bremen"
+   }
+  ],
+  [
+   "Hochschule für Öffentliche Verwaltung Bremen",
+   0,
+   {
+    "city": "Bremen"
+   }
+  ],
+  [
+   "Leibniz-Institut für Präventionsforschung und Epidemiologie-BIPS GmbH",
+   0,
+   {
+    "city": "Bremen"
+   }
+  ],
+  [
+   "Leibniz-Zentrum für Marine Tropenökologie GmbH",
+   0,
+   {
+    "city": "Bremen"
+   }
+  ],
+  [
+   "Universität Bremen",
+   0,
+   {
+    "city": "Bremen"
+   }
+  ],
+  [
+   "Deutsches Schiffahrtsmuseum (DSM) - Leibniz-Institut für deutsche Schifffahrtsgeschichte",
+   0,
+   {
+    "city": "Bremerhaven"
+   }
+  ],
+  [
+   "Hochschule Bremerhaven",
+   0,
+   {
+    "city": "Bremerhaven"
+   }
+  ],
+  [
+   "Akademie der Wissenschaften in Hamburg",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Bernhard-Nocht-Institut für Tropenmedizin",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Brand Academy - Hamburg",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Bucerius Law School",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Bundesamt für Seeschifffahrt und Hydrographie",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Cutaneon Skin & Hair Innovations GmbH",
+   0,
+   {
+    "city": "Hamburg",
+    "valid_until": "2030-08-31"
+   }
+  ],
+  [
+   "Deutsches Elektronen-Synchrotron",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "EBC Hochschule",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Europäische Fernhochschule Hamburg",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Evangelische Hochschule für Soziale Arbeit & Diakonie",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "German Institute for Global and Area Studies (GIGA) - Leibniz-Institut für Globale und Regionale Studien",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "HafenCity Universität Hamburg",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Hamburg Institute for Advanced Study (HIAS) e.V.",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Hamburg School of Business Administration",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Helmut-Schmidt-Universität/Universität der Bundeswehr",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "HFH Hamburger Fern-Hochschule",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Hochschule für Angewandte Wissenschaften Hamburg",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Hochschule für Bildende Künste Hamburg",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Hochschule für Musik und Theater Hamburg",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Institut für Friedensforschung und Sicherheitspolitik an der Universität Hamburg",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Kühne Logistics University",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Leibniz-Institut für Virologie",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Medical School Hamburg",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Northern Business School",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Projektträger DESY",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "ScReIn GmbH",
+   0,
+   {
+    "city": "Hamburg",
+    "valid_until": "2029-07-31"
+   }
+  ],
+  [
+   "TU Hamburg-Harburg",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "Universität Hamburg",
+   0,
+   {
+    "city": "Hamburg"
+   }
+  ],
+  [
+   "accadis Hochschule",
+   0,
+   {
+    "city": "Bad Homburg"
+   }
+  ],
+  [
+   "DIPLOMA Hochschule",
+   0,
+   {
+    "city": "Bad Sooden-Allendorf"
+   }
+  ],
+  [
+   "Evangelische Hochschule Darmstadt",
+   0,
+   {
+    "city": "Darmstadt"
+   }
+  ],
+  [
+   "GSI Helmholtzzentrum für Schwerionenforschung Gmbh",
+   0,
+   {
+    "city": "Darmstadt"
+   }
+  ],
+  [
+   "Hochschule Darmstadt",
+   0,
+   {
+    "city": "Darmstadt"
+   }
+  ],
+  [
+   "TU Darmstadt",
+   0,
+   {
+    "city": "Darmstadt"
+   }
+  ],
+  [
+   "Theologisches Seminar Ewersbach",
+   0,
+   {
+    "city": "Dietzhölztal"
+   }
+  ],
+  [
+   "Bundesamt für Kartographie und Geodäsie",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "Chemotherapeutisches Forschungsinstitut Georg- Speyer-Haus, Stiftung des privaten Rechts",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "Deutsches Institut für Internationle Pädagogische Forschung (DIPF)",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "FIAS - Frankfurt Institute for Advanced Studies",
+   0,
+   {
+    "city": "Frankfurt am Main",
+    "valid_until": "2029-03-31"
+   }
+  ],
+  [
+   "Frankfurt School of Finance & Management",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "Frankfurt University of Applied Sciences",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "Hochschule für Bildende Künste",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "Hochschule für Musik und Darstellende Kunst Frankfurt am Main",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "Leibniz-Institut für Finanzmarktforschung SAFE e. V.",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "Leibniz-Institut Hessische Stiftung Friedens-und Konfliktforschung (HSFK)",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "Philosophisch-Theologische Hochschule Sankt Georgen Frankfurt am Main",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "Provadis School of International Management and Technology",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "Senckenbergische Naturforschende Gesellschaft",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "Universität Frankfurt am Main",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "WTI-Frankfurt eG",
+   0,
+   {
+    "city": "Frankfurt am Main"
+   }
+  ],
+  [
+   "Hochschule Fulda",
+   0,
+   {
+    "city": "Fulda"
+   }
+  ],
+  [
+   "Theologische Fakultät Fulda",
+   0,
+   {
+    "city": "Fulda"
+   }
+  ],
+  [
+   "Hochschule Geisenheim",
+   0,
+   {
+    "city": "Geisenheim"
+   }
+  ],
+  [
+   "Freie Theologische Hochschule Gießen",
+   0,
+   {
+    "city": "Gießen"
+   }
+  ],
+  [
+   "Technische Hochschule Mittelhessen - THM",
+   0,
+   {
+    "city": "Gießen"
+   }
+  ],
+  [
+   "Universität Gießen",
+   0,
+   {
+    "city": "Gießen"
+   }
+  ],
+  [
+   "Hochschule Fresenius",
+   0,
+   {
+    "city": "Idstein"
+   }
+  ],
+  [
+   "CVJM-Hochschule Kassel",
+   0,
+   {
+    "city": "Kassel"
+   }
+  ],
+  [
+   "Universität Kassel",
+   0,
+   {
+    "city": "Kassel"
+   }
+  ],
+  [
+   "Paul-Ehrlich-Institut-Bundesinstitut für Impfstoffe und biomedizinische Arzneimittel",
+   0,
+   {
+    "city": "Langen"
+   }
+  ],
+  [
+   "Evangelische Hochschule Tabor",
+   0,
+   {
+    "city": "Marburg"
+   }
+  ],
+  [
+   "Herder-Institut für historische Ostmitteleuropaforschung (HI)-Institut der Leibniz-Gemeinschaft",
+   0,
+   {
+    "city": "Marburg"
+   }
+  ],
+  [
+   "Universität Marburg",
+   0,
+   {
+    "city": "Marburg"
+   }
+  ],
+  [
+   "Lutherische Theologische Hochschule Oberursel",
+   0,
+   {
+    "city": "Oberursel"
+   }
+  ],
+  [
+   "Hochschule für Gestaltung Offenbach",
+   0,
+   {
+    "city": "Offenbach"
+   }
+  ],
+  [
+   "Deutscher Wetterdienst",
+   0,
+   {
+    "city": "Offenbach"
+   }
+  ],
+  [
+   "Fachinformationsstelle und Deutsche Meteorologische Bibliothek, DWD",
+   0,
+   {
+    "city": "Offenbach am Main"
+   }
+  ],
+  [
+   "Wilhelm Büchner Hochschule",
+   0,
+   {
+    "city": "Pfungstadt"
+   }
+  ],
+  [
+   "EBS Universität",
+   0,
+   {
+    "city": "Wiesbaden"
+   }
+  ],
+  [
+   "Hessische Hochschule für Polizei und Verwaltung",
+   0,
+   {
+    "city": "Wiesbaden"
+   }
+  ],
+  [
+   "Hochschule RheinMain",
+   0,
+   {
+    "city": "Wiesbaden"
+   }
+  ],
+  [
+   "Bundesinstitut für Bevölkerungsforschung",
+   0,
+   {
+    "city": "Wiesbaden"
+   }
+  ],
+  [
+   "Leibniz Institut für Nutztierbiologie",
+   0,
+   {
+    "city": "Dummerstorf"
+   }
+  ],
+  [
+   "Universität Greifswald",
+   0,
+   {
+    "city": "Greifswald"
+   }
+  ],
+  [
+   "Leibniz-Institut für Plasmaforschung und Technologie e.V.",
+   0,
+   {
+    "city": "Greifswald"
+   }
+  ],
+  [
+   "Michael Succow-Stiftung",
+   0,
+   {
+    "city": "Greifswald",
+    "valid_until": "2030-09-30"
+   }
+  ],
+  [
+   "Friedrich-Loeffler-Institut - Bundesforschungsinstitut für Tiergesundheit",
+   0,
+   {
+    "city": "Greifswald - Insel Riems"
+   }
+  ],
+  [
+   "Fachagentur Nachwachsende Rohstoffe e.V.",
+   0,
+   {
+    "city": "Gülzow-Prüzen"
+   }
+  ],
+  [
+   "Leibniz-Institut für Atmosphärenphysik e.V. an der Universität Rostock",
+   0,
+   {
+    "city": "Kühlungsborn"
+   }
+  ],
+  [
+   "Hochschule Neubrandenburg",
+   0,
+   {
+    "city": "Neubrandenburg"
+   }
+  ],
+  [
+   "Hochschule für Musik und Theater Rostock",
+   0,
+   {
+    "city": "Rostock"
+   }
+  ],
+  [
+   "Universität Rostock",
+   0,
+   {
+    "city": "Rostock"
+   }
+  ],
+  [
+   "Leibniz-Institut für Ostseeforschung Warnemünde",
+   0,
+   {
+    "city": "Rostock"
+   }
+  ],
+  [
+   "Leibniz-Institut für Katalyse e.V. an der Universität Rostock",
+   0,
+   {
+    "city": "Rostock"
+   }
+  ],
+  [
+   "Hochschule Stralsund",
+   0,
+   {
+    "city": "Stralsund"
+   }
+  ],
+  [
+   "Hochschule Wismar",
+   0,
+   {
+    "city": "Wismar"
+   }
+  ],
+  [
+   "Hochschule für Bildende Künste Braunschweig",
+   0,
+   {
+    "city": "Braunschweig"
+   }
+  ],
+  [
+   "Technische Universität (TU) Braunschweig",
+   0,
+   {
+    "city": "Braunschweig"
+   }
+  ],
+  [
+   "Leibniz-Institut DSMZ-Deutsche Sammlung von Mikroorganismen und Zellkulturen GmbH",
+   0,
+   {
+    "city": "Braunschweig"
+   }
+  ],
+  [
+   "Physikalisch-Technische Bundesanstalt",
+   0,
+   {
+    "city": "Braunschweig"
+   }
+  ],
+  [
+   "Helmholtz-Zentrum für Infektionsforschung GmbH (HZI)",
+   0,
+   {
+    "city": "Braunschweig"
+   }
+  ],
+  [
+   "Georg-Eckert-Institut (GEI)-Leibniz-Institut für internationale Schulbuchforschung",
+   0,
+   {
+    "city": "Braunschweig"
+   }
+  ],
+  [
+   "Johann Heinrich von Thünen-Institut, Bundesforschungsinstitut für Ländliche Räume, Wald und Fischerei",
+   0,
+   {
+    "city": "Braunschweig"
+   }
+  ],
+  [
+   "hochschule 21",
+   0,
+   {
+    "city": "Buxtehude"
+   }
+  ],
+  [
+   "TU Clausthal",
+   0,
+   {
+    "city": "Clausthal-Zellerfeld"
+   }
+  ],
+  [
+   "Stiftung Hanse-Wissenschaftskolleg",
+   0,
+   {
+    "city": "Delmenhorst"
+   }
+  ],
+  [
+   "Hochschule Emden/Leer",
+   0,
+   {
+    "city": "Emden"
+   }
+  ],
+  [
+   "Akademie der Wissenschaften zu Göttingen",
+   0,
+   {
+    "city": "Göttingen"
+   }
+  ],
+  [
+   "Deutsches Primatenzentrum GmbH Leibniz-Institut für Primatenforschung",
+   0,
+   {
+    "city": "Göttingen"
+   }
+  ],
+  [
+   "Private Hochschule Göttingen",
+   0,
+   {
+    "city": "Göttingen"
+   }
+  ],
+  [
+   "Universität Göttingen",
+   0,
+   {
+    "city": "Göttingen"
+   }
+  ],
+  [
+   "Verein der Zuckerindustrie e.V. - Institut für Zuckerrübenforschung",
+   0,
+   {
+    "city": "Göttingen",
+    "valid_until": "2027-02-28"
+   }
+  ],
+  [
+   "Hochschule Weserbergland",
+   0,
+   {
+    "city": "Hameln"
+   }
+  ],
+  [
+   "Akademie für Raumforschung und Landesplanung (ARL)",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Bundesanstalt für Geowissenschaften und Rohstoffe",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Deutsches Institut für Kautschuktechnologie e.V.",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Deutsches Zentrum für Hochschul-und Wissenschaftsforschung",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Fachhochschule für die Wirtschaft Hannover",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Hochschule für Musik, Theater und Medien Hannover",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Hochschule Hannover",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Kommunale Hochschule für Verwaltung in Niedersachsen",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Landesmuseum Hannover",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Leibniz-Fachhochschule Hannover",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Leibniz-Institut für Angewandte Geophysik",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Leibniz Universität Hannover",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Medizinische Hochschule Hannover",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "TIB – Leibniz-Informationszentrum Technik und Naturwissenschaften",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Tierärztliche Hochschule Hannover",
+   0,
+   {
+    "city": "Hannover"
+   }
+  ],
+  [
+   "Fachhochschule für Interkulturelle Theologie Hermannsburg",
+   0,
+   {
+    "city": "Hermannsburg"
+   }
+  ],
+  [
+   "Hochschule Hildesheim/Holzminden/Göttingen",
+   0,
+   {
+    "city": "Hildesheim"
+   }
+  ],
+  [
+   "Universität Hildesheim",
+   0,
+   {
+    "city": "Hildesheim"
+   }
+  ],
+  [
+   "Stiftung Universität Hildesheim -rechtsfähige Stiftung öffentlichen Rechts",
+   0,
+   {
+    "city": "Hildesheim"
+   }
+  ],
+  [
+   "Leuphana Universität Lüneburg",
+   0,
+   {
+    "city": "Lüneburg"
+   }
+  ],
+  [
+   "Wehrwissenschaftliche Institut für Schutztechnologien- ABC Schutz",
+   0,
+   {
+    "city": "Munster"
+   }
+  ],
+  [
+   "Bundesinstitut für Kultur und Geschichte der Deutschen im östlichen Europa",
+   0,
+   {
+    "city": "Oldenburg"
+   }
+  ],
+  [
+   "Universität Oldenburg",
+   0,
+   {
+    "city": "Oldenburg"
+   }
+  ],
+  [
+   "Hochschule Osnabrück",
+   0,
+   {
+    "city": "Osnabrück"
+   }
+  ],
+  [
+   "Universität Osnabrück",
+   0,
+   {
+    "city": "Osnabrück"
+   }
+  ],
+  [
+   "Deutsche Stiftung Friedensforschung",
+   0,
+   {
+    "city": "Osnabrück"
+   }
+  ],
+  [
+   "Deutsche Bundesstiftung Umwelt",
+   0,
+   {
+    "city": "Osnabrück"
+   }
+  ],
+  [
+   "Hochschule für Künste im Sozialen",
+   0,
+   {
+    "city": "Ottersberg"
+   }
+  ],
+  [
+   "Bundesamt für Strahlenschutz",
+   0,
+   {
+    "city": "Salzgitter"
+   }
+  ],
+  [
+   "PHWT Vechta/Diepholz/Oldenburg",
+   0,
+   {
+    "city": "Vechta"
+   }
+  ],
+  [
+   "Universität Vechta",
+   0,
+   {
+    "city": "Vechta"
+   }
+  ],
+  [
+   "Jade Hochschule - Wilhelmshaven/Oldenburg/Elsfleth",
+   0,
+   {
+    "city": "Wilhelmshaven"
+   }
+  ],
+  [
+   "Institut für Vogelforschung \"Vogelwarte Helgoland\"",
+   0,
+   {
+    "city": "Wilhelmshaven"
+   }
+  ],
+  [
+   "Ostfalia Hochschule",
+   0,
+   {
+    "city": "Wolfenbüttel"
+   }
+  ],
+  [
+   "Fachhochschule Aachen",
+   0,
+   {
+    "city": "Aachen"
+   }
+  ],
+  [
+   "RWTH Aachen",
+   0,
+   {
+    "city": "Aachen"
+   }
+  ],
+  [
+   "Forschungsinstitut für Rationalisierung e.V. an der RWTH Aachen",
+   0,
+   {
+    "city": "Aachen"
+   }
+  ],
+  [
+   "DWI-Leibniz-Institut für Interaktive Materialien e.V.",
+   0,
+   {
+    "city": "Aachen"
+   }
+  ],
+  [
+   "Alanus Hochschule für Kunst und Gesellschaft",
+   0,
+   {
+    "city": "Alfter"
+   }
+  ],
+  [
+   "Internationale Hochschule Bad Honnef",
+   0,
+   {
+    "city": "Bad Honnef"
+   }
+  ],
+  [
+   "Bundesanstalt für Straßenwesen",
+   0,
+   {
+    "city": "Bergisch Gladbach"
+   }
+  ],
+  [
+   "Fachhochschule Bielefeld",
+   0,
+   {
+    "city": "Bielefeld"
+   }
+  ],
+  [
+   "Fachhochschule der Diakonie",
+   0,
+   {
+    "city": "Bielefeld"
+   }
+  ],
+  [
+   "Fachhochschule des Mittelstands",
+   0,
+   {
+    "city": "Bielefeld"
+   }
+  ],
+  [
+   "Universität Bielefeld",
+   0,
+   {
+    "city": "Bielefeld"
+   }
+  ],
+  [
+   "Berufsgenossenschaftliches Universitätsklinikum Bergmannsheil gGmbH",
+   0,
+   {
+    "city": "Bochum",
+    "valid_until": "2028-10-31"
+   }
+  ],
+  [
+   "Center for Advanced Internet Studies (CAIS) gGmbH",
+   0,
+   {
+    "city": "Bochum"
+   }
+  ],
+  [
+   "Deutsches Bergbau-Museum Bochum (DBM)",
+   0,
+   {
+    "city": "Bochum"
+   }
+  ],
+  [
+   "EBZ Business School",
+   0,
+   {
+    "city": "Bochum"
+   }
+  ],
+  [
+   "Evangelische Hochschule Rheinland-Westfalen-Lippe",
+   0,
+   {
+    "city": "Bochum"
+   }
+  ],
+  [
+   "Hochschule Bochum",
+   0,
+   {
+    "city": "Bochum"
+   }
+  ],
+  [
+   "Hochschule für Gesundheit",
+   0,
+   {
+    "city": "Bochum"
+   }
+  ],
+  [
+   "Katholisches Klinikum Bochum gGmbH",
+   0,
+   {
+    "city": "Bochum",
+    "valid_until": "2031-09-30",
+    "site_note": "Weitere Forschungsstätten: St. Josef-Hospital, Gudrunstr. 56, 44791 Bochum; St. Elisabeth-Hospital, Bleichstr. 15, 44791 Bochum; Klinik Blankenstein, Im Vogelsang 5-11, 45527 Hattingen; St. Maria-Hilf-Krankenhaus, Hiltroper Landwehr 11-13, 44805 Bochum; Marien-Hospital Wattenscheid, Parkstraße 15, 44866 Bochum."
+   }
+  ],
+  [
+   "Ruhr-Universität Bochum",
+   0,
+   {
+    "city": "Bochum"
+   }
+  ],
+  [
+   "Technische Hochschule Georg Agricola",
+   0,
+   {
+    "city": "Bochum"
+   }
+  ],
+  [
+   "Alexander von Humboldt-Stiftung",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Bonn International Centre for Conflict Studies (BICC) gGmbH",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Bundesamt für Naturschutz",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Bundesanstalt für Landwirtschaft und Ernährung",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Bundesinstitut für Arzneimittel und Medizinprodukte",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Bundesinstitut für Bau-, Stadt-und Raumforschung im Bundesamt für Bauwesen und Raumordnung",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Bundesinstitut für Berufsbildung",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Bundesinstitut für Sportwissenschaft",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Deutsche Forschungsgemeinschaft (DFG)",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Deutscher Akademischer Austauschdienst (DAAD) e.V.",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Deutsches Evaluierungsinstitut der Entwicklungszusammenarbeit",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Deutsches Institut für Entwicklungspolitik",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Deutsches Institut für Erwachsenenbildung-Leibniz-Zentrum für Lebenslanges Lernen e.V. (DIE)",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Deutsches Zentrum für Neurodegenerative Erkrankungen e. V.",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "DLR Projekträger",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "DLR Raumfahrtmanagement",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Hochschule der Sparkassen-Finanzgruppe",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Leibniz-Institut zur Analyse des Biodiversitätswandels (LIB)",
+   0,
+   {
+    "city": "Bonn",
+    "site_note": "Weitere Forschungsstätten: Adenauerallee 160, 53113 Bonn; Friedrich-Hirzebruch-Allee 3, 53115 Bonn; Martin-Luther-King-Platz 3, 20146 Hamburg; Grindelallee 48, 20146 Hamburg; Bundesstraße 55, 20146 Hamburg."
+   }
+  ],
+  [
+   "Nordrhein-Westfälische Akademie für Internationale Politik gGmbH",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Projekträger Luftfahrtforschung und -technologie",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Stiftung caesar (Center of Advanced European Studies and Research)",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Universität Bonn",
+   0,
+   {
+    "city": "Bonn"
+   }
+  ],
+  [
+   "Europäische Fachhochschule Rhein/Erft",
+   0,
+   {
+    "city": "Brühl"
+   }
+  ],
+  [
+   "Hochschule für Musik Detmold",
+   0,
+   {
+    "city": "Detmold"
+   }
+  ],
+  [
+   "Fachhochschule Dortmund",
+   0,
+   {
+    "city": "Dortmund"
+   }
+  ],
+  [
+   "International School of Management",
+   0,
+   {
+    "city": "Dortmund"
+   }
+  ],
+  [
+   "Technische Universität Dortmund",
+   0,
+   {
+    "city": "Dortmund"
+   }
+  ],
+  [
+   "Forschungsgesellschaft für Arbeitsphysiologie und Arbeitsschutz e.V.",
+   0,
+   {
+    "city": "Dortmund"
+   }
+  ],
+  [
+   "Gesellschaft zur Förderung der Analytischen Wissenschaften e.V.",
+   0,
+   {
+    "city": "Dortmund"
+   }
+  ],
+  [
+   "ILS-Institut für Landes-und Stadtentwicklungsforschung gGmbH",
+   0,
+   {
+    "city": "Dortmund"
+   }
+  ],
+  [
+   "Leibniz-Institut für Arbeitsforschung an der TU Dortmund",
+   0,
+   {
+    "city": "Dortmund"
+   }
+  ],
+  [
+   "Leibniz-Institut für Analytische Wissenschaften e.V.",
+   0,
+   {
+    "city": "Dortmund"
+   }
+  ],
+  [
+   "Bundesanstalt für Arbeitsschutz und Arbeitsmedizin",
+   0,
+   {
+    "city": "Dortmund"
+   }
+  ],
+  [
+   "Rhein-Ruhr Institut für angewandte Systeminnovation e. V.",
+   0,
+   {
+    "city": "Duisburg"
+   }
+  ],
+  [
+   "Microwave Photonics GmbH",
+   0,
+   {
+    "city": "Duisburg",
+    "valid_until": "2027-09-30",
+    "site_note": "gültig für Forschungsstätte in Essener Str. 5, 46047 Oberhausen",
+    "required_sites": [
+     "Essener Str. 5"
+    ]
+   }
+  ],
+  [
+   "Fliedner Fachhochschule Düsseldorf",
+   0,
+   {
+    "city": "Düsseldorf"
+   }
+  ],
+  [
+   "Hochschule Düsseldorf",
+   0,
+   {
+    "city": "Düsseldorf"
+   }
+  ],
+  [
+   "IST-Hochschule für Management",
+   0,
+   {
+    "city": "Düsseldorf"
+   }
+  ],
+  [
+   "Kunstakademie Düsseldorf",
+   0,
+   {
+    "city": "Düsseldorf"
+   }
+  ],
+  [
+   "Robert-Schumann-Hochschule Düsseldorf",
+   0,
+   {
+    "city": "Düsseldorf"
+   }
+  ],
+  [
+   "Heinrich-Heine-Universität Düsseldorf",
+   0,
+   {
+    "city": "Düsseldorf"
+   }
+  ],
+  [
+   "Deutsche Diabetes Forschungsgesellschaft e. V.",
+   0,
+   {
+    "city": "Düsseldorf"
+   }
+  ],
+  [
+   "IUF - Leibniz-Institut für umweltmedizinische Forschung GmbH",
+   0,
+   {
+    "city": "Düsseldorf"
+   }
+  ],
+  [
+   "Max-Planck-Institut für Nachhaltige Materialien GmbH",
+   0,
+   {
+    "city": "Düsseldorf"
+   }
+  ],
+  [
+   "Nordrhein-Westfälische Akademie der Wissenschaften und der Künste",
+   0,
+   {
+    "city": "Düsseldorf"
+   }
+  ],
+  [
+   "VDI Technologiezentrum GmbH",
+   0,
+   {
+    "city": "Düsseldorf"
+   }
+  ],
+  [
+   "Folkwang Universität der Künste",
+   0,
+   {
+    "city": "Essen"
+   }
+  ],
+  [
+   "FOM Hochschule für Oekonomie & Management",
+   0,
+   {
+    "city": "Essen"
+   }
+  ],
+  [
+   "Hochschule der bildenden Künste",
+   0,
+   {
+    "city": "Essen"
+   }
+  ],
+  [
+   "Universität Duisburg-Essen",
+   0,
+   {
+    "city": "Essen"
+   }
+  ],
+  [
+   "RWI - Leibniz-Institut für Wirtschaftsforschung",
+   0,
+   {
+    "city": "Essen"
+   }
+  ],
+  [
+   "Westfälische Hochschule",
+   0,
+   {
+    "city": "Gelsenkirchen"
+   }
+  ],
+  [
+   "FernUniversität in Hagen",
+   0,
+   {
+    "city": "Hagen"
+   }
+  ],
+  [
+   "Hochschule Hamm-Lippstadt",
+   0,
+   {
+    "city": "Hamm"
+   }
+  ],
+  [
+   "SRH Hochschule für Logistik und Wirtschaft",
+   0,
+   {
+    "city": "Hamm"
+   }
+  ],
+  [
+   "Hochschule für Kirchenmusik Herford",
+   0,
+   {
+    "city": "Herford"
+   }
+  ],
+  [
+   "BiTS- Business and Information Technology School",
+   0,
+   {
+    "city": "Iserlohn"
+   }
+  ],
+  [
+   "Fachhochschule Südwestfalen",
+   0,
+   {
+    "city": "Iserlohn"
+   }
+  ],
+  [
+   "Forschungszentrum Jülich GmbH",
+   0,
+   {
+    "city": "Jülich"
+   }
+  ],
+  [
+   "Projektträger Jülich",
+   0,
+   {
+    "city": "Jülich"
+   }
+  ],
+  [
+   "IMST GmbH",
+   0,
+   {
+    "city": "Kamp-Lintfort",
+    "valid_until": "2026-11-30"
+   }
+  ],
+  [
+   "Hochschule Rhein-Waal",
+   0,
+   {
+    "city": "Kleve"
+   }
+  ],
+  [
+   "Cologne Business School",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Deutsche Sporthochschule Köln",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Hochschule für Musik und Tanz Köln",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "HSD Hochschule Döpfer",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Katholische Hochschule Nordrhein-Westfalen",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Kunsthochschule für Medien Köln",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Praxishochschule",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Rheinische Fachhochschule Köln",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Technische Hochschule Köln",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Universität zu Köln",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Deutsches Zentrum für Luft- und Raumfahrt e.V.",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Deutsche Zentralbibliothek für Medizin (ZB MED) Leibniz Informationszentrum Lebenswissenschaften",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Bundeszentrale für gesundheitliche Aufklärung",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Arbeitsgemeinschaft industrieller Forschungsvereinigungen ,,Otto von Guericke\" e.V",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Gesellschaft für Anlagen-und Reaktorsicherheit gGmbH",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Deutsches Institut für medizinische Dokumentation und Information",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "Zentrum für Luft-und Raumfahrtmedizin der Luftwaffe",
+   0,
+   {
+    "city": "Köln"
+   }
+  ],
+  [
+   "CID GmbH",
+   0,
+   {
+    "city": "Köln",
+    "valid_until": "2027-04-30"
+   }
+  ],
+  [
+   "Hochschule Niederrhein",
+   0,
+   {
+    "city": "Krefeld"
+   }
+  ],
+  [
+   "Deutsches Textilforschungszentrum Nord-West gGmbH - Institut an der Universität Duisburg-Essen",
+   0,
+   {
+    "city": "Krefeld"
+   }
+  ],
+  [
+   "Hochschule Ostwestfalen-Lippe",
+   0,
+   {
+    "city": "Lemgo"
+   }
+  ],
+  [
+   "Hochschule Ruhr West",
+   0,
+   {
+    "city": "Mülheim"
+   }
+  ],
+  [
+   "Max-Planck-Institut für Kohlenforschung",
+   0,
+   {
+    "city": "Mülheim an der Ruhr"
+   }
+  ],
+  [
+   "Fachhochschule Münster",
+   0,
+   {
+    "city": "Münster"
+   }
+  ],
+  [
+   "Kunstakademie Münster",
+   0,
+   {
+    "city": "Münster"
+   }
+  ],
+  [
+   "Philosophisch-Theologische Hochschule Münster",
+   0,
+   {
+    "city": "Münster"
+   }
+  ],
+  [
+   "Universität Münster",
+   0,
+   {
+    "city": "Münster"
+   }
+  ],
+  [
+   "Fachhochschule der Wirtschaft",
+   0,
+   {
+    "city": "Paderborn"
+   }
+  ],
+  [
+   "Theologische Fakultät Paderborn",
+   0,
+   {
+    "city": "Paderborn"
+   }
+  ],
+  [
+   "Universität Paderborn",
+   0,
+   {
+    "city": "Paderborn"
+   }
+  ],
+  [
+   "Hochschule Bonn-Rhein-Sieg",
+   0,
+   {
+    "city": "Sankt Augustin"
+   }
+  ],
+  [
+   "Philosophisch-Theologische Hochschule Sankt Augustin",
+   0,
+   {
+    "city": "Sankt Augustin"
+   }
+  ],
+  [
+   "Universität Siegen",
+   0,
+   {
+    "city": "Siegen"
+   }
+  ],
+  [
+   "Akademie zur Förderung physiochemischer Nachhaltigkeit e.V.",
+   0,
+   {
+    "city": "Vlotho"
+   }
+  ],
+  [
+   "Private Universität Witten/Herdecke",
+   0,
+   {
+    "city": "Witten"
+   }
+  ],
+  [
+   "Bergische Universität Wuppertal",
+   0,
+   {
+    "city": "Wuppertal"
+   }
+  ],
+  [
+   "Kirchliche Hochschule Wuppertal/Bethel",
+   0,
+   {
+    "city": "Wuppertal"
+   }
+  ],
+  [
+   "Wuppertal Institut für Klima, Umwelt, Energie gGmbH",
+   0,
+   {
+    "city": "Wuppertal"
+   }
+  ],
+  [
+   "IQIB – Institut für qualifizierende Innovationsforschung und -beratung GmbH",
+   0,
+   {
+    "city": "Bad Neuenahr - Ahrweiler"
+   }
+  ],
+  [
+   "Cusanus Hochschule",
+   0,
+   {
+    "city": "Bernkastel-Kues"
+   }
+  ],
+  [
+   "Technische Hochschule Bingen",
+   0,
+   {
+    "city": "Bingen"
+   }
+  ],
+  [
+   "Hochschule der Deutschen Bundesbank",
+   0,
+   {
+    "city": "Hachenburg"
+   }
+  ],
+  [
+   "Deutsches Forschungszentrum für Künstliche Intelligenz GmbH",
+   0,
+   {
+    "city": "Kaiserslautern"
+   }
+  ],
+  [
+   "Hochschule Kaiserslautern",
+   0,
+   {
+    "city": "Kaiserslautern"
+   }
+  ],
+  [
+   "Leibniz-Institut für Verbundwerkstoffe GmbH",
+   0,
+   {
+    "city": "Kaiserslautern"
+   }
+  ],
+  [
+   "TU Kaiserslautern",
+   0,
+   {
+    "city": "Kaiserslautern"
+   }
+  ],
+  [
+   "Bundesanstalt für Gewässerkunde",
+   0,
+   {
+    "city": "Koblenz"
+   }
+  ],
+  [
+   "Hochschule Koblenz",
+   0,
+   {
+    "city": "Koblenz"
+   }
+  ],
+  [
+   "Universität Koblenz",
+   0,
+   {
+    "city": "Koblenz"
+   }
+  ],
+  [
+   "Hochschule Ludwigshafen",
+   0,
+   {
+    "city": "Ludwigshafen"
+   }
+  ],
+  [
+   "Akademie der Wissenschaften und der Literatur",
+   0,
+   {
+    "city": "Mainz"
+   }
+  ],
+  [
+   "Hochschule Mainz",
+   0,
+   {
+    "city": "Mainz"
+   }
+  ],
+  [
+   "Katholische Hochschule Mainz",
+   0,
+   {
+    "city": "Mainz"
+   }
+  ],
+  [
+   "Leibniz-Institut für Europäische Geschichte",
+   0,
+   {
+    "city": "Mainz"
+   }
+  ],
+  [
+   "Römisch-Germanisches Zentralmuseum - Leibniz Forschungsinstitut für Archäologie",
+   0,
+   {
+    "city": "Mainz"
+   }
+  ],
+  [
+   "TRON gGmbH",
+   0,
+   {
+    "city": "Mainz",
+    "valid_until": "2028-09-30"
+   }
+  ],
+  [
+   "Union der deutschen Akademien der Wissenschaften",
+   0,
+   {
+    "city": "Mainz"
+   }
+  ],
+  [
+   "Universität Mainz",
+   0,
+   {
+    "city": "Mainz"
+   }
+  ],
+  [
+   "Universität für Verwaltungswissenschaften Speyer",
+   0,
+   {
+    "city": "Speyer"
+   }
+  ],
+  [
+   "Deutsches Forschungsinstitut für öffentliche Verwaltung",
+   0,
+   {
+    "city": "Speyer"
+   }
+  ],
+  [
+   "Hochschule Trier",
+   0,
+   {
+    "city": "Trier"
+   }
+  ],
+  [
+   "Theologische Fakultät Trier",
+   0,
+   {
+    "city": "Trier"
+   }
+  ],
+  [
+   "Universität Trier",
+   0,
+   {
+    "city": "Trier"
+   }
+  ],
+  [
+   "Leibniz-Zentrum für Psychologische Information und Dokumentation",
+   0,
+   {
+    "city": "Trier"
+   }
+  ],
+  [
+   "Philosophisch-Theologische Hochschule Vallendar",
+   0,
+   {
+    "city": "Vallendar"
+   }
+  ],
+  [
+   "WHU Vallendar",
+   0,
+   {
+    "city": "Vallendar"
+   }
+  ],
+  [
+   "Hochschule Worms",
+   0,
+   {
+    "city": "Worms"
+   }
+  ],
+  [
+   "CISPA − Helmholtz-Zentrum für Informationssicherheit",
+   0,
+   {
+    "city": "Saarbrücken"
+   }
+  ],
+  [
+   "Hochschule der Bildenden Künste Saar",
+   0,
+   {
+    "city": "Saarbrücken"
+   }
+  ],
+  [
+   "Hochschule für Musik Saar",
+   0,
+   {
+    "city": "Saarbrücken"
+   }
+  ],
+  [
+   "Hochschule für Prävention und Gesundheitsmanagement",
+   0,
+   {
+    "city": "Saarbrücken"
+   }
+  ],
+  [
+   "Hochschule für Technik und Wirtschaft",
+   0,
+   {
+    "city": "Saarbrücken"
+   }
+  ],
+  [
+   "INM – Leibniz-Institut für neue Materialien gGmbH",
+   0,
+   {
+    "city": "Saarbrücken"
+   }
+  ],
+  [
+   "juris GmbH- Juristisches Informationssystem für die Bundesrepublik Deutschland",
+   0,
+   {
+    "city": "Saarbrücken"
+   }
+  ],
+  [
+   "KIST Europe Forschungsgesellschaft mbH",
+   0,
+   {
+    "city": "Saarbrücken",
+    "valid_until": "2027-06-30"
+   }
+  ],
+  [
+   "Universität des Saarlandes",
+   0,
+   {
+    "city": "Saarbrücken"
+   }
+  ],
+  [
+   "Schloss Dagstuhl-Leibniz-Zentrum für Informatik GmbH",
+   0,
+   {
+    "city": "Wadern"
+   }
+  ],
+  [
+   "TU Chemnitz",
+   0,
+   {
+    "city": "Chemnitz"
+   }
+  ],
+  [
+   "Dresden International University GmbH",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "Evangelische Hochschule Dresden",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "Fachhochschule Dresden",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "Hochschule für Bildende Künste Dresden",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "Hochschule für Kirchenmusik Dresden",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "Hochschule für Musik Dresden",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "Hochschule für Technik und Wirtschaft Dresden",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "Leibniz-Institut für Festkörper- und Werkstoffforschung Dresden e. V.",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "Palucca Hochschule für Tanz Dresden",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "TU Dresden",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "Helmholtz-Zentrum Dresden-Rossendorf",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "Leibniz-Institut für ökologische Raumentwicklung e.V.",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "Leibniz-Institut für Polymerforschung Dresden e.V.",
+   0,
+   {
+    "city": "Dresden"
+   }
+  ],
+  [
+   "TU Bergakademie Freiberg",
+   0,
+   {
+    "city": "Freiberg"
+   }
+  ],
+  [
+   "Designhochschule Leipzig",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Leibniz-Institut für Kultur und Geschichte des östlichen Europas (GWZO)",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Helmholtz-Zentrum für Umweltforschung GmbH",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "HHL Leipzig Graduate School of Management",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Hochschule für Grafik und Buchkunst Leipzig",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Hochschule für Musik und Theater Leipzig",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Hochschule für Technik, Wirtschaft und Kultur Leipzig",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Hochschule für Telekommunikation",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Leibniz-Institut für Länderkunde e.V.",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Leibniz-Institut für Oberflächenmodifizierung e.V.",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Leibniz-Institut für Troposphärenforschung e. V.",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Simon-Dubnow-Institut für jüdische Geschichte und Kultur e.V. an der Universität Leipzig",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Universität Leipzig",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Sächsische Akademie der Wissenschaften zu Leipzig",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Deutsches Biomasseforschungszentrum gGmbH",
+   0,
+   {
+    "city": "Leipzig"
+   }
+  ],
+  [
+   "Hochschule Mittweida",
+   0,
+   {
+    "city": "Mittweida"
+   }
+  ],
+  [
+   "Evangelische Hochschule Moritzburg",
+   0,
+   {
+    "city": "Moritzburg"
+   }
+  ],
+  [
+   "Hochschule Zittau/Görlitz",
+   0,
+   {
+    "city": "Zittau"
+   }
+  ],
+  [
+   "DPFA Hochschule Sachsen",
+   0,
+   {
+    "city": "Zwickau"
+   }
+  ],
+  [
+   "Westsächsische Hochschule Zwickau",
+   0,
+   {
+    "city": "Zwickau"
+   }
+  ],
+  [
+   "Umweltbundesamt",
+   0,
+   {
+    "city": "Dessau-Roßlau"
+   }
+  ],
+  [
+   "Theologische Hochschule Friedensau",
+   0,
+   {
+    "city": "Friedensau"
+   }
+  ],
+  [
+   "Leibniz-Institut für Pflanzengenetik und Kulturpflanzenforschung",
+   0,
+   {
+    "city": "Gatersleben"
+   }
+  ],
+  [
+   "Burg Giebichenstein Kunsthochschule Halle",
+   0,
+   {
+    "city": "Halle (Saale)"
+   }
+  ],
+  [
+   "Deutsche Akademie der Naturforscher Leopoldina e.V.-Nationale Akademie der Wissenschaften",
+   0,
+   {
+    "city": "Halle (Saale)"
+   }
+  ],
+  [
+   "Evangelische Hochschule für Kirchenmusik",
+   0,
+   {
+    "city": "Halle (Saale)"
+   }
+  ],
+  [
+   "Landesamt für Denkmalpflege und Archäologie Sachsen-Anhalt - Landesmuseum für Vorgeschichte",
+   0,
+   {
+    "city": "Halle (Saale)"
+   }
+  ],
+  [
+   "Leibniz-Institut für Agrarentwicklung in Mittel- und Osteuropa",
+   0,
+   {
+    "city": "Halle (Saale)"
+   }
+  ],
+  [
+   "Leibniz-Institut für Pflanzenbiochemie",
+   0,
+   {
+    "city": "Halle (Saale)"
+   }
+  ],
+  [
+   "Leibniz-Institut für Wirtschaftsforschung Halle e.V.",
+   0,
+   {
+    "city": "Halle (Saale)"
+   }
+  ],
+  [
+   "Leibniz-Institut für Agrarentwicklung in Transformationsökonomien",
+   0,
+   {
+    "city": "Halle (Saale)"
+   }
+  ],
+  [
+   "Universität Halle-Wittenberg",
+   0,
+   {
+    "city": "Halle (Saale)"
+   }
+  ],
+  [
+   "Hochschule Anhalt",
+   0,
+   {
+    "city": "Köthen"
+   }
+  ],
+  [
+   "Hochschule Magdeburg-Stendal",
+   0,
+   {
+    "city": "Magdeburg"
+   }
+  ],
+  [
+   "Institut für Automation und Kommunikation e.V.",
+   0,
+   {
+    "city": "Magdeburg"
+   }
+  ],
+  [
+   "Leibniz-Institut für Neurobiologie",
+   0,
+   {
+    "city": "Magdeburg"
+   }
+  ],
+  [
+   "Otto-von-Guericke-Universität Magdeburg",
+   0,
+   {
+    "city": "Magdeburg"
+   }
+  ],
+  [
+   "Hochschule Merseburg",
+   0,
+   {
+    "city": "Merseburg"
+   }
+  ],
+  [
+   "Julius-Kühn-Institut, Bundesforschungsinstitut für Kulturpflanzen",
+   0,
+   {
+    "city": "Quedlinburg"
+   }
+  ],
+  [
+   "Hochschule Harz",
+   0,
+   {
+    "city": "Wernigerode"
+   }
+  ],
+  [
+   "Forschungszentrum Borstel, Leibniz-Zentrum für Medizin und Biowissenschaften",
+   0,
+   {
+    "city": "Borstel"
+   }
+  ],
+  [
+   "Wehrtechnische Dienststelle für Schiffe und Marinewaffen, Maritime Technologie und Forschung (WTD 71)",
+   0,
+   {
+    "city": "Eckernförde"
+   }
+  ],
+  [
+   "Nordakademie Hochschule der Wirtschaft",
+   0,
+   {
+    "city": "Elmshorn"
+   }
+  ],
+  [
+   "Europa-Universität Flensburg",
+   0,
+   {
+    "city": "Flensburg"
+   }
+  ],
+  [
+   "Hochschule Flensburg",
+   0,
+   {
+    "city": "Flensburg"
+   }
+  ],
+  [
+   "Helmholtz-Zentrum hereon GmbH",
+   0,
+   {
+    "city": "Geesthacht"
+   }
+  ],
+  [
+   "Fachhochschule Westküste",
+   0,
+   {
+    "city": "Heide"
+   }
+  ],
+  [
+   "Fachhochschule Kiel",
+   0,
+   {
+    "city": "Kiel"
+   }
+  ],
+  [
+   "Muthesius Kunsthochschule",
+   0,
+   {
+    "city": "Kiel"
+   }
+  ],
+  [
+   "Universität zu Kiel",
+   0,
+   {
+    "city": "Kiel"
+   }
+  ],
+  [
+   "Deutsche Zentralbibliothek für Wirtschaftswissenschaften - Leibniz-Informationszentrum Wirtschaft",
+   0,
+   {
+    "city": "Kiel"
+   }
+  ],
+  [
+   "Institut für Weltwirtschaft",
+   0,
+   {
+    "city": "Kiel"
+   }
+  ],
+  [
+   "Helmholtz-Zentrum für Ozeanforschung Kiel (GEOMAR)",
+   0,
+   {
+    "city": "Kiel"
+   }
+  ],
+  [
+   "Leibniz-Insitut für die Pädagogik der Naturwissenschaften und Mathematik an der Universität Kiel",
+   0,
+   {
+    "city": "Kiel"
+   }
+  ],
+  [
+   "Deutsche Zentralbibliothek für Wirtschaftswissenschaften-Leibniz-Informationszentrum Wirtschaft",
+   0,
+   {
+    "city": "Kiel"
+   }
+  ],
+  [
+   "Fachhochschule Lübeck",
+   0,
+   {
+    "city": "Lübeck"
+   }
+  ],
+  [
+   "Musikhochschule Lübeck",
+   0,
+   {
+    "city": "Lübeck"
+   }
+  ],
+  [
+   "Stiftungsuniversität zu Lübeck",
+   0,
+   {
+    "city": "Lübeck"
+   }
+  ],
+  [
+   "European XFEL GmbH",
+   0,
+   {
+    "city": "Schenefeld"
+   }
+  ],
+  [
+   "fzmb GmbH, Forschungszentrum für Medizintechnik und Biotechnologie",
+   0,
+   {
+    "city": "Bad Langensalza"
+   }
+  ],
+  [
+   "Fachhochschule Erfurt",
+   0,
+   {
+    "city": "Erfurt"
+   }
+  ],
+  [
+   "Universität Erfurt",
+   0,
+   {
+    "city": "Erfurt"
+   }
+  ],
+  [
+   "Duale Hochschule Gera-Eisenach",
+   0,
+   {
+    "city": "Gera"
+   }
+  ],
+  [
+   "SRH Fachhochschule für Gesundheit",
+   0,
+   {
+    "city": "Gera"
+   }
+  ],
+  [
+   "Institut für Bioprozess- und Analysemesstechnik e.V.",
+   0,
+   {
+    "city": "Heilbad Heiligenstadt"
+   }
+  ],
+  [
+   "TU Ilmenau",
+   0,
+   {
+    "city": "Ilmenau"
+   }
+  ],
+  [
+   "Ernst-Abbe-Hochschule Jena",
+   0,
+   {
+    "city": "Jena"
+   }
+  ],
+  [
+   "Leibniz-Institut für Alternsforschung - Fritz-Lipmann-Institut e.V.",
+   0,
+   {
+    "city": "Jena"
+   }
+  ],
+  [
+   "Leibniz-Institut für Naturstoff-Forschung und Infektionsbiologie e.V. Hans-Knöll-Institut",
+   0,
+   {
+    "city": "Jena"
+   }
+  ],
+  [
+   "Leibniz-Institut für Photonische Technologien e.V. (IPHT)",
+   0,
+   {
+    "city": "Jena"
+   }
+  ],
+  [
+   "Universität Jena",
+   0,
+   {
+    "city": "Jena"
+   }
+  ],
+  [
+   "Universitätsklinikum Jena",
+   0,
+   {
+    "city": "Jena"
+   }
+  ],
+  [
+   "Hochschule Nordhausen",
+   0,
+   {
+    "city": "Nordhausen"
+   }
+  ],
+  [
+   "Hochschule Schmalkalden",
+   0,
+   {
+    "city": "Schmalkalden"
+   }
+  ],
+  [
+   "Hochschule für Musik Weimar",
+   0,
+   {
+    "city": "Weimar"
+   }
+  ],
+  [
+   "Klassik Stiftung Weimar",
+   0,
+   {
+    "city": "Weimar"
+   }
+  ],
+  [
+   "Stiftung Gedenkstätten Buchenwald und Mittelbau-Dora",
+   0,
+   {
+    "city": "Weimar"
+   }
+  ],
+  [
+   "Universität Weimar",
+   0,
+   {
+    "city": "Weimar"
+   }
+  ]
+ ]
+}

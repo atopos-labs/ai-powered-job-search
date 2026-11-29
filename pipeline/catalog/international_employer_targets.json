@@ -1,0 +1,975 @@
+{
+  "sources": {
+    "international": "https://gist.github.com/idontknowjs/22f3257bed32dd3ab99ff22316e51eb8",
+    "australia": "https://github.com/geshan/au-companies-providing-work-visa-sponsorship/blob/master/README.md"
+  },
+  "scope": "Employer discovery leads from the Gist body and the Australia repository README company sections. Entries with a null careers_url are employer-name search leads. Inclusion does not establish current hiring, visa sponsorship or relocation support.",
+  "countries": {
+    "AE": [
+      {
+        "company": "ADIA",
+        "careers_url": "https://jobs.adia.ae/"
+      },
+      {
+        "company": "ByteDance",
+        "careers_url": "https://jobs.bytedance.com"
+      }
+    ],
+    "AT": [
+      {
+        "company": "Agentur LOOP",
+        "careers_url": "https://www.agentur-loop.com/careers"
+      }
+    ],
+    "AU": [
+      {
+        "company": "Airtasker",
+        "careers_url": "https://www.airtasker.com/careers/"
+      },
+      {
+        "company": "Aiven",
+        "careers_url": "https://aiven.io/careers"
+      },
+      {
+        "company": "Atlassian",
+        "careers_url": "https://www.atlassian.com/company/careers/sydney"
+      },
+      {
+        "company": "BigCommerce",
+        "careers_url": "https://www.bigcommerce.com/careers/"
+      },
+      {
+        "company": "Brighte",
+        "careers_url": "https://brighte.com.au/careers/"
+      },
+      {
+        "company": "Canva",
+        "careers_url": "https://www.lifeatcanva.com/jobs"
+      },
+      {
+        "company": "Clipchamp",
+        "careers_url": "https://clipchamp.com/en/work-with-us/"
+      },
+      {
+        "company": "CSIRO's Data61",
+        "careers_url": "https://jobs.csiro.au/search/?q=data61&locationsearch="
+      },
+      {
+        "company": "Deputy",
+        "careers_url": "https://www.deputy.com/au/careers"
+      },
+      {
+        "company": "Domain Group",
+        "careers_url": "https://domaingroup.csod.com/ux/ats/careersite/4/home?c=domaingroup"
+      },
+      {
+        "company": "DriveYello",
+        "careers_url": "https://driveyello.com/company/careers"
+      },
+      {
+        "company": "Easygo",
+        "careers_url": "https://easygo.io/pages/careers/"
+      },
+      {
+        "company": "ELMO Software",
+        "careers_url": "https://elmosoftware.com.au/jobs/"
+      },
+      {
+        "company": "Envato",
+        "careers_url": "https://envato.com/careers/"
+      },
+      {
+        "company": "Expedia Group",
+        "careers_url": "https://careers.expediagroup.com/jobs/?filter[country]=Australia"
+      },
+      {
+        "company": "Expert360",
+        "careers_url": "https://expert360.com/company/careers"
+      },
+      {
+        "company": "Finder",
+        "careers_url": "https://www.finder.com.au/careers"
+      },
+      {
+        "company": "GlamCorner",
+        "careers_url": null
+      },
+      {
+        "company": "Harrison.ai",
+        "careers_url": "https://www.harrison.ai/careers"
+      },
+      {
+        "company": "Healthengine",
+        "careers_url": "https://careers.healthengine.com.au/"
+      },
+      {
+        "company": "HealthShare",
+        "careers_url": "https://www.healthsharedigital.com/company/careers/"
+      },
+      {
+        "company": "hipages",
+        "careers_url": "https://hipagesgroup.com.au/careers/"
+      },
+      {
+        "company": "Hireup",
+        "careers_url": "https://hireup.com.au/careers/"
+      },
+      {
+        "company": "IRESS",
+        "careers_url": "https://www.iress.com/au/company/join-us/"
+      },
+      {
+        "company": "Isentia",
+        "careers_url": "https://apply.workable.com/isentia/"
+      },
+      {
+        "company": "JXT Global",
+        "careers_url": null
+      },
+      {
+        "company": "Kayo Sports",
+        "careers_url": "https://careers.dazn.com/foxtel"
+      },
+      {
+        "company": "Koala",
+        "careers_url": "https://careers.koala.com/locations/sydney"
+      },
+      {
+        "company": "Learnosity",
+        "careers_url": "https://learnosity.com/company/careers/"
+      },
+      {
+        "company": "LegalVision",
+        "careers_url": "https://legalvision.com.au/careers/"
+      },
+      {
+        "company": "Lendi Group",
+        "careers_url": "https://careers.smartrecruiters.com/LendiGroup1"
+      },
+      {
+        "company": "Like Family",
+        "careers_url": null
+      },
+      {
+        "company": "Linktree",
+        "careers_url": "https://linktr.ee/s/about/careers"
+      },
+      {
+        "company": "Local Measure",
+        "careers_url": null
+      },
+      {
+        "company": "MRI Software",
+        "careers_url": "https://www.mrisoftware.com/au/about/careers/"
+      },
+      {
+        "company": "Nine",
+        "careers_url": "https://www.nineforbrands.com.au/about/careers-at-nine/"
+      },
+      {
+        "company": "Oppizi",
+        "careers_url": "https://jobs.oppizi.com/"
+      },
+      {
+        "company": "Optiver",
+        "careers_url": "https://optiver.com/working-at-optiver/career-opportunities/"
+      },
+      {
+        "company": "Orica",
+        "careers_url": "https://www.orica.com/Careers"
+      },
+      {
+        "company": "PaperCut Software",
+        "careers_url": "https://www.papercut.com/about/life-at-papercut/"
+      },
+      {
+        "company": "Pragmateam",
+        "careers_url": "https://pragma.team/join-us#roles"
+      },
+      {
+        "company": "Procreate",
+        "careers_url": "https://www.procreate.com/careers/"
+      },
+      {
+        "company": "Propeller",
+        "careers_url": "https://www.propelleraero.com/people/#open-roles"
+      },
+      {
+        "company": "Quantium",
+        "careers_url": "https://quantium.elmotalent.com.au/careers/external/jobs"
+      },
+      {
+        "company": "Qwilr",
+        "careers_url": "https://qwilr.com/jobs/"
+      },
+      {
+        "company": "REA Group",
+        "careers_url": "https://www.rea-group.com/careers/"
+      },
+      {
+        "company": "Red Ant",
+        "careers_url": "https://redant.com.au/jobs/"
+      },
+      {
+        "company": "Rokt",
+        "careers_url": "https://www.rokt.com/company/careers"
+      },
+      {
+        "company": "SafetyCulture",
+        "careers_url": "https://safetyculture.com/careers/"
+      },
+      {
+        "company": "Shippit",
+        "careers_url": "https://www.shippit.com/careers/"
+      },
+      {
+        "company": "SiteMinder",
+        "careers_url": "https://www.siteminder.com/jobs/"
+      },
+      {
+        "company": "Spaceship",
+        "careers_url": "https://job-boards.greenhouse.io/spaceship"
+      },
+      {
+        "company": "Square",
+        "careers_url": "https://block.xyz/careers"
+      },
+      {
+        "company": "Switch Media",
+        "careers_url": "https://www.switch.tv/careers/"
+      },
+      {
+        "company": "Tyro",
+        "careers_url": "https://www.tyro.com/careers/"
+      },
+      {
+        "company": "WiseTech Global",
+        "careers_url": "https://www.wisetechglobal.com/careers/current-openings"
+      },
+      {
+        "company": "Zendesk",
+        "careers_url": "https://www.zendesk.com/au/company/careers/"
+      },
+      {
+        "company": "Zepto",
+        "careers_url": "https://zepto.com.au/company/careers"
+      },
+      {
+        "company": "Zip",
+        "careers_url": "https://zip.co/careers"
+      }
+    ],
+    "CA": [
+      {
+        "company": "Amazon",
+        "careers_url": "https://www.amazon.jobs/en/"
+      },
+      {
+        "company": "Capital One",
+        "careers_url": "https://www.capitalonecareers.ca/en/search-jobs"
+      },
+      {
+        "company": "Google",
+        "careers_url": "https://careers.google.com/"
+      },
+      {
+        "company": "Meta",
+        "careers_url": "https://www.metacareers.com/"
+      },
+      {
+        "company": "Microsoft",
+        "careers_url": "https://careers.microsoft.com/v2/global/en/home.html"
+      },
+      {
+        "company": "Shopify",
+        "careers_url": "https://www.shopify.com/careers"
+      },
+      {
+        "company": "Square",
+        "careers_url": "https://block.xyz/careers"
+      }
+    ],
+    "CH": [
+      {
+        "company": "EF Education First",
+        "careers_url": "https://careers.ef.com/"
+      }
+    ],
+    "DE": [
+      {
+        "company": "Adnymics",
+        "careers_url": "https://adnymics.com/karriere/"
+      },
+      {
+        "company": "Amazon",
+        "careers_url": "https://www.amazon.jobs/en/"
+      },
+      {
+        "company": "Babbel",
+        "careers_url": "https://jobs.babbel.com/en/job-details/"
+      },
+      {
+        "company": "Back Market",
+        "careers_url": "https://www.backmarket.com/en-us/careers/home"
+      },
+      {
+        "company": "Bigpoint",
+        "careers_url": "https://www.bigpoint.net/career"
+      },
+      {
+        "company": "Blinkist",
+        "careers_url": "https://www.blinkist.com/en/jobs"
+      },
+      {
+        "company": "Capmo",
+        "careers_url": "https://capmo.jobs.personio.de/"
+      },
+      {
+        "company": "CELUS",
+        "careers_url": "https://www.celus.io/en/careers?hsLang=en"
+      },
+      {
+        "company": "Civey GmbH",
+        "careers_url": "https://civey-gmbh.jobs.personio.de/"
+      },
+      {
+        "company": "Clark",
+        "careers_url": "https://www.clark.de/de/jobs"
+      },
+      {
+        "company": "Container xChange",
+        "careers_url": "https://xchange.recruitee.com/"
+      },
+      {
+        "company": "Contentful",
+        "careers_url": "https://www.contentful.com/careers/"
+      },
+      {
+        "company": "Delivery Hero",
+        "careers_url": "https://careers.deliveryhero.com/our-jobs"
+      },
+      {
+        "company": "e-bot7",
+        "careers_url": null
+      },
+      {
+        "company": "Fashion Cloud",
+        "careers_url": "https://www.fashion.cloud/career/open-positions"
+      },
+      {
+        "company": "flaconi",
+        "careers_url": "https://jobs.lever.co/flaconi"
+      },
+      {
+        "company": "Forto",
+        "careers_url": "https://careers.forto.com/"
+      },
+      {
+        "company": "Freenow",
+        "careers_url": "https://www.free-now.com/career/jobs/"
+      },
+      {
+        "company": "Getir",
+        "careers_url": null
+      },
+      {
+        "company": "Google",
+        "careers_url": "https://careers.google.com/"
+      },
+      {
+        "company": "Gorillas",
+        "careers_url": null
+      },
+      {
+        "company": "HashiCorp",
+        "careers_url": "https://www.hashicorp.com/jobs"
+      },
+      {
+        "company": "HelloFresh",
+        "careers_url": "https://careers.hellofresh.com/global/en"
+      },
+      {
+        "company": "Hive",
+        "careers_url": "https://www.hive.app/careers"
+      },
+      {
+        "company": "ImmobilienScout24",
+        "careers_url": "https://www.immobilienscout24.de/company/careers/jobs/"
+      },
+      {
+        "company": "InVision",
+        "careers_url": null
+      },
+      {
+        "company": "Jam City",
+        "careers_url": "https://jobs.lever.co/jamcity/?department=Engineering&location=Berlin"
+      },
+      {
+        "company": "Klarna",
+        "careers_url": "https://www.klarna.com/careers/"
+      },
+      {
+        "company": "Mister Spex",
+        "careers_url": "https://misterspex.wd3.myworkdayjobs.com/en-US/Mister_Spex_Careers?Job_category=31bfb9a13498013119bffe0e5501e02f"
+      },
+      {
+        "company": "N26",
+        "careers_url": "https://n26.com/en/careers"
+      },
+      {
+        "company": "NavVis",
+        "careers_url": "https://www.navvis.com/company/careers"
+      },
+      {
+        "company": "OneFootball",
+        "careers_url": "https://company.onefootball.com/careers/"
+      },
+      {
+        "company": "Oviva",
+        "careers_url": "https://oviva.recruitee.com/"
+      },
+      {
+        "company": "PayFit",
+        "careers_url": "https://careers.payfit.com/jobs"
+      },
+      {
+        "company": "Personio",
+        "careers_url": "https://www.personio.com/about-personio/careers/"
+      },
+      {
+        "company": "Pitch",
+        "careers_url": "https://pitch.com/jobs#positions"
+      },
+      {
+        "company": "Project Plato",
+        "careers_url": null
+      },
+      {
+        "company": "project44",
+        "careers_url": "https://boards.greenhouse.io/project44"
+      },
+      {
+        "company": "Qonto",
+        "careers_url": "https://qonto.com/en/careers"
+      },
+      {
+        "company": "Raisin",
+        "careers_url": "https://job-boards.greenhouse.io/raisin"
+      },
+      {
+        "company": "RapidAPI",
+        "careers_url": "https://rapidapi.com/company/careers/"
+      },
+      {
+        "company": "Signavio",
+        "careers_url": "https://jobs.sap.com/go/SAP-Jobs-in-Berlin/912401/"
+      },
+      {
+        "company": "SoundCloud",
+        "careers_url": "https://careers.soundcloud.com/"
+      },
+      {
+        "company": "SumUp",
+        "careers_url": "https://sumup.com/careers/positions/"
+      },
+      {
+        "company": "Sunday",
+        "careers_url": "https://sunday.gg/jobs/"
+      },
+      {
+        "company": "Taxfix",
+        "careers_url": "https://taxfix.de/en/careers/"
+      },
+      {
+        "company": "Tipico",
+        "careers_url": "https://www.tipico-careers.com/en/"
+      },
+      {
+        "company": "Trade Republic",
+        "careers_url": null
+      },
+      {
+        "company": "Trivago",
+        "careers_url": "https://careers.trivago.com/join/open-positions/"
+      },
+      {
+        "company": "Ubisoft",
+        "careers_url": "https://www.ubisoft.com/en-us/company/careers"
+      },
+      {
+        "company": "Wayfair",
+        "careers_url": "https://www.aboutwayfair.com/careers"
+      },
+      {
+        "company": "Zalando",
+        "careers_url": "https://jobs.zalando.com/en/jobs/"
+      }
+    ],
+    "EE": [
+      {
+        "company": "Bolt",
+        "careers_url": "https://bolt.eu/en/careers/positions"
+      },
+      {
+        "company": "Wise",
+        "careers_url": "https://www.wise.jobs/"
+      }
+    ],
+    "ES": [
+      {
+        "company": "Amazon",
+        "careers_url": "https://www.amazon.jobs/en/"
+      },
+      {
+        "company": "Blinkist",
+        "careers_url": "https://www.blinkist.com/en/jobs"
+      },
+      {
+        "company": "Kiwi.com",
+        "careers_url": "https://jobs.kiwi.com/"
+      },
+      {
+        "company": "Skyscanner",
+        "careers_url": "https://www.skyscanner.net/jobs/current-jobs/"
+      },
+      {
+        "company": "Stripe",
+        "careers_url": "https://stripe.com/jobs/search?office_locations=Europe--Barcelona"
+      },
+      {
+        "company": "Taxfix",
+        "careers_url": "https://taxfix.de/en/careers/"
+      }
+    ],
+    "FR": [
+      {
+        "company": "BlaBlaCar",
+        "careers_url": "https://jobs.lever.co/blablacar"
+      },
+      {
+        "company": "Datadog",
+        "careers_url": "https://www.datadoghq.com/careers/"
+      },
+      {
+        "company": "Deezer",
+        "careers_url": "https://www.deezerjobs.com/en/"
+      },
+      {
+        "company": "Getaround",
+        "careers_url": "https://getaround.com/careers"
+      },
+      {
+        "company": "Mistral AI",
+        "careers_url": "https://mistral.ai/careers/"
+      }
+    ],
+    "IE": [
+      {
+        "company": "Amazon",
+        "careers_url": "https://www.amazon.jobs/en/"
+      },
+      {
+        "company": "Contentful",
+        "careers_url": "https://www.contentful.com/careers/"
+      },
+      {
+        "company": "CrowdStrike",
+        "careers_url": "https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers"
+      },
+      {
+        "company": "Datadog",
+        "careers_url": "https://www.datadoghq.com/careers/"
+      },
+      {
+        "company": "Etsy",
+        "careers_url": "https://careers.etsy.com/jobs/search"
+      },
+      {
+        "company": "Freenow",
+        "careers_url": "https://www.free-now.com/career/jobs/"
+      },
+      {
+        "company": "Intercom",
+        "careers_url": "https://boards.greenhouse.io/intercom"
+      },
+      {
+        "company": "Meta",
+        "careers_url": "https://www.metacareers.com/"
+      },
+      {
+        "company": "Microsoft",
+        "careers_url": "https://careers.microsoft.com/v2/global/en/home.html"
+      },
+      {
+        "company": "Squarespace",
+        "careers_url": "https://www.squarespace.com/about/careers?location=dublin#open-positions"
+      },
+      {
+        "company": "Stripe",
+        "careers_url": "https://stripe.com/jobs/search?office_locations=Europe--Dublin"
+      },
+      {
+        "company": "Udemy",
+        "careers_url": "https://about.udemy.com/careers/"
+      },
+      {
+        "company": "Vercel",
+        "careers_url": "https://vercel.com/careers?department=Engineering"
+      },
+      {
+        "company": "Verizon Connect",
+        "careers_url": "https://www.verizon.com/about/work/search/jobs"
+      }
+    ],
+    "IT": [
+      {
+        "company": "Amazon",
+        "careers_url": "https://www.amazon.jobs/en/"
+      },
+      {
+        "company": "Bending Spoons",
+        "careers_url": "https://www.bendingspoons.com/careers"
+      }
+    ],
+    "JP": [
+      {
+        "company": "Fast Retailing",
+        "careers_url": "https://www.fastretailing.com/employment/en/"
+      },
+      {
+        "company": "LY Corporation",
+        "careers_url": "https://www.lycorp.co.jp/en/recruit/engineer/career/"
+      },
+      {
+        "company": "Mercari",
+        "careers_url": "https://careers.mercari.com/"
+      },
+      {
+        "company": "Woven by Toyota",
+        "careers_url": "https://woven.toyota/en/careers/"
+      }
+    ],
+    "LU": [
+      {
+        "company": "Amazon",
+        "careers_url": "https://www.amazon.jobs/en/"
+      }
+    ],
+    "LV": [
+      {
+        "company": "Swisscom",
+        "careers_url": "https://riga.swisscom.com/"
+      }
+    ],
+    "NL": [
+      {
+        "company": "Adidas",
+        "careers_url": "https://jobs.adidas-group.com/search/"
+      },
+      {
+        "company": "Booking.com",
+        "careers_url": "https://careers.booking.com/"
+      },
+      {
+        "company": "Databricks",
+        "careers_url": "https://databricks.com/company/careers/open-positions"
+      },
+      {
+        "company": "Evalan",
+        "careers_url": "https://evalan.bamboohr.com/jobs/"
+      },
+      {
+        "company": "Fashion Cloud",
+        "careers_url": "https://www.fashion.cloud/career/open-positions"
+      },
+      {
+        "company": "Gorillas",
+        "careers_url": null
+      },
+      {
+        "company": "HashiCorp",
+        "careers_url": "https://www.hashicorp.com/jobs"
+      },
+      {
+        "company": "Miro",
+        "careers_url": "https://miro.com/careers/"
+      },
+      {
+        "company": "Mobiquity",
+        "careers_url": null
+      },
+      {
+        "company": "Optiver",
+        "careers_url": "https://www.optiver.com/working-at-optiver/"
+      },
+      {
+        "company": "Picnic Technologies",
+        "careers_url": "https://jobs.picnic.app/en/tech"
+      },
+      {
+        "company": "Plaid",
+        "careers_url": "https://plaid.com/careers/"
+      },
+      {
+        "company": "Project Plato",
+        "careers_url": null
+      },
+      {
+        "company": "Reaktor",
+        "careers_url": "https://www.reaktor.com/careers/"
+      },
+      {
+        "company": "SumUp",
+        "careers_url": "https://sumup.com/careers/positions/"
+      },
+      {
+        "company": "Uber",
+        "careers_url": "https://www.uber.com/us/en/careers/list/?location=NLD--Amsterdam&department=Engineering"
+      },
+      {
+        "company": "Vercel",
+        "careers_url": "https://vercel.com/careers?department=Engineering"
+      }
+    ],
+    "PL": [
+      {
+        "company": "Glovo",
+        "careers_url": "https://jobs.glovoapp.com/"
+      },
+      {
+        "company": "Google",
+        "careers_url": "https://careers.google.com/"
+      }
+    ],
+    "SE": [
+      {
+        "company": "Diet Doctor",
+        "careers_url": "https://careers.dietdoctor.com/jobs"
+      },
+      {
+        "company": "Spotify",
+        "careers_url": "https://www.spotifyjobs.com/"
+      }
+    ],
+    "SG": [
+      {
+        "company": "ByteDance",
+        "careers_url": "https://jobs.bytedance.com/en/"
+      },
+      {
+        "company": "Circles.life",
+        "careers_url": "https://www.circles.life/sg/careers/"
+      },
+      {
+        "company": "foodpanda",
+        "careers_url": "https://careers.foodpanda.com/jobs/"
+      },
+      {
+        "company": "Gojek",
+        "careers_url": "https://www.gojek.io/careers/all"
+      },
+      {
+        "company": "Grab",
+        "careers_url": "https://grab.careers/jobs/?location%5B%5D=SG"
+      },
+      {
+        "company": "Ninja Van",
+        "careers_url": "https://www.ninjavan.co/en-sg/company/careers#openings"
+      },
+      {
+        "company": "Shopee",
+        "careers_url": "https://careers.shopee.sg/"
+      },
+      {
+        "company": "Zendesk",
+        "careers_url": "https://zendesk.wd1.myworkdayjobs.com/en-US/zendesk"
+      }
+    ],
+    "TH": [
+      {
+        "company": "Agoda",
+        "careers_url": "https://careersatagoda.com/"
+      }
+    ],
+    "UK": [
+      {
+        "company": "Algolia",
+        "careers_url": "https://boards.greenhouse.io/algolia"
+      },
+      {
+        "company": "Amazon",
+        "careers_url": "https://www.amazon.jobs/en/"
+      },
+      {
+        "company": "Apple",
+        "careers_url": "https://jobs.apple.com/en-gb/search?location=united-kingdom-GBR"
+      },
+      {
+        "company": "Barclays",
+        "careers_url": "https://search.jobs.barclays/"
+      },
+      {
+        "company": "Bloomberg",
+        "careers_url": "https://careers.bloomberg.com/"
+      },
+      {
+        "company": "Booking.com",
+        "careers_url": "https://careers.booking.com/"
+      },
+      {
+        "company": "Bulb",
+        "careers_url": null
+      },
+      {
+        "company": "ByteDance",
+        "careers_url": "https://jobs.bytedance.com/en/"
+      },
+      {
+        "company": "Canva",
+        "careers_url": "https://www.lifeatcanva.com/jobs"
+      },
+      {
+        "company": "Citadel",
+        "careers_url": "https://www.citadel.com/careers/open-positions/"
+      },
+      {
+        "company": "Collibra",
+        "careers_url": "https://www.collibra.com/us/en/company/careers#find-jobs"
+      },
+      {
+        "company": "Contentful",
+        "careers_url": "https://www.contentful.com/careers/"
+      },
+      {
+        "company": "Deliveroo",
+        "careers_url": "https://boards.greenhouse.io/deliveroo"
+      },
+      {
+        "company": "DRW",
+        "careers_url": "https://drw.com/work-at-drw/london/"
+      },
+      {
+        "company": "EF Education First",
+        "careers_url": "https://careers.ef.com/"
+      },
+      {
+        "company": "Expensify",
+        "careers_url": "https://we.are.expensify.com/#workwithus"
+      },
+      {
+        "company": "Freenow",
+        "careers_url": "https://www.free-now.com/career/jobs/"
+      },
+      {
+        "company": "GoCardless",
+        "careers_url": "https://gocardless.com/about/careers/"
+      },
+      {
+        "company": "Google",
+        "careers_url": "https://careers.google.com/"
+      },
+      {
+        "company": "HashiCorp",
+        "careers_url": "https://www.hashicorp.com/jobs"
+      },
+      {
+        "company": "Intercom",
+        "careers_url": "https://boards.greenhouse.io/intercom"
+      },
+      {
+        "company": "JPMorgan Chase",
+        "careers_url": "https://careers.jpmorgan.com/us/en/about-us/locations/glasgow"
+      },
+      {
+        "company": "Marks & Spencer",
+        "careers_url": "https://jobs.marksandspencer.com/search-jobs/United%20Kingdom/8944-1729/2/2635167/54x75844/-2x69531/20/2"
+      },
+      {
+        "company": "Meta",
+        "careers_url": "https://www.metacareers.com/"
+      },
+      {
+        "company": "Microsoft",
+        "careers_url": "https://careers.microsoft.com/v2/global/en/home.html"
+      },
+      {
+        "company": "Mistral AI",
+        "careers_url": "https://mistral.ai/careers/"
+      },
+      {
+        "company": "Mobiquity",
+        "careers_url": null
+      },
+      {
+        "company": "MoonPay",
+        "careers_url": "https://www.moonpay.com/careers"
+      },
+      {
+        "company": "OneFootball",
+        "careers_url": "https://company.onefootball.com/careers/"
+      },
+      {
+        "company": "Palantir Technologies",
+        "careers_url": "https://jobs.lever.co/palantir/"
+      },
+      {
+        "company": "PayFit",
+        "careers_url": "https://careers.payfit.com/jobs"
+      },
+      {
+        "company": "Plaid",
+        "careers_url": "https://plaid.com/careers/"
+      },
+      {
+        "company": "Revolut",
+        "careers_url": "https://www.revolut.com/careers/"
+      },
+      {
+        "company": "Skyscanner",
+        "careers_url": "https://www.skyscanner.net/jobs/current-jobs/"
+      },
+      {
+        "company": "Snap",
+        "careers_url": "https://careers.snap.com/jobs?lang=en-GB"
+      },
+      {
+        "company": "Spotify",
+        "careers_url": "https://www.spotifyjobs.com/"
+      },
+      {
+        "company": "Stripe",
+        "careers_url": "https://stripe.com/jobs/search"
+      },
+      {
+        "company": "SumUp",
+        "careers_url": "https://sumup.com/careers/positions/"
+      },
+      {
+        "company": "The LEGO Group",
+        "careers_url": "https://www.lego.com/en-us/careers"
+      },
+      {
+        "company": "Trainline",
+        "careers_url": "https://www.trainlinegroup.com/careers/jobs/"
+      },
+      {
+        "company": "Vercel",
+        "careers_url": "https://vercel.com/careers?department=Engineering"
+      },
+      {
+        "company": "Wise",
+        "careers_url": "https://www.wise.jobs/"
+      },
+      {
+        "company": "Yelp",
+        "careers_url": "https://www.yelp.careers"
+      }
+    ],
+    "ZA": [
+      {
+        "company": "Amazon",
+        "careers_url": "https://www.amazon.jobs/en/"
+      }
+    ]
+  }
+}

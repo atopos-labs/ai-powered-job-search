@@ -1,8 +1,34 @@
 """Explicit market membership and exact-posting identity contracts."""
 
+import json
+from pathlib import Path
+
 import pytest
 
+from backend.schemas import RunSkillRequest
 from backend.services.market_scope import scope_market_records, unique_country_postings
+from backend.services.settings import ALLOWED_COUNTRIES
+from pipeline.schemas.location import classify_location_country
+from pipeline.schemas.markets import MARKETS
+
+
+def test_discovery_settings_and_profile_accept_the_same_markets():
+    schema_path = Path(__file__).resolve().parents[1] / "pipeline/schemas/candidate_profile.schema.json"
+    profile_schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    preference_fields = profile_schema["properties"]["candidate"]["properties"]["search_preferences"]["properties"]
+    assert set(preference_fields["target_markets"]["items"]["enum"]) == set(MARKETS)
+    assert ALLOWED_COUNTRIES == set(MARKETS)
+    for code in MARKETS:
+        assert RunSkillRequest(country=code.lower()).country == code
+
+
+@pytest.mark.parametrize("country,location", [
+    ("TH", "Bangkok"), ("TH", "Thailand"), ("PL", "Warsaw"), ("SE", "Stockholm"),
+    ("AT", "Vienna"), ("ZA", "Cape Town"), ("LV", "Riga"), ("EE", "Tallinn"),
+])
+def test_new_country_locations_stay_scoped(country, location):
+    assert classify_location_country(location, country) == "MATCH"
+    assert classify_location_country(location, "UK") == "NO_MATCH"
 
 
 @pytest.mark.parametrize("country,expected_ids", [

@@ -93,6 +93,7 @@ export default function JobInspectorDrawer({
   ];
   const hardDisqualifiers = Array.isArray(job?.hard_disqualifiers) ? job.hard_disqualifiers : [];
   const sponsorshipStatus = String(sponsorship.status || job?.sponsorship_status || 'UNKNOWN').toUpperCase();
+  const implicitSponsor = sponsorshipStatus === 'UNKNOWN' && sponsorship.implicit_sponsor;
   if (sponsorshipStatus === 'UNKNOWN' && sponsorship.sponsor_affiliate?.licence_holder) {
     reviewUnknowns.unshift(`${sponsorship.sponsor_affiliate.licence_holder} is listed as a UK sponsor. Confirm the legal employer and sponsorship for this role.`);
   } else if (sponsorshipStatus === 'EMPLOYER_CAPABLE' || sponsorshipStatus === 'HISTORICAL_PRECEDENT') {
@@ -244,6 +245,16 @@ export default function JobInspectorDrawer({
             </Group>
             <Title order={2} size="h3">{job.title || 'Untitled role'}</Title>
             <Text fw={600}>{job.company || 'Employer unlisted'}</Text>
+            {implicitSponsor && (
+              <Stack gap={2}>
+                <Text size="sm">{implicitSponsor.employer_name} · {implicitSponsor.evidence_date}</Text>
+                <Text size="sm">{implicitSponsor.summary}</Text>
+                <Group gap="sm">
+                  <Anchor size="xs" href={safeExternalUrl(implicitSponsor.source_url)} target="_blank" rel="noreferrer">Sponsorship evidence</Anchor>
+                  {implicitSponsor.relationship_url && <Anchor size="xs" href={safeExternalUrl(implicitSponsor.relationship_url)} target="_blank" rel="noreferrer">Brand or group relationship</Anchor>}
+                </Group>
+              </Stack>
+            )}
             <Group gap={6} c="dimmed">
               <MapPin size={15} />
               <Text size="sm">{formatJobLocation(job, 'Location unverified')}</Text>

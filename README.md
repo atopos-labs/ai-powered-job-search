@@ -117,13 +117,40 @@ use your OS account and disk protection.
 
 ## Preferences and coverage
 
-The inherited connectors cover UK, CA, DE, NL, IE, AU and a remote track, primarily
-software, platform/reliability and data engineering. Manual tracking works without
-live discovery. Connector coverage and evidence quality vary; this is not universal
-job coverage. A company sponsor licence does not prove an individual role sponsors.
-No sponsor-register snapshot or candidate records are bundled. Sponsored searches
+Country searches include employers listed for that market in the
+[international employer directory](pipeline/catalog/international_employer_targets.json).
+The app checks supported ATS boards and public career pages for software,
+platform and data roles. Additional browser discovery can follow up on sites
+that need JavaScript and employers whose recruiting URL is unknown. Its per-run
+limits apply. Global Remote has its own sources. Manual tracking works offline.
+A company sponsor licence does not prove an individual role sponsors.
+The UK sponsor register is refreshed separately. Sponsored searches
 may remain ineligible until current employer and exact-posting evidence exists.
 Visa rules are dated research inputs, not current legal advice.
+
+Australia, Canada, the UAE, Singapore and Germany have source-linked employer and
+brand evidence in [the country catalogs](pipeline/defaults/sponsor_evidence).
+Each entry links to its source and records the evidence date. Open postings
+can show an implicit sponsor badge based on an exact legal employer, or on a
+verified brand and recruiting site. Exact posting links awaiting review can
+also show a verified brand match. Dated accreditation and labour-market
+approval records appear under historical sponsor precedent. Provincial
+designations apply only to postings that identify the relevant province.
+These signals help prioritize review. Each vacancy retains its own
+sponsorship and eligibility decision.
+
+| Country | Evidence available in the app |
+| --- | --- |
+| Australia | Home Affairs accredited sponsors on 15 January 2025, standard business sponsors on 30 April 2025, and named labour agreements on 30 September 2026. All three feed historical sponsor precedent. Uncertain names from the scanned standard-sponsor register are excluded from matching. |
+| Canada | Only reviewed employers with Canadian software or data hiring evidence can flag a vacancy. Atlantic designations require a matching province. |
+| UAE and Singapore | Individually sourced employer policies, vacancies and documented hiring history. Brand matches have a corporate relationship source and a verified recruiting site. |
+| Germany | Employer visa-support evidence and the 3 November 2026 BAMF register of recognised research hosts. The latter applies to research vacancies and retains published expiry dates and site restrictions. |
+
+The [bulk snapshots](pipeline/defaults/sponsor_evidence/bulk) record official sources,
+dates and coverage. Importers in [scripts](scripts) rebuild them from the published files.
+Country totals count distinct employer or institution names after the same normalization
+used for job matching. Multiple sources and brand aliases do not increase a country's total.
+Run `python -m pipeline.schemas.sponsor_evidence` to print the counts for the installed catalogs.
 
 Country-specific authorization lives in the candidate profile, for example:
 
@@ -286,5 +313,5 @@ public release. Dependency licences remain their respective authors' terms.
 The reviewed ATS slug catalogs retain their [CC BY-NC 4.0 attribution](pipeline/catalog/ATTRIBUTION.md);
 the upstream [dataset licence notice](https://github.com/Feashliaa/job-board-aggregator#license)
 restricts commercial use. Catalog entries are discovery hints, not live jobs or
-permission to scrape. Sponsor snapshots, personal search documents, private skills,
+permission to scrape. Private sponsor snapshots, personal search documents, private skills,
 resumes, personal screenshots and old Git history are not part of this repository.

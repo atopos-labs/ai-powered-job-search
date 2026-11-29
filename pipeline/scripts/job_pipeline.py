@@ -17,6 +17,8 @@ if not __package__:
 
 from pipeline.schemas.record_ops import _dedupe_evidence, merge_record
 from pipeline.schemas.job_record import JobRecord
+from pipeline.schemas.markets import COUNTRY_MARKETS
+from pipeline.schemas.sponsor_evidence import CATALOG_COUNTRIES, SPONSORSHIP_DENIAL_PATTERNS, with_implicit_sponsor
 from pipeline.schemas.identity import (
     _LEVEL_ALIASES, _ENTITY_SUFFIXES, _ats_url_identity, ats_url_identity,
     strip_html, canonicalize_url, normalize_entity_name, canonical_key,
@@ -1158,8 +1160,10 @@ def evaluate_eligibility(
     work = _fail("work_authorization", "EXISTING_WORK_RIGHTS_REQUIRED") if barriers.get("work") is True and authorized is not True else "PASS"
     clearance = _fail("clearance_or_nationality", "CLEARANCE_OR_NATIONALITY_RESTRICTION") if barriers.get("clearance") is True else "PASS"
     residence = (profile or {}).get("candidate", {}).get("identity", {}).get("current_country", "")
-    aliases = {"united kingdom": "UK", "gb": "UK", "canada": "CA", "germany": "DE", "netherlands": "NL", "ireland": "IE", "australia": "AU", "india": "IN"}
-    residence = aliases.get(str(residence).lower(), str(residence).upper())
+    aliases = {market["name"].casefold(): code for code, market in COUNTRY_MARKETS.items()}
+    aliases.update({"gb": "UK", "india": "IN"})
+    residence = str(residence).strip()
+    residence = aliases.get(residence.casefold(), residence.upper())
     location = _fail("candidate_location", "LOCAL_CANDIDATE_REQUIRED") if barriers.get("location") is True and residence != country_code else "PASS"
     if analysis_provider() != "jev":
         if not isinstance(barriers.get("work"), bool) and authorized is not True:
@@ -1196,11 +1200,6 @@ def evaluate_eligibility(
     return result
 
 
-_SPONSORSHIP_NEGATIVE_PATTERNS = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
-    r"\bno\s+(?:visa\s+)?sponsorship\b",
-    r"\b(?:do not|don't|cannot|can't|unable to|will not|won't)\s+sponsor(?:ship)?\b",
-    r"\b(?:visa\s+)?sponsorship\s+(?:is\s+)?(?:not available|unavailable|not provided|not offered)\b",
-))
 _SPONSORSHIP_POSITIVE_PATTERNS = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
     r"\bvisa sponsorship\b.{0,80}\b(?:available|provided|offered|supported|included|considered|possible)\b",
     r"\b(?:available|provided|offered|supported|including|includes|include|considered|possible)\b.{0,80}\bvisa sponsorship\b",
@@ -1215,10 +1214,10 @@ def explicit_visa_sponsorship_excerpt(description: str | None, *, negative: bool
     if not text:
         return None
     if negative:
-        patterns = _SPONSORSHIP_NEGATIVE_PATTERNS
+        patterns = SPONSORSHIP_DENIAL_PATTERNS
     else:
         # Contradictory posting text must be reviewed, not cherry-picked as positive.
-        if any(pattern.search(text) for pattern in _SPONSORSHIP_NEGATIVE_PATTERNS):
+        if any(pattern.search(text) for pattern in SPONSORSHIP_DENIAL_PATTERNS):
             return None
         patterns = _SPONSORSHIP_POSITIVE_PATTERNS
     for sentence in re.split(r"(?<=[.!?])\s+|\s*[\r\n]+\s*", text):
@@ -1439,6 +1438,7 @@ def make_record(
     precomputed_verdicts: dict[str, Any] | None = None,
     analysis_unverified: bool = False,
     missing_analysis_evidence: list[str] | None = None,
+    legal_employer_name_provided: bool | None = None,
 ) -> dict[str, Any]:
     checked_at = iso_now()
     # One unified Jev call warms every verdict the construction below needs;
@@ -1489,6 +1489,10 @@ def make_record(
         source={"name": source_name, "checked_at": checked_at, "original_url": original_url or apply_url},
     )
     record["candidate_requirements"] = {"work_authorized": authorized, "requires_sponsorship": needs_sponsor}
+    if country_code in CATALOG_COUNTRIES:
+        if legal_employer_name:
+            record["source"]["legal_employer_name_provided"] = legal_employer_name_provided is not False
+        record = with_implicit_sponsor(record)
     fit = score_record(record, profile, policy, precomputed_verdicts=precomputed_verdicts)
     allowed_statuses = set(policy["application_thresholds"]["allowed_sponsorship_statuses"])
     eligible = bool(

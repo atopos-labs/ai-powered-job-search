@@ -3,6 +3,8 @@
 from pathlib import Path
 from typing import Any
 
+from pipeline.schemas.sponsor_evidence import with_implicit_sponsor
+
 
 class RepositoryStateError(RuntimeError):
     """An existing local state file could not be read without risking data loss."""
@@ -24,6 +26,9 @@ class JobRepository:
 
     def latest_records(self, country: str = "UK", date: str | None = None) -> list[dict[str, Any]]:
         """Load the most relevant dated batch, falling back to the canonical registry."""
+        return [with_implicit_sponsor(record) for record in self._stored_records(country, date)]
+
+    def _stored_records(self, country: str, date: str | None) -> list[dict[str, Any]]:
         if country.upper() == "ALL":
             registry = self.registry()
             return list(registry.get("records", {}).values())

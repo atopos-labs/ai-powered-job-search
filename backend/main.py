@@ -99,6 +99,7 @@ from backend.services.settings import DEFAULT_APP_SETTINGS
 from backend.services.manual_job_import import ManualJobImportService, ManualJobImportError
 from backend.services.imported_role_verification import ImportedRoleVerificationService
 from backend.services.market_scope import scope_market_records
+from pipeline.schemas.markets import MARKETS
 from backend.services.preparation_eligibility import preparation_block
 from backend.services.job_signals import job_signal, SIGNAL_PATTERN, SIGNAL_PRIORITY
 from backend.http_errors import map_state_errors, map_value_key_errors, register_service_error_handlers
@@ -583,58 +584,19 @@ def _scope_records_by_country(records: List[Dict[str, Any]], country_code: str) 
         return manual_records
 
 
-def get_country_batches(country_code: str) -> Dict[str, Any]:
+def get_country_batches(
+    country_code: str,
+    *,
+    checkpoints: Dict[str, Any] | None = None,
+    registry: Dict[str, Any] | None = None,
+) -> Dict[str, Any]:
     """Inspect data files and registry to group discovery runs by dates and ISO weeks."""
     country_slug = country_code.lower()
     jobs_dir = job_repository.jobs_dir
-    checkpoints = job_repository.checkpoints().get("applications", {})
+    if checkpoints is None:
+        checkpoints = job_repository.checkpoints().get("applications", {})
 
-    country_meta = {
-        "UK": {
-            "name": "United Kingdom",
-            "flag": "🇬🇧",
-            "visa_type": "Skilled Worker Visa",
-            "description": "Direct employer visa sponsorship under UK Home Office Register of Licensed Sponsors.",
-        },
-        "CA": {
-            "name": "Canada",
-            "flag": "🇨🇦",
-            "visa_type": "Global Talent Stream / LMIA",
-            "description": "Fast-track 2-week work permits via Global Talent Stream (GTS) and LMIA exemptions.",
-        },
-        "DE": {
-            "name": "Germany",
-            "flag": "🇩🇪",
-            "visa_type": "EU Blue Card",
-            "description": "Fast-tracked EU Blue Card residence & work permits for tech professionals.",
-        },
-        "NL": {
-            "name": "Netherlands",
-            "flag": "🇳🇱",
-            "visa_type": "Highly Skilled Migrant (30% Ruling)",
-            "description": "IND Recognized Sponsor pathway with 30% tax reimbursement facility.",
-        },
-        "IE": {
-            "name": "Ireland",
-            "flag": "🇮🇪",
-            "visa_type": "Critical Skills Employment Permit",
-            "description": "Direct pathway to Stamp 4 permanent residency within 2 years.",
-        },
-        "AU": {
-            "name": "Australia",
-            "flag": "🇦🇺",
-            "visa_type": "TSS 482 / Global Talent",
-            "description": "Temporary Skill Shortage visa leading to permanent residency.",
-        },
-        "REMOTE": {
-            "name": "Global Remote",
-            "flag": "🌐",
-            "visa_type": "Contractor / EOR",
-            "description": "Remote roles evaluated against your configured residence and authorization.",
-        },
-    }
-
-    info = country_meta.get(country_code.upper(), {
+    info = MARKETS.get(country_code.upper(), {
         "name": country_code.upper(),
         "flag": "🌍",
         "visa_type": "Work Visa",
@@ -734,7 +696,8 @@ def get_country_batches(country_code: str) -> Dict[str, Any]:
             d["display_label"] = f"{d['display_label']} (Run 1)"
 
     if not dates_dict:
-        registry = load_registry(PIPELINE_ROOT / "jobs" / "registry" / "jobs.json")
+        if registry is None:
+            registry = load_registry(PIPELINE_ROOT / "jobs" / "registry" / "jobs.json")
         recs = registry_records(registry, country_code)
         if country_code.upper() != "REMOTE":
             recs = _scope_records_by_country(recs, country_code)
@@ -1116,8 +1079,9 @@ def delete_candidate_resume() -> Dict[str, Any]:
 @dashboard_router.get("/countries")
 def list_countries() -> Dict[str, Any]:
     """List supported countries with discovery batches, dates, and week groupings."""
-    country_codes = ["UK", "CA", "DE", "NL", "IE", "AU", "REMOTE"]
-    countries = [get_country_batches(c) for c in country_codes]
+    checkpoints = job_repository.checkpoints().get("applications", {})
+    registry = load_registry(PIPELINE_ROOT / "jobs" / "registry" / "jobs.json")
+    countries = [get_country_batches(code, checkpoints=checkpoints, registry=registry) for code in MARKETS]
     return {"countries": countries}
 
 
@@ -1310,7 +1274,7 @@ def compute_expected_compensation(record: Dict[str, Any]) -> Dict[str, Any]:
         },
     }
 
-    country_bench = BENCHMARKS.get(country, BENCHMARKS["UK"])
+    country_bench = BENCHMARKS.get(country, {})
     expected_tc = country_bench.get(level)
     if expected_tc is None:
         expected_tc = "Not posted (no benchmark configured for this level)"
@@ -1433,6 +1397,7 @@ def _job_detail_view(
     checkpoints: Dict[str, Any],
 ) -> Dict[str, Any]:
     """Assemble the detail response from a canonical record and checkpoint."""
+    record = pipeline_api.with_implicit_sponsor(record)
     result = dict(record)
     result.update(_job_view_fields(record))
     result["work_mode"] = record.get("work_mode") or "Unknown"
@@ -1965,7 +1930,7 @@ def get_deduped_view(
     checkpoints = job_repository.checkpoints().get("applications", {})
     jobs: list[Dict[str, Any]] = []
     for key, entry in view["records"].items():
-        r = entry["record"]
+        r = pipeline_api.with_implicit_sponsor(entry["record"])
         dlabel = entry.get("delta", "CARRIED")
         if delta and dlabel != delta.upper():
             continue
@@ -4895,7 +4860,14 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                         return
                     workspace = Path(agent_workspace.name)
                     executable = configuration_service.resolve_cli(engine_name, app_settings)
-                    prompt = discovery_results.browser_prompt(country_code, req.level, req.guidance_prompt, engine=engine_name)
+                    pending_employers = [
+                        str(event.get("text", "")).partition("[EMPLOYER_BROWSER_REQUIRED] ")[2].strip()
+                        for event in RUNS[run_id]["lines"] if "[EMPLOYER_BROWSER_REQUIRED] " in str(event.get("text", ""))
+                    ]
+                    prompt = discovery_results.browser_prompt(
+                        country_code, req.level, req.guidance_prompt, engine=engine_name,
+                        pending_employers=pending_employers, run_id=run_id,
+                    )
                     if engine_name == "opencode":
                         executable = resolve_opencode(executable)
                         if not executable:

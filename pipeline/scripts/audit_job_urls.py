@@ -36,6 +36,7 @@ from job_pipeline import (
     fetch_json,
     fetch_url,
     flag_uk_sponsor_affiliate,
+    with_implicit_sponsor,
     iso_now,
     jev_enabled,
     jev_verdicts,
@@ -598,7 +599,7 @@ def audit_record(
         # Preserve prior score/evidence when the network or parser fails.
         history.append({"at": checked_at, "application_eligible": updated.get("application_eligible", False), "posting_status": status, "sponsorship_status": updated.get("sponsorship", {}).get("status", "UNKNOWN"), "fit_score": updated.get("fit", {}).get("score", 0), "reasons": [error], "source": "audit_job_urls.py"})
         updated["decision_history"] = history
-        return updated, status
+        return with_implicit_sponsor(updated), status
 
     if provider == "off":
         updated["audit"].update({"result": "REACHABLE", "detail": "Link reachable. AI analysis is off."})
@@ -610,8 +611,8 @@ def audit_record(
     )
     legal_name = record.get("legal_employer_name")
     sponsorship = assess_sponsorship(
-        effective_description, normalize_entity_name(legal_name) in sponsor_names,
-        record["exact_apply_url"], checked_at, legal_name, sponsor_source,
+        effective_description, record["country_code"] == "UK" and normalize_entity_name(legal_name) in sponsor_names,
+        record["exact_apply_url"], checked_at, legal_name, sponsor_source if record["country_code"] == "UK" else None,
         title=effective_title, precomputed_verdicts=verdicts,
     )
     restricted = any(eligibility[name] == "FAIL" for name in ("visa_sponsorship", "work_authorization", "clearance_or_nationality", "candidate_location"))
@@ -628,6 +629,7 @@ def audit_record(
     })
     flag_uk_sponsor_affiliate(updated, lambda name: normalize_entity_name(name) in sponsor_names, sponsor_source)
     sponsorship["evidence"] = append_unique_evidence(record.get("sponsorship", {}).get("evidence", []), sponsorship["evidence"])
+    updated = with_implicit_sponsor(updated)
     updated["audit"].update({"result": updated["posting_status"], "detail": "Exact requisition re-opened and parsed."})
     updated["fit"] = score_record(updated, profile, policy, precomputed_verdicts=verdicts)
     from workspace_runtime import authorization_context

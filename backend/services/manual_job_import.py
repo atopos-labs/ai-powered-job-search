@@ -18,6 +18,7 @@ from typing import Any, Optional
 from backend.repositories.job_repository import JobRepository, RepositoryStateError
 from backend.schemas import ManualJobImportRequest
 
+from pipeline.schemas.markets import MARKETS
 from pipeline.scripts.safe_job_fetch import UnsafeJobURL, _validate_url_syntax
 
 
@@ -31,7 +32,7 @@ class ManualJobImportError(Exception):
 class ManualJobImportService:
     """Own CSV validation, deduplication, and canonical lead persistence."""
 
-    COUNTRIES = {"UK", "CA", "DE", "NL", "IE", "AU", "REMOTE"}
+    COUNTRIES = frozenset(MARKETS)
     REQUIRED_COLUMNS = {"company", "title", "apply_url", "description"}
     OPTIONAL_COLUMNS = {
         "location", "legal_employer_name", "requisition_id", "posted_at",

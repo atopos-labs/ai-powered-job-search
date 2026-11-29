@@ -51,16 +51,6 @@ const CONFIG_DOCS = [
   ['visa_rules', 'Visa rules'],
 ];
 
-const COUNTRIES = [
-  { value: 'UK', label: 'United Kingdom' },
-  { value: 'CA', label: 'Canada' },
-  { value: 'DE', label: 'Germany' },
-  { value: 'NL', label: 'Netherlands' },
-  { value: 'IE', label: 'Ireland' },
-  { value: 'AU', label: 'Australia' },
-  { value: 'REMOTE', label: 'Global remote' },
-];
-
 const LEVELS = [
   { value: 'SDE_I', label: 'SDE 1 · <2 YOE' },
   { value: 'SDE_II', label: 'SDE 2 · 2–<5 YOE' },
@@ -128,7 +118,7 @@ const AI_PROVIDER_TASKS = [
   },
 ];
 
-export default function ConfigView({ demo, onSaved, onDirtyChange, onOpenSourceHealth, onOpenOutcomeFunnel, onOpenPreferenceFeedback }) {
+export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOpenSourceHealth, onOpenOutcomeFunnel, onOpenPreferenceFeedback }) {
   const [documents, setDocuments] = useState(null);
   const [jsonDrafts, setJsonDrafts] = useState({});
   const [loading, setLoading] = useState(true);
@@ -462,7 +452,7 @@ export default function ConfigView({ demo, onSaved, onDirtyChange, onOpenSourceH
             <Stack gap="md">
               <SectionTitle title="Search defaults" detail="Used by Find jobs unless you change a setting for one run." />
               <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <Select label="Default market" data={COUNTRIES} value={settings.default_country} onChange={(value) => value && updateSettings('default_country', value)} />
+                <Select label="Default market" data={markets} value={settings.default_country} onChange={(value) => value && updateSettings('default_country', value)} searchable />
                 <Select label="Default seniority" data={LEVELS} value={settings.default_level} onChange={(value) => value && updateSettings('default_level', value)} />
                 <NumberInput label="Max roles per source" description="Collection cap per employer/source, not a total-result cap." min={1} max={100} value={settings.max_per_source} onChange={(value) => updateSettings('max_per_source', Number(value) || 1)} />
               </SimpleGrid>

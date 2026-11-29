@@ -21,4 +21,10 @@ def job_signal(record):
         return "VISA_CONFLICT"
     if value == "UNKNOWN" and sponsorship.get("sponsor_affiliate"):
         return "SPONSOR_AFFILIATE"
+    if value == "UNKNOWN":
+        implicit = sponsorship.get("implicit_sponsor") or {}
+        if implicit.get("kind") == "historical":
+            return "HISTORICAL_PRECEDENT"
+        scope = implicit.get("scope")
+        return {"employer": "EMPLOYER_CAPABLE", "group": "SPONSOR_AFFILIATE"}.get(scope, "UNKNOWN")
     return value if value in SIGNAL_PRIORITY else "UNKNOWN"

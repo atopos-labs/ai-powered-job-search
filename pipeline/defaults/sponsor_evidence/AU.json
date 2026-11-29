@@ -1,0 +1,167 @@
+{
+  "employers": [
+    {
+      "legal_name": "Afterpay Australia Pty Ltd",
+      "source_url": "https://www.homeaffairs.gov.au/foi/files/2025/fa-250101229-document-released.PDF",
+      "evidence_summary": "Australia's Department of Home Affairs listed this entity as an accredited Temporary Resident (Skilled Employment) sponsor on 15 January 2025. The snapshot records accreditation at that date.",
+      "evidence_date": "2025-01-15",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Afterpay",
+          "domains": [
+            "afterpay.com"
+          ],
+          "relationship_url": "https://www.afterpay.com/en-AU/Customer-Terms"
+        }
+      ]
+    },
+    {
+      "legal_name": "Amazon Web Services Australia Pty Ltd",
+      "source_url": "https://www.homeaffairs.gov.au/foi/files/2025/fa-250101229-document-released.PDF",
+      "evidence_summary": "Australia's Department of Home Affairs listed this entity as an accredited Temporary Resident (Skilled Employment) sponsor on 15 January 2025. The snapshot records accreditation at that date.",
+      "evidence_date": "2025-01-15",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Amazon Web Services",
+          "domains": [
+            "aws.amazon.com",
+            "amazon.jobs"
+          ],
+          "relationship_url": "https://aws.amazon.com/legal/awsau/"
+        },
+        {
+          "brand": "AWS",
+          "domains": [
+            "aws.amazon.com",
+            "amazon.jobs"
+          ],
+          "relationship_url": "https://aws.amazon.com/legal/awsau/"
+        }
+      ]
+    },
+    {
+      "legal_name": "Anthropic Australia Pty Ltd",
+      "source_url": "https://job-boards.greenhouse.io/anthropic/jobs/5472677008",
+      "evidence_summary": "Anthropic's Sydney Applied AI Architect posting describes visa sponsorship for eligible hires, subject to role and candidate circumstances.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "Anthropic",
+          "domains": [
+            "anthropic.com"
+          ],
+          "relationship_url": "https://trust.anthropic.com/faq"
+        }
+      ],
+      "evidence_kind": "selected_roles"
+    },
+    {
+      "legal_name": "Atlassian Pty Ltd",
+      "source_url": "https://www.homeaffairs.gov.au/foi/files/2025/fa-250101229-document-released.PDF",
+      "evidence_summary": "Australia's Department of Home Affairs listed this entity as an accredited Temporary Resident (Skilled Employment) sponsor on 15 January 2025. The snapshot records accreditation at that date.",
+      "evidence_date": "2025-01-15",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Atlassian",
+          "domains": [
+            "atlassian.com"
+          ],
+          "relationship_url": "https://www.atlassian.com/dam/jcr%3Ad5c54597-70ad-48fc-8a02-732ad62dd517/PCI_DSS-v3_2_1-SAQ_A-Atlassian_2021.pdf"
+        }
+      ]
+    },
+    {
+      "legal_name": "Canva Pty Ltd",
+      "source_url": "https://www.homeaffairs.gov.au/foi/files/2025/fa-250101229-document-released.PDF",
+      "evidence_summary": "Australia's Department of Home Affairs listed this entity as an accredited Temporary Resident (Skilled Employment) sponsor on 15 January 2025. The snapshot records accreditation at that date.",
+      "evidence_date": "2025-01-15",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Canva",
+          "domains": [
+            "canva.com",
+            "lifeatcanva.com"
+          ],
+          "relationship_url": "https://www.canva.com/trust/procurement/"
+        }
+      ]
+    },
+    {
+      "legal_name": "IMC Pacific Pty Ltd",
+      "source_url": "https://www.homeaffairs.gov.au/foi/files/2025/fa-250101229-document-released.PDF",
+      "evidence_summary": "Australia's Department of Home Affairs listed this entity as an accredited Temporary Resident (Skilled Employment) sponsor on 15 January 2025. The snapshot records accreditation at that date.",
+      "evidence_date": "2025-01-15",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "IMC Trading",
+          "domains": [
+            "imc.com"
+          ],
+          "relationship_url": "https://www.imc.com/ap/disclosures/",
+          "careers_url": "https://job-boards.eu.greenhouse.io/imc"
+        },
+        {
+          "brand": "IMC",
+          "domains": [
+            "imc.com"
+          ],
+          "relationship_url": "https://www.imc.com/ap/disclosures/",
+          "careers_url": "https://job-boards.eu.greenhouse.io/imc"
+        }
+      ]
+    },
+    {
+      "legal_name": "Microsoft Pty Ltd",
+      "source_url": "https://www.homeaffairs.gov.au/foi/files/2025/fa-250101229-document-released.PDF",
+      "evidence_summary": "Australia's Department of Home Affairs listed this entity as an accredited Temporary Resident (Skilled Employment) sponsor on 15 January 2025. The snapshot records accreditation at that date.",
+      "evidence_date": "2025-01-15",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Microsoft",
+          "domains": [
+            "microsoft.com"
+          ],
+          "relationship_url": "https://www.microsoft.com/en-au/servicesagreement"
+        }
+      ]
+    },
+    {
+      "legal_name": "Optiver Pty. Limited",
+      "source_url": "https://www.optiver.com/join-us/jobs/technology/sydney/software-engineer-c-plus-plus-derivatives/",
+      "evidence_summary": "Optiver's Sydney C++ Software Engineer posting offers sponsorship where needed. The January 2025 Home Affairs accreditation snapshot names Optiver Pty. Limited.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "Optiver",
+          "domains": [
+            "optiver.com"
+          ],
+          "relationship_url": "https://abr.business.gov.au/ABN/View?abn=23135181136"
+        }
+      ],
+      "evidence_kind": "selected_roles"
+    },
+    {
+      "legal_name": "Riot Games Pty Ltd",
+      "source_url": "https://www.riotgames.com/en/work-with-us/job/7981543/staff-software-engineer-unreal-ecosystem-australia-based-relocation-provided-sydney-australia",
+      "evidence_summary": "Riot's Staff Software Engineer posting offers sponsorship for eligible candidates based in or relocating to Sydney. The January 2025 Home Affairs accreditation snapshot names Riot Games Pty Ltd.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "Riot Games",
+          "domains": [
+            "riotgames.com"
+          ],
+          "relationship_url": "https://static.developer.riotgames.com/assets/challenge-rules-2019.pdf"
+        }
+      ],
+      "evidence_kind": "selected_roles"
+    }
+  ]
+}

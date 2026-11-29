@@ -245,6 +245,17 @@ export const IMPLICIT_SPONSORSHIP_LABELS = {
   SPONSOR_AFFILIATE: 'Implicit visa sponsor · group company',
 };
 
+export function sponsorshipSignal(job) {
+  const status = job?.sponsorship?.status || job?.sponsorship_status || 'UNKNOWN';
+  if (status !== 'UNKNOWN') return status;
+  if (job?.sponsorship?.sponsor_affiliate) return 'SPONSOR_AFFILIATE';
+  const marker = job?.sponsorship?.implicit_sponsor;
+  if (marker?.kind === 'historical') return 'HISTORICAL_PRECEDENT';
+  if (marker?.scope === 'employer') return 'EMPLOYER_CAPABLE';
+  if (marker?.scope === 'group') return 'SPONSOR_AFFILIATE';
+  return status;
+}
+
 export function sponsorshipLabel(job) {
   if (sponsorshipEvidenceConflicts(job)) return 'Sponsorship evidence conflicts';
   const remote = job?.track === 'GLOBAL_REMOTE' || job?.country_code === 'REMOTE';
@@ -253,10 +264,13 @@ export function sponsorshipLabel(job) {
     return engagement === 'unknown' ? 'Engagement unverified' : engagement;
   }
 
-  const status = job?.sponsorship?.status || job?.sponsorship_status || 'UNKNOWN';
-  if (status === 'UNKNOWN' && job?.sponsorship?.sponsor_affiliate) return IMPLICIT_SPONSORSHIP_LABELS.SPONSOR_AFFILIATE;
+  const status = sponsorshipSignal(job);
+  if (status === 'EMPLOYER_CAPABLE' && job?.sponsorship?.implicit_sponsor?.kind === 'research_host') {
+    return 'Recognised research host · Germany';
+  }
   return {
     ROLE_CONFIRMED: 'Role sponsorship confirmed',
+    SPONSOR_AFFILIATE: job?.sponsorship?.implicit_sponsor ? 'Implicit visa sponsor · brand or group' : IMPLICIT_SPONSORSHIP_LABELS.SPONSOR_AFFILIATE,
     EMPLOYER_CAPABLE: IMPLICIT_SPONSORSHIP_LABELS.EMPLOYER_CAPABLE,
     HISTORICAL_PRECEDENT: 'Historical sponsor precedent',
     NO_SPONSORSHIP: 'No sponsorship indicated',
@@ -267,9 +281,9 @@ export function sponsorshipLabel(job) {
 export function sponsorshipColor(job) {
   if (sponsorshipEvidenceConflicts(job)) return 'yellow';
   if (job?.track === 'GLOBAL_REMOTE' || job?.country_code === 'REMOTE') return 'gray';
-  const status = job?.sponsorship?.status || job?.sponsorship_status || 'UNKNOWN';
-  if (status === 'UNKNOWN' && job?.sponsorship?.sponsor_affiliate) return 'yellow';
+  const status = sponsorshipSignal(job);
   return {
+    SPONSOR_AFFILIATE: 'yellow',
     ROLE_CONFIRMED: 'gray',
     EMPLOYER_CAPABLE: 'cyan',
     HISTORICAL_PRECEDENT: 'yellow',

@@ -10,11 +10,12 @@ from backend.services.application_status import (
     normalize_application_status_input,
 )
 from backend.services.settings import PostingAnalysisEngine
+from pipeline.schemas.markets import MARKETS
 
 
 class RunSkillRequest(BaseModel):
     skill: str = Field("discover_uk_jobs", description="Skill/script name: 'discover_uk_jobs' or 'audit_job_urls'")
-    country: Literal["UK", "CA", "DE", "NL", "IE", "AU", "REMOTE"] = Field("UK", description="Target country: UK, CA, DE, NL, IE, AU, REMOTE")
+    country: Literal[tuple(MARKETS)] = Field("UK", description="Target market code")
     engine: Literal["gemini", "codex", "opencode", "direct"] = Field("gemini", description="Engine for additional browser discovery. Every discovery run collects direct employer listings.")
     use_jev_browser: bool = Field(True, description="Enable additional browser discovery for the selected engine")
     analysis_engine: PostingAnalysisEngine = Field("jev", description="AI provider for collected postings, or off")

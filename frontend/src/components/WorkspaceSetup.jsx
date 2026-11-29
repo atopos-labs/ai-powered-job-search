@@ -3,10 +3,6 @@ import { Accordion, Alert, Button, Group, Modal, MultiSelect, Select, SimpleGrid
 import { FlaskConical, HardDrive, SlidersHorizontal } from 'lucide-react';
 import { useQueryRequest, useRequestMutation } from '../hooks/useRequests';
 
-const markets = [
-  ['UK', 'United Kingdom'], ['CA', 'Canada'], ['DE', 'Germany'], ['NL', 'Netherlands'],
-  ['IE', 'Ireland'], ['AU', 'Australia'], ['REMOTE', 'Global remote'],
-].map(([value, label]) => ({ value, label }));
 const levels = [
   ['SDE_I', 'Entry level'], ['SDE_II', 'Mid-level'], ['SENIOR', 'Senior'],
   ['STAFF', 'Staff or lead'], ['PRINCIPAL', 'Principal'],
@@ -18,7 +14,7 @@ const yesNo = [{ value: 'unknown', label: 'Unspecified' }, { value: 'yes', label
 const boolValue = value => value === true ? 'yes' : value === false ? 'no' : 'unknown';
 const parseBool = value => value === 'yes' ? true : value === 'no' ? false : null;
 
-export default function WorkspaceSetup({ workspace, settingsDirty }) {
+export default function WorkspaceSetup({ workspace, markets, settingsDirty }) {
   const [openChoice, setOpened] = useState(null);
   const [busy, setBusy] = useState(false);
   const info = workspace.data;
@@ -39,12 +35,12 @@ export default function WorkspaceSetup({ workspace, settingsDirty }) {
       {!info.demo && settingsDirty && <Text size="xs">Save your settings to edit search preferences.</Text>}
     </div>
     <Modal opened={opened} onClose={close} title="Search preferences" size="lg" centered>
-      {opened && <PreferencesForm onClose={close} onBusy={setBusy} firstRun={info.setup_required} />}
+      {opened && <PreferencesForm onClose={close} onBusy={setBusy} firstRun={info.setup_required} markets={markets} />}
     </Modal>
   </>;
 }
 
-function PreferencesForm({ onClose, onBusy, firstRun }) {
+function PreferencesForm({ onClose, onBusy, firstRun, markets }) {
   const [config, setConfig] = useState(null);
   const [roles, setRoles] = useState('');
   const [loadError, setLoadError] = useState('');

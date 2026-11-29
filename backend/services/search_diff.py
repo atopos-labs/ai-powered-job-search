@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from backend.repositories.job_repository import RepositoryStateError
 from backend.services.local_json_state import read_collection
 from backend.services.market_scope import scope_market_records
+from pipeline.schemas.markets import MARKETS
 from pipeline.scripts.job_pipeline import with_json_locks, write_json
 
 
@@ -72,7 +73,7 @@ class SearchDiffService:
 
     def _current_roles(self, roles, country, search_key):
         country = str(country or "ALL").strip().upper()
-        if country not in {"ALL", "UK", "CA", "DE", "NL", "IE", "AU", "REMOTE"}:
+        if country != "ALL" and country not in MARKETS:
             raise ValueError("Choose a supported market or All markets.")
         if roles is None:
             roles = self.roles_loader(search_key, country) if self.roles_loader else None

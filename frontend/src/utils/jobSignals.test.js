@@ -45,3 +45,18 @@ test('affiliate licensing has its own badge and preserves explicit sponsorship d
   assert.equal(sponsorshipLabel(employer), 'Implicit visa sponsor · employer');
   assert.equal(getJobSignal({ sponsorship: { status: 'NO_SPONSORSHIP', sponsor_affiliate } }), 'NO_SPONSORSHIP');
 });
+
+test('country catalog badges distinguish employer matches, brand matches and dated precedents', () => {
+  for (const [scope, kind, signal, label] of [
+    ['employer', 'selected_roles', 'EMPLOYER_CAPABLE', 'Implicit visa sponsor · employer'],
+    ['employer', 'research_host', 'EMPLOYER_CAPABLE', 'Recognised research host · Germany'],
+    ['group', 'employer_policy', 'SPONSOR_AFFILIATE', 'Implicit visa sponsor · brand or group'],
+    ['group', 'historical', 'HISTORICAL_PRECEDENT', 'Historical sponsor precedent'],
+  ]) {
+    const sponsorship = { status: 'UNKNOWN', implicit_sponsor: { scope, kind } };
+    const job = { country_code: 'AU', sponsorship };
+    assert.equal(getJobSignal(job), signal);
+    assert.equal(sponsorshipLabel(job), label);
+    assert.equal(getJobSignal({ ...job, sponsorship: { ...sponsorship, status: 'NO_SPONSORSHIP' } }), 'NO_SPONSORSHIP');
+  }
+});

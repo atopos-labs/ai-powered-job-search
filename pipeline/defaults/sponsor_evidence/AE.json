@@ -1,0 +1,249 @@
+{
+  "employers": [
+    {
+      "legal_name": "IntelSQ IT Solutions Co. LLC",
+      "source_url": "https://www.intelsq.com/careers",
+      "evidence_summary": "IntelSQ's Dubai careers page offers UAE employment visa and relocation support for international hires. Its Senior Full-Stack Engineer posting separately lists visa sponsorship.",
+      "evidence_date": "2026-11-29",
+      "evidence_kind": "employer_policy",
+      "affiliates": [
+        {
+          "brand": "IntelSQ",
+          "domains": [
+            "intelsq.com"
+          ],
+          "relationship_url": "https://ae.linkedin.com/company/intelsq"
+        },
+        {
+          "brand": "IntelSQ IT Solutions",
+          "domains": [
+            "intelsq.com"
+          ],
+          "relationship_url": "https://ae.linkedin.com/company/intelsq"
+        }
+      ]
+    },
+    {
+      "legal_name": "ES Training DMCC",
+      "source_url": "https://esdubai.com/employee-handbook/",
+      "evidence_summary": "The June 2022 handbook says ES Training sponsors UAE residence visas for Dubai staff employed on company employment contracts.",
+      "evidence_date": "2022-06-03",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "ES Dubai",
+          "domains": [
+            "esdubai.com"
+          ],
+          "relationship_url": "https://web.khda.gov.ae/en/education-directory/Training/Training-Details?CenterID=505050"
+        },
+        {
+          "brand": "ES World",
+          "domains": [
+            "esworld.com",
+            "esdubai.com"
+          ],
+          "relationship_url": "https://esdubai.com/wp-content/uploads/2025/12/Dubai-Price-List-2026.pdf"
+        }
+      ]
+    },
+    {
+      "legal_name": "Emirates",
+      "source_url": "https://www.emiratesgroupcareers.com/privacy-policy/",
+      "evidence_summary": "The Emirates Group recruiting privacy notice identifies the Dubai corporation Emirates and describes processing expatriate applicants' immigration details to issue UAE work permits and employment entry visas. Emirates SkyCargo is its freight division.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "Emirates SkyCargo",
+          "domains": [
+            "skycargo.com",
+            "emiratesgroupcareers.com"
+          ],
+          "relationship_url": "https://www.emirates.com/media-centre/emirates-skycargo-maps-new-horizons-with-freighter-service-to-almaty/"
+        },
+        {
+          "brand": "Emirates",
+          "domains": [
+            "emirates.com",
+            "emiratesgroupcareers.com"
+          ],
+          "relationship_url": "https://www.emiratesgroupcareers.com/privacy-policy/"
+        }
+      ]
+    },
+    {
+      "legal_name": "dnata",
+      "source_url": "https://www.emiratesgroupcareers.com/privacy-policy/",
+      "evidence_summary": "The Emirates Group recruiting privacy notice includes the Dubai corporation dnata and describes processing expatriate applicants' immigration details to issue UAE work permits and employment entry visas. marhaba is a division of dnata.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "dnata",
+          "domains": [
+            "dnata.com",
+            "emiratesgroupcareers.com"
+          ],
+          "relationship_url": "https://www.emiratesgroupcareers.com/privacy-policy/"
+        },
+        {
+          "brand": "marhaba",
+          "domains": [
+            "marhabaservices.com",
+            "emiratesgroupcareers.com"
+          ],
+          "relationship_url": "https://www.marhabaservices.com/ae/english/terms-conditions_marhaba.html"
+        }
+      ]
+    },
+    {
+      "legal_name": "American University of Sharjah",
+      "source_url": "https://www.aus.edu/life-at-aus/on-campus-services/facultystaff-services/visa-services",
+      "evidence_summary": "The university's faculty and staff visa service describes applying for UAE employment visas and transferring residence visas to university sponsorship for eligible hires.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "AUS",
+          "domains": [
+            "aus.edu"
+          ],
+          "relationship_url": "https://www.aus.edu/faq"
+        }
+      ]
+    },
+    {
+      "legal_name": "Zayed University",
+      "source_url": "https://www.zu.ac.ae/employment/html/beforearrive.html",
+      "evidence_summary": "Zayed University's onboarding instructions say the university processes employment visa documentation for incoming UAE hires.",
+      "evidence_date": "2026-11-29",
+      "affiliates": []
+    },
+    {
+      "legal_name": "Cobblestone Energy DMCC",
+      "source_url": "https://job-boards.greenhouse.io/cobblestoneenergy/jobs/7772325003",
+      "evidence_summary": "Cobblestone Energy's Dubai Junior Data Scientist graduate posting expressly offers UAE visa sponsorship and relocation assistance.",
+      "evidence_date": "2026-11-29",
+      "evidence_kind": "selected_roles",
+      "affiliates": [
+        {
+          "brand": "Cobblestone Energy",
+          "domains": [
+            "cobblestoneenergy.com"
+          ],
+          "relationship_url": "https://www.ofgem.gov.uk/publications/cobblestone-energy-dmcc-notice-grant-gas-shipper-licence"
+        }
+      ]
+    },
+    {
+      "legal_name": "The Arbor School L.L.C.",
+      "source_url": "https://thearborschool.ae/wp-content/uploads/2025/02/2.4.9-Safer-Recruitment-Policy-v3.pdf",
+      "evidence_summary": "The Dubai school's recruitment policy says it sends overseas recruits an employment visa and sponsors eligible hires' UAE residence visas.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "The Arbor School",
+          "domains": [
+            "thearborschool.ae"
+          ],
+          "relationship_url": "https://thearborschool.ae/wp-content/uploads/2023/09/The-Arbor-School-L.L.C-Parent-Contract.pdf"
+        }
+      ]
+    },
+    {
+      "legal_name": "Little Flower English School",
+      "source_url": "https://www.littleflowerdubai.com/wp-content/uploads/2025/03/50-Safer-Recruitment-Policy.pdf",
+      "evidence_summary": "The Dubai school's recruitment policy describes issuing pre-employment entry visas for overseas hires and sponsoring UAE residence visas where appropriate.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "Little Flower English School",
+          "domains": [
+            "littleflowerdubai.com"
+          ],
+          "relationship_url": "https://web.khda.gov.ae/en/education-directory/Schools/School-Details?CenterID=93&Id=328"
+        }
+      ]
+    },
+    {
+      "legal_name": "Shining Star International School L.L.C.",
+      "source_url": "https://ssis.ae/hr-policy/",
+      "evidence_summary": "The Abu Dhabi school's HR policy describes submitting visa applications for school-sponsored candidates and completing the residence permit process before appointment.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "SSIS",
+          "domains": [
+            "ssis.ae"
+          ],
+          "relationship_url": "https://ssis.ae/wp-content/uploads/2026/02/BusinessLicense_CN-1778354-2025-2026.pdf"
+        },
+        {
+          "brand": "Shining Star International School",
+          "domains": [
+            "ssis.ae"
+          ],
+          "relationship_url": "https://ssis.ae/wp-content/uploads/2026/02/BusinessLicense_CN-1778354-2025-2026.pdf"
+        }
+      ]
+    },
+    {
+      "legal_name": "New York University in Abu Dhabi Corporation",
+      "source_url": "https://nyuad.nyu.edu/en/about/careers/administration-staff/2026/09/employee-onboarding-and-relocation-services-specialist---relocation-services.html",
+      "evidence_summary": "NYU Abu Dhabi's relocation services job description says its teams coordinate issuance of work and entry permits for international hires before relocation to Abu Dhabi.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "NYU Abu Dhabi",
+          "domains": [
+            "nyuad.nyu.edu"
+          ],
+          "relationship_url": "https://nyuad.nyu.edu/content/dam/nyuad/about/procurement/nyuad-purchase-order-terms-and-conditions.pdf"
+        }
+      ]
+    },
+    {
+      "legal_name": "Platinum Square Real Estate LLC",
+      "source_url": "https://platinumsquare.ae/career-with-platinum-square",
+      "evidence_summary": "Platinum Square's Dubai careers page states that the brokerage sponsors employment visas for its new hires.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "Platinum Square Real Estate",
+          "domains": [
+            "platinumsquare.ae"
+          ],
+          "relationship_url": "https://www.platinumsquare.ae/about-us"
+        }
+      ]
+    },
+    {
+      "legal_name": "Asset Homez International Property LLC",
+      "source_url": "https://assethomez.ae/careers/",
+      "evidence_summary": "The Dubai brokerage's careers page says it sponsors employment visas and labour cards for candidates it hires.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "Asset Homez",
+          "domains": [
+            "assethomez.ae"
+          ],
+          "relationship_url": "https://assethomez.ae/privacy-policy/"
+        }
+      ]
+    },
+    {
+      "legal_name": "Arab Land Real Estate LLC",
+      "source_url": "https://arabland.ae/careers/",
+      "evidence_summary": "The Dubai brokerage's careers FAQ says it provides employment visas as part of its support for hires.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "Arab Land Real Estate",
+          "domains": [
+            "arabland.ae"
+          ],
+          "relationship_url": "https://arabland.ae/privacy-policy/"
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unified ingestion layer — the single front door for every job source.
+"""Unified ingestion layer â€” the single front door for every job source.
 
 Every record enters through here, no matter which path discovered it:
 
@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from workspace_runtime import runtime_pipeline
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import re
 from pathlib import Path
@@ -53,6 +54,8 @@ from job_pipeline import (
     strip_html,
 )
 
+from pipeline.schemas.location import classify_location_country
+from pipeline.schemas.employer_targets import BrowserRequired
 from pipeline.schemas.normalization import (
     URL_KEYS, DESC_KEYS, REQ_KEYS, COMPANY_KEYS, TITLE_KEYS, LOCATION_KEYS,
     POSTED_KEYS, SOURCE_KEYS, LEGAL_KEYS, STRUCTURAL_DEFAULTS,
@@ -173,153 +176,6 @@ def append_role_audit(
         audit_file.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
     return True
 
-_LOCATION_COUNTRY_ALIASES = {
-    "UK": ("united kingdom", "united kingdom of great britain and northern ireland", "great britain", "britain", "uk", "gb", "gbr"),
-    "NL": ("netherlands", "the netherlands", "holland", "nld"),
-    "DE": ("germany", "deutschland", "deu"),
-    "CA": ("canada", "can"),
-    "IE": ("ireland", "republic of ireland", "eire", "irl"),
-    "AU": ("australia", "aus"),
-    "SG": ("singapore", "sgp"),
-    "AE": ("united arab emirates", "uae", "emirates"),
-    "US": ("united states", "united states of america", "usa", "us", "u s"),
-    "CY": ("cyprus",),
-    "FR": ("france",),
-    "ES": ("spain", "espana"),
-    "IT": ("italy", "italia"),
-    "JP": ("japan",),
-    "IN": ("india",),
-    "NZ": ("new zealand",),
-    "CH": ("switzerland", "schweiz", "suisse"),
-    "SE": ("sweden",),
-    "NO": ("norway",),
-    "DK": ("denmark",),
-    "FI": ("finland",),
-    "BE": ("belgium",),
-    "LU": ("luxembourg",),
-    "PL": ("poland",),
-    "AT": ("austria",),
-    "PT": ("portugal",),
-    "CZ": ("czechia", "czech republic"),
-    "BR": ("brazil",),
-    "MX": ("mexico",),
-    "ZA": ("south africa",),
-    "HK": ("hong kong",),
-    "KR": ("south korea", "republic of korea"),
-    "TW": ("taiwan",),
-    "CN": ("china",),
-    "BG": ("bulgaria",),
-    "CO": ("colombia",),
-    "EE": ("estonia",),
-    "HU": ("hungary",),
-    "IL": ("israel",),
-    "KW": ("kuwait",),
-    "LV": ("latvia",),
-    "LT": ("lithuania",),
-    "MU": ("mauritius",),
-    "SA": ("saudi arabia",),
-    "RS": ("serbia",),
-    "SI": ("slovenia",),
-    "CR": ("costa rica",),
-    "PH": ("philippines",),
-}
-_LOCATION_REGION_ALIASES = {
-    "UK": ("england", "scotland", "wales", "northern ireland"),
-}
-_LOCATION_CITY_ALIASES = {
-    "UK": ("london", "manchester", "birmingham", "cambridge", "bristol", "leeds", "edinburgh", "glasgow", "cardiff", "oxford", "belfast", "newcastle", "liverpool", "nottingham", "sheffield", "brighton", "reading", "swansea", "coventry", "exeter"),
-    "NL": ("amsterdam", "rotterdam", "utrecht", "eindhoven", "the hague", "den haag", "delft", "groningen"),
-    "DE": ("berlin", "munich", "munchen", "hamburg", "frankfurt", "cologne", "koln", "stuttgart", "leipzig", "dresden", "dusseldorf", "bonn"),
-    "CA": ("toronto", "vancouver", "montreal", "ottawa", "calgary", "waterloo", "edmonton"),
-    "IE": ("dublin", "cork", "galway", "limerick"),
-    "AU": ("sydney", "melbourne", "brisbane", "perth", "adelaide", "canberra"),
-    "SG": ("singapore",),
-    "AE": ("dubai", "abu dhabi", "sharjah"),
-    "US": (
-        "new york", "new york city", "nyc", "san francisco", "sf", "sunnyvale",
-        "menlo park", "palo alto", "los angeles", "miami", "fayetteville",
-        "chicago", "chi", "washington dc", "washington d c", "district of columbia", "denver",
-        "westlake tx", "lake mary fl", "arlington va", "austin", "detroit",
-        "seattle", "sea", "boston", "atlanta", "baltimore", "dallas", "houston",
-        "minneapolis", "pittsburgh", "conshohocken",
-    ),
-    "ES": ("barcelona", "madrid"),
-    "FR": ("paris",),
-    "IT": ("milan", "rome", "campobasso"),
-    "IN": ("gurugram", "bengaluru", "mumbai"),
-    "CN": ("shanghai",),
-    "JP": ("tokyo",),
-    "MY": ("kuala lumpur",),
-    "IL": ("tel aviv", "tel aviv yafo"),
-    "LT": ("vilnius",),
-    "LV": ("riga",),
-    "BG": ("sofia",),
-    "RS": ("belgrade",),
-    "HU": ("budapest",),
-    "KW": ("kuwait city",),
-    "SI": ("ljubljana",),
-    "EE": ("tallinn",),
-    "SA": ("riyadh",),
-    "MU": ("ebene",),
-    "CR": ("san jose",),
-    "CH": ("zurich",),
-    "KR": ("seoul",),
-}
-
-
-def _contains_location_alias(location_key: str, alias: str) -> bool:
-    alias_key = _location_key(alias)
-    return bool(alias_key and f" {alias_key} " in f" {location_key} ")
-
-
-def classify_location_country(location: Any, country_code: str, visa_rules: Optional[Dict[str, Any]] = None) -> str:
-    """Return MATCH/NO_MATCH only from explicit country or known-city evidence."""
-    text = _location_value_text(location)
-    if not text:
-        return "UNKNOWN"
-    location_key = _location_key(text)
-    target = (country_code or "").upper()
-
-    # Two-letter ISO codes collide with ordinary location text (e.g. "in London"
-    # contains the India code IN). Only recognize codes explicitly listed above.
-    country_aliases = {code: set(aliases) for code, aliases in _LOCATION_COUNTRY_ALIASES.items()}
-    jurisdictions = (visa_rules or {}).get("jurisdictions", {})
-    if isinstance(jurisdictions, dict):
-        for code, jurisdiction in jurisdictions.items():
-            name = jurisdiction.get("country") if isinstance(jurisdiction, dict) else None
-            if name:
-                country_aliases.setdefault(str(code).upper(), set()).add(str(name))
-    for code, aliases in country_aliases.items():
-        country_aliases[code] = {_location_key(alias) for alias in aliases if alias}
-
-    explicit_countries = {
-        code
-        for code, aliases in country_aliases.items()
-        if any(_contains_location_alias(location_key, alias) for alias in aliases)
-    }
-    if target in explicit_countries:
-        return "MATCH"
-    if explicit_countries:
-        return "NO_MATCH"
-
-    for region in _LOCATION_REGION_ALIASES.get(target, ()):
-        region_key = _location_key(region)
-        # "New South Wales" is an Australian region, not Wales in the UK.
-        if region == "wales" and _contains_location_alias(location_key, "new south wales"):
-            continue
-        if _contains_location_alias(location_key, region_key):
-            return "MATCH"
-    if any(_contains_location_alias(location_key, _location_key(city)) for city in _LOCATION_CITY_ALIASES.get(target, ())):
-        return "MATCH"
-    if any(
-        code != target
-        and any(_contains_location_alias(location_key, _location_key(city)) for city in cities)
-        for code, cities in _LOCATION_CITY_ALIASES.items()
-    ):
-        return "NO_MATCH"
-    return "UNKNOWN"
-
-
 # -----------------------------------------------------------------------------
 # Isolated collection: one dead source never kills a run
 # -----------------------------------------------------------------------------
@@ -396,6 +252,19 @@ def scope_leads_to_country(
     }
 
 
+def _source_fetchers(emitters):
+    # Independent public career pages can wait on HTTP concurrently. Keep
+    # coverage, audit writes and progress ordered on the collecting thread.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        fetchers = []
+        for emitter in emitters:
+            fetch = emitter.get("fetch", lambda: [])
+            if emitter.get("type") == "international_career_site":
+                fetch = pool.submit(fetch).result
+            fetchers.append((emitter, fetch))
+        yield from fetchers
+
+
 def collect_isolated(
     emitters: List[Emitter],
     progress: Optional[Callable[[int, int], None]] = None,
@@ -419,10 +288,10 @@ def collect_isolated(
     coverage: List[Dict[str, Any]] = []
     audit_count = 0
     total = len(emitters)
-    for index, emitter in enumerate(emitters):
+    for index, (emitter, fetch) in enumerate(_source_fetchers(emitters)):
         name = emitter.get("name", "unknown")
         try:
-            fetched = emitter.get("fetch", lambda: [])() or []
+            fetched = fetch() or []
             if not isinstance(fetched, list):
                 fetched = []
             raw_items = [item for item in fetched if isinstance(item, dict)]
@@ -462,14 +331,15 @@ def collect_isolated(
                 "notes": notes,
             })
         except Exception as exc:
+            needs_browser = isinstance(exc, BrowserRequired)
             coverage.append({
                 "name": name,
                 "url": emitter.get("url", ""),
                 "type": emitter.get("type", "direct_ats"),
-                "status": "FAILED",
+                "status": "BROWSER_REQUIRED" if needs_browser else "FAILED",
                 "fetched": 0,
                 "forwarded": 0,
-                "notes": f"Emitter failed in isolation: {str(exc)[:200]}",
+                "notes": str(exc)[:200] if needs_browser else f"Emitter failed in isolation: {str(exc)[:200]}",
             })
         if progress is not None:
             try:
@@ -753,6 +623,7 @@ def gate_leads(
         rec = make_record(
             company=company,
             legal_employer_name=legal_name,
+            legal_employer_name_provided=lead["legal_employer_name_provided"],
             requisition_id=req_id,
             title=title,
             country_code=country_code,
@@ -856,7 +727,7 @@ def verify_liveness(
 
     Only records already built are checked, capped at `limit`. A closed signal
     marks the record CLOSED/ineligible with an AUDIT_ disqualifier; any other
-    outcome (including network failure) leaves the record untouched — a failed
+    outcome (including network failure) leaves the record untouched â€” a failed
     check never corrupts prior evidence. Returns
     {"records": [...], "verified": int, "closed": int, "check_failed": int}.
     """

@@ -22,12 +22,7 @@ const WINDOW_OPTIONS = [
   { value: '180', label: 'Last 180 days' },
   { value: '365', label: 'Last 12 months' },
 ];
-const MARKET_OPTIONS = ['ALL', 'UK', 'CA', 'DE', 'NL', 'IE', 'AU', 'REMOTE'].map((value) => ({
-  value,
-  label: value === 'ALL' ? 'All markets' : value,
-}));
-
-export default function OutcomeFunnelModal({ opened, onClose }) {
+export default function OutcomeFunnelModal({ opened, onClose, markets }) {
   const [days, setDays] = useState('90');
   const [country, setCountry] = useState('ALL');
   const [activeTab, setActiveTab] = useState('market');
@@ -63,7 +58,7 @@ export default function OutcomeFunnelModal({ opened, onClose }) {
         </Text>
         <Group grow align="end">
           <Select label="Submission window" data={WINDOW_OPTIONS} value={days} onChange={(value) => value && setDays(value)} />
-          <Select label="Market" data={MARKET_OPTIONS} value={country} onChange={(value) => value && setCountry(value)} />
+          <Select label="Market" data={[{ value: 'ALL', label: 'All markets' }, ...markets]} value={country} onChange={(value) => value && setCountry(value)} searchable />
         </Group>
         <ModalError error={error} title="Outcome data unavailable" />
         {loading && !result ? <Group justify="center" py="xl"><Loader /></Group> : summary && (

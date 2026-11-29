@@ -2,11 +2,13 @@
 
 import copy
 import json
+import random
 import re
 from collections import Counter
 
 from backend.repositories.job_repository import RepositoryStateError
 from pipeline.scripts.opencode_cli import result_text as opencode_result_text
+from pipeline.schemas.employer_targets import employer_targets
 
 
 MAX_AGENT_OUTPUT_BYTES = 2_000_000
@@ -18,7 +20,7 @@ def requires_analysis_review(record):
     return "POSTING_ANALYSIS_UNVERIFIED" in (record.get("hard_disqualifiers") or [])
 
 
-def browser_prompt(country, level, guidance, *, engine):
+def browser_prompt(country, level, guidance, *, engine, pending_employers=(), run_id=None):
     mission = (
         "Remote software roles compatible with the configured residence and authorization. "
         "Record exact location, engagement, compensation and eligibility evidence; do not assume candidate facts."
@@ -26,6 +28,20 @@ def browser_prompt(country, level, guidance, *, engine):
         f"Software roles explicitly located in {country}, with exact posting location and authorization evidence."
     )
     start = "https://app.usebraintrust.com/jobs/" if country == "REMOTE" else f"https://relocate.me/search?query=software&countries[]={country}"
+    targets = list(employer_targets(country))
+    if targets:
+        # Vary the starting sites across runs under the existing browser budget.
+        random.Random(run_id).shuffle(targets)
+        pending = set(pending_employers)
+        targets.sort(key=lambda target: target["company"] not in pending)
+        choices = "\n".join(f"- {target['company']}: {target.get('careers_url') or 'locate the official careers site'}" for target in targets)
+        starting_sites = (
+            f"Prioritize the following employer sites for {country}, starting at the top unless search guidance "
+            f"names a specific employer. If they produce no leads and budget permits, try {start}. "
+            f"Directory membership is a discovery hint only. Verify each posting.\n{choices}"
+        )
+    else:
+        starting_sites = f"Start at {start}; also inspect other relevant boards/company postings the direct ATS sweep cannot reach."
     if engine in {"codex", "opencode"}:
         browser = "Chrome DevTools MCP"
         tool_instructions = (
@@ -50,7 +66,7 @@ def browser_prompt(country, level, guidance, *, engine):
     return f"""Discover additional exact job postings using only {browser}.
 Mission: {mission}
 Requested seniority: {level or 'ALL'}. Search guidance: {guidance or 'None'}.
-Start at {start}; also inspect other relevant boards/company postings the direct ATS sweep cannot reach.
+{starting_sites}
 {tool_instructions}
 {budget}Open each exact posting. Record observed company, title, location, apply_url, full description,
 source_name, requisition_id and posted_at. Include legal_employer_name, company_hq_country,

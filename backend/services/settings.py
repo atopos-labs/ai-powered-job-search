@@ -3,12 +3,13 @@ from __future__ import annotations
 from typing import Any, Literal, get_args
 from pydantic import ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pipeline.schemas.markets import MARKETS
 from pipeline.scripts.opencode_cli import valid_model as valid_opencode_model
 
 class ConfigurationError(ValueError):
     """A saved configuration is invalid or cannot be loaded."""
 
-ALLOWED_COUNTRIES = {"UK", "CA", "DE", "NL", "IE", "AU", "REMOTE"}
+ALLOWED_COUNTRIES = frozenset(MARKETS)
 ALLOWED_ENGINES = {"gemini", "codex", "opencode", "direct"}
 PREPARATION_ENGINES = ("gemini", "codex", "opencode")
 PostingAnalysisEngine = Literal["jev", "gemini", "codex", "opencode", "off"]
@@ -60,7 +61,7 @@ class AppSettings(BaseSettings):
         if unknown:
             raise ConfigurationError(f"Unknown app settings: {', '.join(sorted(unknown))}")
         if settings.get("default_country") not in ALLOWED_COUNTRIES:
-            raise ConfigurationError("Default country must be one of UK, CA, DE, NL, IE, AU, or REMOTE.")
+            raise ConfigurationError("Default country must be one of " + ", ".join(MARKETS) + ".")
         if settings.get("default_engine") not in ALLOWED_ENGINES:
             raise ConfigurationError("Default discovery must use Gemini, Codex, OpenCode, or direct ATS.")
         if settings.get("default_analysis_engine") not in get_args(PostingAnalysisEngine):

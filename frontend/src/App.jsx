@@ -251,6 +251,7 @@ function Workspace() {
   const { mutate: runAction } = useRequestMutation();
 
   const marketOptions = countries.length ? countries : COUNTRY_FALLBACKS;
+  const marketSelectOptions = marketOptions.map(({ code, name }) => ({ value: code, label: name }));
   const repostMatchingEngine = demo ? 'off' : appSettings?.repost_matching_engine || 'off';
   const savedBrowserEngine = appSettings?.use_jev_browser === false ? 'direct' : appSettings?.default_engine || 'direct';
   const savedAnalysisEngine = appSettings?.default_analysis_engine || 'jev';
@@ -1289,7 +1290,7 @@ function Workspace() {
 
         <AppShell.Main className="app-main" id="workspace-main" tabIndex={-1}>
           <Container fluid className="workspace-view">
-            <WorkspaceSetup workspace={workspaceInfo} settingsDirty={currentView === 'settings' && settingsDirty} />
+            <WorkspaceSetup workspace={workspaceInfo} markets={marketSelectOptions} settingsDirty={currentView === 'settings' && settingsDirty} />
             <div className="workspace-content" ref={contentRef}>
             <Suspense fallback={<Alert role="status" aria-live="polite" color="gray">Loading this workspace view…</Alert>}>
             {actionFeedback && (
@@ -1487,6 +1488,7 @@ function Workspace() {
             {currentView === 'settings' && (
               <ConfigView
                 demo={demo}
+                markets={marketSelectOptions}
                 onDirtyChange={setSettingsDirty}
                 onSaved={(data) => {
                   setSearchOptions({ engineOverride: null, analysisOverride: null });
@@ -1524,6 +1526,7 @@ function Workspace() {
       />
       <OutcomeFunnelModal
         opened={outcomeFunnelOpened}
+        markets={marketSelectOptions}
         onClose={() => setOutcomeFunnelOpened(false)}
       />
       <PreferenceFeedbackModal opened={preferenceFeedbackOpened} onClose={() => setPreferenceFeedbackOpened(false)} jobs={shortlistJobs} />

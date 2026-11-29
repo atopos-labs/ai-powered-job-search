@@ -1,0 +1,496 @@
+{
+  "employers": [
+    {
+      "legal_name": "Affirm Canada Holdings Ltd.",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded five positive High Wage LMIAs in Toronto for data scientists, software engineers and designers, and software developers and programmers. The decisions were issued in April to June 2026.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Affirm",
+          "domains": [
+            "affirm.com"
+          ],
+          "relationship_url": "https://investors.affirm.com/static-files/1cba8462-bfcd-40e9-9b7a-7674cb7162b8"
+        }
+      ]
+    },
+    {
+      "legal_name": "Autodesk Canada Co.",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded five positive Global Talent Stream LMIAs and three positive High Wage LMIAs in Toronto. The listed occupations include data scientists, software engineers and designers, and software developers and programmers. The decisions were issued in April to June 2026.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Autodesk",
+          "domains": [
+            "autodesk.com",
+            "jobs.autodesk.com"
+          ],
+          "relationship_url": "https://investors.autodesk.com/static-files/b3be800e-0806-43a4-b40a-9a770dc85d54"
+        }
+      ]
+    },
+    {
+      "legal_name": "Canada Workday ULC",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded two positive Global Talent Stream LMIAs and one positive High Wage LMIA in Victoria for software engineers and designers, software developers and programmers, and web designers. The decisions were issued in April to June 2026.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Workday",
+          "domains": [
+            "workday.com",
+            "workday.wd5.myworkdayjobs.com"
+          ],
+          "relationship_url": "https://www.workday.com/en-us/privacy/workday-affiliates.html"
+        }
+      ]
+    },
+    {
+      "legal_name": "Databricks Canada ULC",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded three positive Global Talent Stream LMIAs in Toronto for computer and information systems managers, business system specialists, and software engineers and designers. The decisions were issued in April to June 2026.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Databricks",
+          "domains": [
+            "databricks.com"
+          ],
+          "relationship_url": "https://www.databricks.com/legal/databricks-subprocessors"
+        }
+      ]
+    },
+    {
+      "legal_name": "Electronic Arts (Canada), Inc.",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded 14 positive Global Talent Stream LMIAs in Burnaby. The listed occupations include software engineers and designers, and software developers and programmers. The decisions were issued in April to June 2026.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "EA",
+          "domains": [
+            "ea.com",
+            "careers.ea.com",
+            "jobs.ea.com"
+          ],
+          "relationship_url": "https://media.contentapi.ea.com/content/dam/eacom/en-ca/legal/en-ea-canada-s-supply-chain-statement.pdf"
+        },
+        {
+          "brand": "Electronic Arts",
+          "domains": [
+            "ea.com",
+            "careers.ea.com",
+            "jobs.ea.com"
+          ],
+          "relationship_url": "https://media.contentapi.ea.com/content/dam/eacom/en-ca/legal/en-ea-canada-s-supply-chain-statement.pdf"
+        }
+      ]
+    },
+    {
+      "legal_name": "Salesforce.com Canada Corp.",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded four positive Global Talent Stream LMIAs and one positive High Wage LMIA in Toronto for information systems specialists, software engineers and designers, and computer and information systems managers. The decisions were issued in April to June 2026.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Salesforce",
+          "domains": [
+            "salesforce.com",
+            "careers.salesforce.com"
+          ],
+          "relationship_url": "https://www.salesforce.com/ca/company/pay-transparency-report/2026/"
+        },
+        {
+          "brand": "Salesforce Canada",
+          "domains": [
+            "salesforce.com",
+            "careers.salesforce.com"
+          ],
+          "relationship_url": "https://www.salesforce.com/ca/company/pay-transparency-report/2026/"
+        }
+      ]
+    },
+    {
+      "legal_name": "Snowflake Computing Canada ULC",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded two positive High Wage LMIAs in Toronto for information systems specialists and software engineers and designers. The decisions were issued in April to June 2026.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Snowflake",
+          "domains": [
+            "snowflake.com",
+            "careers.snowflake.com"
+          ],
+          "relationship_url": "https://www.snowflake.com/legal/%20snowflake-contracting-entities/"
+        }
+      ]
+    },
+    {
+      "legal_name": "Amazon Canada Fulfillment Services, ULC",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded one positive Global Talent Stream LMIA and one positive High Wage LMIA for software engineers and designers in Toronto in April to June 2026.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Amazon Canada Fulfillment Services",
+          "domains": [
+            "amazon.jobs"
+          ],
+          "relationship_url": "https://www.amazon.jobs/de/jobs/10487480/software-development-engineer-amazon-customer-service"
+        }
+      ]
+    },
+    {
+      "legal_name": "Amazon Development Centre Canada ULC",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded eight positive Global Talent Stream LMIAs and three positive High Wage LMIAs for software engineers and designers in Vancouver in April to June 2026.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Amazon Development Centre Canada",
+          "domains": [
+            "amazon.jobs"
+          ],
+          "relationship_url": "https://www.amazon.jobs/en/jobs/10614210/software-development-engineer"
+        }
+      ]
+    },
+    {
+      "legal_name": "Amazon Web Services Canada, Inc.",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded one positive Global Talent Stream LMIA and three positive High Wage LMIAs for software engineers and designers in Vancouver in April to June 2026. It also recorded one positive Global Talent Stream LMIA for a cybersecurity specialist in Vancouver.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Amazon Web Services Canada",
+          "domains": [
+            "aws.amazon.com",
+            "amazon.jobs"
+          ],
+          "relationship_url": "https://aws.amazon.com/legal/awsca/"
+        },
+        {
+          "brand": "AWS Canada",
+          "domains": [
+            "aws.amazon.com",
+            "amazon.jobs"
+          ],
+          "relationship_url": "https://aws.amazon.com/legal/awsca/"
+        }
+      ]
+    },
+    {
+      "legal_name": "Anthropic, Limited",
+      "source_url": "https://job-boards.greenhouse.io/anthropic/jobs/5385998008",
+      "evidence_summary": "Anthropic's Ontario Staff and Senior Software Engineer, Inference posting describes visa sponsorship for eligible hires, subject to role and candidate circumstances.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "Anthropic",
+          "domains": [
+            "anthropic.com"
+          ],
+          "relationship_url": "https://trust.anthropic.com/faq"
+        }
+      ],
+      "evidence_kind": "selected_roles"
+    },
+    {
+      "legal_name": "Avalon Holographics Inc.",
+      "source_url": "https://www.gov.nl.ca/immigration/employer/avalon-holographics-inc-o-a-avalon-holographics/",
+      "evidence_summary": "Newfoundland and Labrador lists this St. John's employer as designated under the Atlantic Immigration Program since 31 January 2024. Listed occupation examples include data scientists and software engineers. Eligible hires need provincial endorsement.",
+      "evidence_date": "2026-11-29",
+      "evidence_kind": "provincial_designation",
+      "province_code": "NL",
+      "affiliates": [
+        {
+          "brand": "Avalon Holographics",
+          "domains": [
+            "avalonholographics.com"
+          ],
+          "relationship_url": "https://www.gov.nl.ca/immigration/employer/avalon-holographics-inc-o-a-avalon-holographics/"
+        }
+      ]
+    },
+    {
+      "legal_name": "Clear Risk Inc.",
+      "source_url": "https://www.gov.nl.ca/immigration/employer/clear-risk-inc-o-a-clearrisk/",
+      "evidence_summary": "Newfoundland and Labrador lists this St. John's employer as designated under the Atlantic Immigration Program since 16 August 2022. Listed occupation examples include software developers and programmers. Eligible hires need provincial endorsement.",
+      "evidence_date": "2026-11-29",
+      "evidence_kind": "provincial_designation",
+      "province_code": "NL",
+      "affiliates": [
+        {
+          "brand": "ClearRisk",
+          "domains": [
+            "clearrisk.com"
+          ],
+          "relationship_url": "https://www.clearrisk.com/cr-privacy-policy"
+        }
+      ]
+    },
+    {
+      "legal_name": "Cohere Inc.",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded three positive High Wage LMIAs in Toronto in April to June 2026, one each for data scientists, software engineers and designers, and software developers and programmers.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Cohere",
+          "domains": [
+            "cohere.com"
+          ],
+          "relationship_url": "https://cohere.com/terms-of-use",
+          "careers_url": "https://jobs.ashbyhq.com/cohere"
+        }
+      ]
+    },
+    {
+      "legal_name": "Diligent Canada Inc.",
+      "source_url": "https://job-boards.greenhouse.io/diligentcorporation/jobs/6206125004",
+      "evidence_summary": "Diligent's Vancouver Senior Staff Software Engineer posting says visa sponsorship may be available for select positions depending on business needs and role requirements.",
+      "evidence_date": "2026-11-29",
+      "affiliates": [
+        {
+          "brand": "Diligent Corporation",
+          "domains": [
+            "diligent.com"
+          ],
+          "relationship_url": "https://www.diligent.com/legal/candidate-privacy"
+        },
+        {
+          "brand": "Diligent",
+          "domains": [
+            "diligent.com"
+          ],
+          "relationship_url": "https://www.diligent.com/legal/candidate-privacy"
+        }
+      ],
+      "evidence_kind": "selected_roles"
+    },
+    {
+      "legal_name": "Empowered Homes Inc.",
+      "source_url": "https://www.gov.nl.ca/immigration/employer/empowered-homes-inc/",
+      "evidence_summary": "Newfoundland and Labrador lists this St. John's employer as designated under the Atlantic Immigration Program since 2 October 2023. Listed occupation examples include software developers and programmers. Eligible hires need provincial endorsement.",
+      "evidence_date": "2026-11-29",
+      "evidence_kind": "provincial_designation",
+      "province_code": "NL",
+      "affiliates": [
+        {
+          "brand": "Mysa",
+          "domains": [
+            "getmysa.com"
+          ],
+          "relationship_url": "https://getmysa.com/policies/privacy-policy"
+        }
+      ]
+    },
+    {
+      "legal_name": "Microsoft Canada Development Centre Co.",
+      "source_url": "https://www.canada.ca/en/immigration-refugees-citizenship/corporate/publications-manuals/operational-bulletins-manuals/temporary-residents/foreign-workers/exemption-codes/federal-provincial-territorial-agreements-r204-lmia-exemption-code-t13/significant-investment-projects.html",
+      "evidence_summary": "Immigration, Refugees and Citizenship Canada lists an active LMIA-exempt work permit pathway for qualifying core staff who support global training at Microsoft Vancouver. The pathway requires an employer offer and letters from Microsoft and British Columbia. Microsoft sponsors some qualifying staff for permanent residence.",
+      "evidence_date": "2026-03-23",
+      "evidence_kind": "selected_roles",
+      "province_code": "BC",
+      "required_posting_phrases": [
+        "significant investment project",
+        "core staff",
+        "global training"
+      ],
+      "affiliates": [
+        {
+          "brand": "Microsoft Vancouver",
+          "domains": [
+            "microsoft.com",
+            "careers.microsoft.com",
+            "apply.careers.microsoft.com"
+          ],
+          "relationship_url": "https://www.microsoft.com/ca-es/privacy/consumer-health-data-affiliate-list"
+        }
+      ]
+    },
+    {
+      "legal_name": "Nasdaq Canada Inc.",
+      "source_url": "https://www.gov.nl.ca/immigration/employer/nasdaq-canada-inc/",
+      "evidence_summary": "Newfoundland and Labrador lists this St. John's employer as designated under the Atlantic Immigration Program. Listed occupation examples include software developers and programmers. Eligible hires need provincial endorsement.",
+      "evidence_date": "2026-11-29",
+      "evidence_kind": "provincial_designation",
+      "province_code": "NL",
+      "affiliates": [
+        {
+          "brand": "Nasdaq",
+          "domains": [
+            "nasdaq.com",
+            "nasdaq.wd1.myworkdayjobs.com"
+          ],
+          "relationship_url": "https://ir.nasdaq.com/static-files/b4692b8f-e763-4ac0-86bc-353fc7b578dc"
+        }
+      ]
+    },
+    {
+      "legal_name": "Other Ocean Interactive NL Limited",
+      "source_url": "https://www.gov.nl.ca/immigration/employer/other-ocean-interactive-nl-limited-o-a-other-ocean/",
+      "evidence_summary": "Newfoundland and Labrador lists this St. John's employer as designated under the Atlantic Immigration Program since 23 January 2023. Listed occupation examples include software developers and programmers. Eligible hires need provincial endorsement.",
+      "evidence_date": "2026-11-29",
+      "evidence_kind": "provincial_designation",
+      "province_code": "NL",
+      "affiliates": [
+        {
+          "brand": "Other Ocean",
+          "domains": [
+            "otherocean.com"
+          ],
+          "relationship_url": "https://www.gov.nl.ca/immigration/employer/other-ocean-interactive-nl-limited-o-a-other-ocean/"
+        },
+        {
+          "brand": "Other Ocean Interactive",
+          "domains": [
+            "otherocean.com"
+          ],
+          "relationship_url": "https://www.gov.nl.ca/immigration/employer/other-ocean-interactive-nl-limited-o-a-other-ocean/"
+        }
+      ]
+    },
+    {
+      "legal_name": "PolyUnity Tech Inc.",
+      "source_url": "https://www.gov.nl.ca/immigration/employer/polyunity-tech-inc-o-a-polyunity/",
+      "evidence_summary": "Newfoundland and Labrador lists this St. John's employer as designated under the Atlantic Immigration Program since 12 October 2023. Listed occupation examples include software developers and programmers. Eligible hires need provincial endorsement.",
+      "evidence_date": "2026-11-29",
+      "evidence_kind": "provincial_designation",
+      "province_code": "NL",
+      "affiliates": [
+        {
+          "brand": "PolyUnity",
+          "domains": [
+            "polyunity.com",
+            "polyunity.bamboohr.com"
+          ],
+          "relationship_url": "https://www.polyunity.com/privacy"
+        }
+      ]
+    },
+    {
+      "legal_name": "Pragmaclin Research Inc.",
+      "source_url": "https://www.gov.nl.ca/immigration/employer/pragmaclin-research-inc-o-a-pragmaclin-research/",
+      "evidence_summary": "Newfoundland and Labrador lists this St. John's employer as designated under the Atlantic Immigration Program since 19 June 2026. Listed occupation examples include computer systems developers and programmers. Eligible hires need provincial endorsement.",
+      "evidence_date": "2026-11-29",
+      "evidence_kind": "provincial_designation",
+      "province_code": "NL",
+      "affiliates": [
+        {
+          "brand": "PragmaClin",
+          "domains": [
+            "pragmaclin.com"
+          ],
+          "relationship_url": "https://www.pragmaclin.com/"
+        }
+      ]
+    },
+    {
+      "legal_name": "Shopify Inc.",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded two positive Global Talent Stream LMIAs in Ottawa in April to June 2026, one for software engineers and designers and one for computer and information systems managers.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Shopify",
+          "domains": [
+            "shopify.com"
+          ],
+          "relationship_url": "https://www.shopify.com/careers/candidate-privacy-notice"
+        }
+      ]
+    },
+    {
+      "legal_name": "Telem61 Software Inc.",
+      "source_url": "https://www.gov.nl.ca/immigration/employer/telem61-software-inc-a-o-trophi-ai/",
+      "evidence_summary": "Newfoundland and Labrador lists this St. John's employer as designated under the Atlantic Immigration Program since 12 March 2024. Listed occupation examples include software developers and programmers. Eligible hires need provincial endorsement.",
+      "evidence_date": "2026-11-29",
+      "evidence_kind": "provincial_designation",
+      "province_code": "NL",
+      "affiliates": [
+        {
+          "brand": "trophi.ai",
+          "domains": [
+            "trophi.ai"
+          ],
+          "relationship_url": "https://www.gov.nl.ca/immigration/employer/telem61-software-inc-a-o-trophi-ai/"
+        }
+      ]
+    },
+    {
+      "legal_name": "Verafin Solutions ULC",
+      "source_url": "https://www.gov.nl.ca/immigration/employer/verafin-solutions-ulc/",
+      "evidence_summary": "Newfoundland and Labrador lists this St. John's employer as designated under the Atlantic Immigration Program since 5 April 2022. Listed occupation examples include computer programmers and interactive media developers (legacy NOC 2174). Eligible hires need provincial endorsement.",
+      "evidence_date": "2026-11-29",
+      "evidence_kind": "provincial_designation",
+      "province_code": "NL",
+      "affiliates": [
+        {
+          "brand": "Verafin",
+          "domains": [
+            "verafin.com",
+            "nasdaq.wd1.myworkdayjobs.com"
+          ],
+          "relationship_url": "https://framlxchange.verafin.com/FRAMLxchangeTermsofService26Aug2021.pdf"
+        },
+        {
+          "brand": "Nasdaq Verafin",
+          "domains": [
+            "verafin.com",
+            "nasdaq.wd1.myworkdayjobs.com"
+          ],
+          "relationship_url": "https://framlxchange.verafin.com/FRAMLxchangeTermsofService26Aug2021.pdf"
+        }
+      ]
+    },
+    {
+      "legal_name": "Vision33 Canada Inc.",
+      "source_url": "https://www.gov.nl.ca/immigration/employer/vision33-canada-inc-o-a-vision33/",
+      "evidence_summary": "Newfoundland and Labrador lists this St. John's employer as designated under the Atlantic Immigration Program since 25 October 2023. Listed occupation examples include software developers and programmers. Eligible hires need provincial endorsement.",
+      "evidence_date": "2026-11-29",
+      "evidence_kind": "provincial_designation",
+      "province_code": "NL",
+      "affiliates": [
+        {
+          "brand": "Vision33",
+          "domains": [
+            "vision33.com"
+          ],
+          "relationship_url": "https://www.vision33.com/privacy-policy"
+        }
+      ]
+    },
+    {
+      "legal_name": "Wealthsimple Technologies Inc.",
+      "source_url": "https://open.canada.ca/data/dataset/90fed587-1364-4f33-a9ee-208181dc0b97/resource/2b94f80d-fa27-4d2e-9b90-6f67fe69bf50/download/tfwp_2026q2_pos_en.xlsx",
+      "evidence_summary": "Employment and Social Development Canada recorded one positive Global Talent Stream LMIA for software developers and programmers in Toronto in April to June 2026.",
+      "evidence_date": "2026-06-30",
+      "evidence_kind": "historical",
+      "affiliates": [
+        {
+          "brand": "Wealthsimple",
+          "domains": [
+            "wealthsimple.com"
+          ],
+          "relationship_url": "https://www.wealthsimple.com/en-ca/legal/terms"
+        }
+      ]
+    }
+  ]
+}

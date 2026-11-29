@@ -8,7 +8,8 @@ Multi-Country International Tech Job Discovery Engine
 
 options:
   -h, --help            show this help message and exit
-  --country COUNTRY     Target country code: NL, DE, CA, IE, UK, AU
+  --country COUNTRY     Target country code: UK, CA, DE, NL, IE, AU, AT, EE,
+                        FR, IT, JP, LV, LU, PL, SG, ZA, ES, SE, CH, TH, AE
   --max-per-source MAX_PER_SOURCE
                         Max roles per direct ATS source
   --guidance GUIDANCE   Natural language search guidance
