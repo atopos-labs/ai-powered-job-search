@@ -119,6 +119,37 @@ class CliJobAnalysisTests(unittest.TestCase):
         self.assertEqual(outcome, [{}] * 6 + [{"family": "SOFTWARE_ENGINEERING"}])
         self.assertEqual(analysis.analysis_failure(), "cli_failed")
 
+    def test_large_opencode_queue_keeps_batches_at_six_with_the_configured_model(self):
+        postings = [{"title": f"Engineer {index}"} for index in range(50)]
+        model = "opencode-go/deepseek-v4.1-flash"
+        ticks = []
+
+        def run(command, _env, _cwd, prompt, _timeout, _cancelled):
+            self.assertEqual(command[command.index("--model") + 1], model)
+            batch = json.loads(prompt.splitlines()[-1])["postings"]
+            self.assertLessEqual(len(batch), 6)
+            verdicts = [{"id": row["id"], "verdicts": {"fit": {
+                "choice": "STRONG_MATCH", "evidence": row["title"],
+            }}} for row in batch]
+            return _events({"type": "text", "part": {"text": json.dumps({"results": verdicts})}},
+                           {"type": "step_finish", "part": {"reason": "stop"}})
+
+        expected = [{"fit": (22, f"OpenCode: {posting['title']}")} for posting in postings]
+        with patch.object(analysis, "resolve_opencode", return_value="test-opencode"), patch.object(analysis, "_run", side_effect=run) as worker:
+            first = analysis.analyze_postings(
+                postings, provider="opencode", model=model, want=("fit",), bulk=True,
+                progress=lambda done, total: ticks.append((done, total)),
+            )
+            self.assertEqual(first, expected)
+            self.assertEqual(worker.call_count, 9)
+            self.assertEqual(ticks[0], (0, len(postings)))
+            self.assertEqual(ticks[-1], (len(postings), len(postings)))
+            self.assertEqual(ticks, sorted(ticks))
+            self.assertEqual(analysis.analyze_postings(
+                postings, provider="opencode", model=model, want=("fit",), bulk=True,
+            ), expected)
+            self.assertEqual(worker.call_count, 9)
+
     def test_cache_reuses_complete_agreement_without_crossing_provider_model_profile_or_workspace(self):
         postings = [{"title": "Go Engineer"}]
         response = json.dumps({"results": [{"id": 0, "verdicts": {

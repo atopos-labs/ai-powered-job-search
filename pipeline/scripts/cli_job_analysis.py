@@ -506,6 +506,7 @@ def _analyze_batch(batch, provider, cli, model, questions, preferences, timeout_
 def _analyze_opencode_batches(postings, cli, model, questions, preferences, timeout_seconds, cancelled, report):
     """Keep only a bounded number of requests in flight and preserve each batch's verdicts."""
     results = [{} for _ in postings]
+    # Six postings per request finished the UK benchmark faster than 8, 16, or 50, with no retries.
     starts = iter(range(0, len(postings), _BATCH_SIZE))
     completed = 0
     failure = None
