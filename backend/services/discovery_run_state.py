@@ -20,7 +20,7 @@ ANALYSIS_METADATA_FIELDS = (
     "analysis_cli", "analysis_model", "browser_cli", "browser_model", "agent_cli", "model",
 )
 _METADATA_FIELDS = (
-    "run_id", "skill", "engine", "country", "guidance_prompt", "role_audit_file",
+    "run_id", "skill", "engine", "country", "dry_run", "guidance_prompt", "role_audit_file",
     "status", "started_at", "completed_at", "progress_snapshot", "token_usage",
     "saved_jobs", "saved_count", "eligible_count", "batch_key", "exit_code", "owner_pid", "worker_pid",
     "stage_outcomes", "failed_stages", "source_coverage", "summary", "run_metrics",

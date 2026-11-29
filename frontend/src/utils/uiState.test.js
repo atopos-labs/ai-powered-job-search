@@ -23,6 +23,7 @@ test('URL parsing accepts current pages and rejects malformed filters', () => {
   assert.deepEqual(parseUrlState('?view=bad&min_score=101&page=Infinity&date_from=bad&signal=bad&country=123'), {});
   assert.deepEqual(parseUrlState('?country=uk&min_score=0&page=2.9'), { country: 'UK', minimumScore: 0, page: 2 });
   assert.deepEqual(parseUrlState('?view=jobs&tab=history'), { view: 'find', tab: 'history' });
+  assert.deepEqual(parseUrlState(serializeUrlState({ view: 'find', tab: 'activity' })), { view: 'find', tab: 'activity' });
   assert.deepEqual(parseUrlState('?view=explore'), { view: 'find', tab: 'history' });
   assert.deepEqual(parseUrlState('?density=compact'), {});
   assert.equal(serializeUrlState({ view: 'find', tab: 'history', density: 'compact' }), 'view=find&tab=history');

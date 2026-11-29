@@ -1,7 +1,7 @@
 import { SIGNAL_OPTIONS } from './jobSignals.js';
 
 export const ALLOWED_VIEWS = ['jobs', 'today', 'find', 'settings', 'explore', 'scout'];
-export const ALLOWED_TABS = ['pipeline', 'history'];
+export const ALLOWED_TABS = ['pipeline', 'activity', 'history'];
 export const ALLOWED_STATUSES = [
   'ALL',
   'not_applied',

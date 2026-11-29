@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActionIcon,
   Alert,
@@ -19,14 +19,16 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { ArrowLeft, ArrowRight, CalendarDays, Download, Files, MoreHorizontal, RefreshCw, Search, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, Download, Files, Globe, MoreHorizontal, RefreshCw, Search, Upload } from 'lucide-react';
 import JobCard from '../components/JobCard';
 import ManualJobImportModal from '../components/ManualJobImportModal';
 import { ARCHIVE_SORT_OPTIONS, sortArchiveJobs } from '../utils/jobPresentation';
+import './search-history.css';
 
 const REPOST_PROVIDER_NAMES = { jev: 'JEV', gemini: 'Google Gemini CLI', codex: 'Codex CLI', opencode: 'OpenCode CLI' };
 
 const JOBS_PER_PAGE = 20;
+const RUNS_PER_PAGE = 12;
 
 export default function ExploreView({
   countries,
@@ -62,10 +64,23 @@ export default function ExploreView({
   const [archiveSort, setArchiveSort] = useState('fit');
   const [dedupedSearch, setDedupedSearch] = useState('');
   const [dedupedPage, setDedupedPage] = useState(1);
+  const [historyMarket, setHistoryMarket] = useState('');
+  const [historyPage, setHistoryPage] = useState(1);
+  const [batchReturnStep, setBatchReturnStep] = useState('dates');
+  const previousStep = useRef(step);
+  const historyHeading = useRef(null);
   const selectedCountry = countries.find((item) => item.code === country) || {};
-  const allDates = selectedCountry.dates || [];
+  const allDates = marketDates(selectedCountry);
+
+  useEffect(() => {
+    if (previousStep.current !== step) {
+      previousStep.current = step;
+      historyHeading.current?.focus();
+    }
+  }, [step]);
 
   const openBatch = (...args) => {
+    setBatchReturnStep(step);
     setImportOutcome(null);
     setBatchSearch('');
     setBatchPage(1);
@@ -78,12 +93,17 @@ export default function ExploreView({
   };
 
   if (step === 'country') {
+    const runs = countries
+      .filter((item) => !historyMarket || item.code === historyMarket)
+      .flatMap((market) => marketDates(market).map((date) => ({ market, date })))
+      .sort((a, b) => runDay(b.date).localeCompare(runDay(a.date))
+        || (Number(b.date.run_num) || 0) - (Number(a.date.run_num) || 0)
+        || (a.market.name || a.market.code).localeCompare(b.market.name || b.market.code));
+    const pageCount = Math.max(1, Math.ceil(runs.length / RUNS_PER_PAGE));
+    const activePage = Math.min(historyPage, pageCount);
+    const offset = (activePage - 1) * RUNS_PER_PAGE;
     return (
-      <Stack gap="md">
-        <Group justify="space-between" align="flex-end" wrap="wrap">
-          <PageHeading title="Search history" description="Choose a market to review its saved runs." />
-          <Button leftSection={<Upload size={15} />} onClick={() => { setImportOutcome(null); setManualImportOpened(true); }}>Upload jobs</Button>
-        </Group>
+      <div className="search-history">
         <ManualJobImportModal
           opened={manualImportOpened}
           onClose={() => setManualImportOpened(false)}
@@ -91,68 +111,119 @@ export default function ExploreView({
           defaultCountry={country}
           onImported={handleManualImport}
         />
-        {loadingCountries ? <CenterLoader /> : countries.length === 0 ? <EmptyState title="No markets loaded" text="The backend did not return country data." onRetry={() => setCurrentView('find')} action="Find jobs" /> : (
-          <ul className="market-history">
-            {countries.map(item => {
-              const roleCount = Number(item.total_jobs || 0);
-              const runCount = item.dates?.length || 0;
-              const hasJobs = roleCount > 0;
-              return <li key={item.code}>
-                <div className="market-title"><span>{item.code}</span><h3>{item.name}</h3></div>
-                <div className="market-stats"><strong>{roleCount} {roleCount === 1 ? 'role' : 'roles'}</strong><span>{runCount} {runCount === 1 ? 'run' : 'runs'}</span></div>
-                <Group gap={4} justify="flex-end">
-                  <Button variant="subtle" rightSection={<ArrowRight size={15} />} onClick={() => {
-                    if (hasJobs) { setCountry(item.code); setStep('dates'); }
-                    else { setSearchCountry(item.code); setCurrentView('find'); }
-                  }}>{hasJobs ? 'Browse runs' : 'Find jobs'}</Button>
-                  <Menu position="bottom-end" withinPortal>
-                    <Menu.Target><ActionIcon aria-label={`Market details for ${item.name}`} variant="subtle"><MoreHorizontal size={17} /></ActionIcon></Menu.Target>
-                    <Menu.Dropdown>
-                      <Menu.Label>{item.visa_type || 'Work pathway'}</Menu.Label>
-                      {item.description && <Text size="sm" px="sm" maw={300}>{item.description}</Text>}
-                      <Menu.Label>{item.confirmed_sponsors || 0} confirmed sponsors</Menu.Label>
-                      {hasJobs && <Menu.Item leftSection={<Files size={15} />} onClick={() => { setDedupedSearch(''); setDedupedPage(1); loadDedupedView(item.code); }}>Compare reposts</Menu.Item>}
-                    </Menu.Dropdown>
-                  </Menu>
-                </Group>
-              </li>;
-            })}
-          </ul>
-        )}
-      </Stack>
+        <div className="search-history-layout">
+          <section className="search-history-index" aria-labelledby="saved-runs-heading">
+            <header className="search-history-heading">
+              <div>
+                <h2 id="saved-runs-heading" ref={historyHeading} tabIndex={-1}>Saved searches</h2>
+              </div>
+              <Button variant="default" leftSection={<Upload size={15} />} onClick={() => { setImportOutcome(null); setManualImportOpened(true); }}>Upload jobs</Button>
+            </header>
+            {loadingCountries ? <CenterLoader /> : (
+              <>
+                <div className="search-history-filter">
+                  {countries.length > 0 && (
+                    <Select label="Market" value={historyMarket || 'all'} allowDeselect={false}
+                      data={[{ value: 'all', label: 'All markets' }, ...countries.map((item) => ({ value: item.code, label: item.name || item.code }))]}
+                      onChange={(value) => { setHistoryMarket(value === 'all' ? '' : value || ''); setHistoryPage(1); }} />
+                  )}
+                  <p role="status">{countLabel(runs.length, 'run')}{runs.length > RUNS_PER_PAGE && ` · ${offset + 1}–${Math.min(offset + RUNS_PER_PAGE, runs.length)} shown`}</p>
+                </div>
+                {runs.length === 0 ? (
+                  <EmptyState title={countries.length === 0 ? 'No markets loaded' : 'No saved searches here'}
+                    text={countries.length === 0 ? 'Market data is unavailable. You can still open Find jobs.' : 'Your searches and imports will appear here.'}
+                    onRetry={historyMarket ? () => { setHistoryMarket(''); setHistoryPage(1); } : () => setCurrentView('find')}
+                    action={historyMarket ? 'Show all markets' : 'Find jobs'} />
+                ) : (
+                  <div className="search-history-ledger">
+                    <div className="search-history-columns" aria-hidden="true">
+                      <span>Date</span><span>Search</span><span>Results</span>
+                    </div>
+                    <ul className="search-history-runs search-history-results" key={`${historyMarket}:${activePage}`}>
+                      {runs.slice(offset, offset + RUNS_PER_PAGE).map(({ market, date }) => (
+                        <RunCard key={`${market.code}:${date.date}`} date={date} country={market.code} countryName={market.name}
+                          showMarket onOpen={openBatch} />
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {pageCount > 1 && <Pagination className="search-history-pages" boundaries={1} size="sm" total={pageCount} value={activePage} onChange={setHistoryPage} />}
+              </>
+            )}
+          </section>
+          {!loadingCountries && countries.length > 0 && (
+            <aside className="search-history-directory" aria-labelledby="market-directory-heading">
+              <h2 id="market-directory-heading"><Globe size={19} aria-hidden="true" /> Markets</h2>
+              <ul className="search-history-markets">
+                {countries.map((item) => {
+                  const runCount = marketDates(item).length;
+                  const hasJobs = Number(item.total_jobs || 0) > 0;
+                  const hasArchive = runCount > 0 || hasJobs;
+                  const name = item.name || item.code;
+                  const findJobs = () => { setSearchCountry(item.code); setCurrentView('find'); };
+                  return (
+                    <li key={item.code}>
+                      <span className="search-history-code">{item.code}</span>
+                      <button type="button" className="search-history-market-link"
+                        aria-label={runCount ? `Browse runs for ${name}` : hasJobs ? `Browse saved roles for ${name}` : `Find jobs in ${name}`}
+                        onClick={() => {
+                          if (runCount) { setCountry(item.code); setStep('dates'); }
+                          else if (hasJobs) openBatch(item.code, 'all', `Saved roles · ${name}`);
+                          else findJobs();
+                        }}>
+                        <strong>{name}</strong>
+                        <span>{hasArchive ? `${countLabel(runCount, 'run')}${knownCount(item.total_jobs) ? ` · ${countLabel(item.total_jobs, 'role')}` : ''}` : 'Find jobs'}</span>
+                      </button>
+                      <Menu position="bottom-end" withinPortal>
+                        <Menu.Target><ActionIcon aria-label={`Market details for ${name}`} variant="subtle"><MoreHorizontal size={17} /></ActionIcon></Menu.Target>
+                        <Menu.Dropdown>
+                          <Menu.Label>{item.visa_type || 'Work pathway'}</Menu.Label>
+                          {item.description && <Text size="sm" px="sm" maw={300}>{item.description}</Text>}
+                          {knownCount(item.confirmed_sponsors) && <Menu.Label>{countLabel(item.confirmed_sponsors, 'confirmed sponsor')}</Menu.Label>}
+                          {hasArchive && !hasJobs && <Menu.Item leftSection={<Search size={15} />} onClick={findJobs}>Find jobs</Menu.Item>}
+                          {hasJobs && <Menu.Item leftSection={<Files size={15} />} onClick={() => { setDedupedSearch(''); setDedupedPage(1); loadDedupedView(item.code); }}>Compare reposts</Menu.Item>}
+                        </Menu.Dropdown>
+                      </Menu>
+                    </li>
+                  );
+                })}
+              </ul>
+            </aside>
+          )}
+        </div>
+      </div>
     );
   }
 
   if (step === 'dates') {
-    const weeks = selectedCountry.weeks || [];
+    const weeks = (selectedCountry.weeks || []).map(week => ({ ...week, dates: marketDates(week) })).filter(week => week.dates.length);
     return (
-      <Stack gap="md">
-        <Group justify="space-between" align="center" wrap="wrap">
+      <Stack gap="md" className="search-history">
+        <Group className="search-history-section-heading" justify="space-between" align="center" wrap="wrap">
           <Stack gap={2}>
-            <Anchor component="button" type="button" size="xs" onClick={() => setStep('country')}><ArrowLeft size={13} /> All markets</Anchor>
-            <Title order={2} size="h3">{selectedCountry.name || country} history</Title>
-            <Text size="sm" c="dimmed">Past discoveries, grouped by week and date.</Text>
+            <Anchor component="button" type="button" size="sm" onClick={() => setStep('country')}><ArrowLeft size={14} aria-hidden="true" /> All markets</Anchor>
+            <Title order={2} ref={historyHeading} tabIndex={-1}>{selectedCountry.name || country} history</Title>
           </Stack>
           <Button variant="default" onClick={() => openBatch(country, 'all', `All runs · ${selectedCountry.name || country}`)}>View all roles</Button>
         </Group>
 
-        {weeks.length === 0 && allDates.length === 0 ? <EmptyState title="No dated runs" text="Nothing has been saved for this market yet." onRetry={() => setCurrentView('find')} action="Find jobs" /> : (
+        {weeks.length === 0 && allDates.length === 0 ? <EmptyState title="No dated runs" text="This market has no dated search records." onRetry={() => setCurrentView('find')} action="Find jobs" /> : (
           <Stack gap="md">
             {weeks.length > 0 ? weeks.map((week) => (
-              <section key={week.week_key}>
+              <section className="search-history-week" key={week.week_key}>
                 <Group gap="xs" mb="sm">
                   <CalendarDays size={16} />
-                  <Text size="sm" fw={700}>{week.label}</Text>
-                  <Badge variant="light" color="gray">{week.total_jobs} roles</Badge>
+                  <Text component="h3" size="sm" fw={700}>{week.label}</Text>
+                  {knownCount(week.total_jobs) && <Badge variant="light" color="gray">{week.total_jobs} roles</Badge>}
                 </Group>
-                <div className="run-history">
+                <ul className="search-history-runs">
                   {(week.dates || []).map((date) => <RunCard key={date.date} date={date} country={country} countryName={selectedCountry.name} onOpen={openBatch} />)}
-                </div>
+                </ul>
               </section>
             )) : (
-              <div className="run-history">
+              <ul className="search-history-runs">
                 {allDates.map((date) => <RunCard key={date.date} date={date} country={country} countryName={selectedCountry.name} onOpen={openBatch} />)}
-              </div>
+              </ul>
             )}
           </Stack>
         )}
@@ -162,16 +233,16 @@ export default function ExploreView({
 
   if (step === 'batch') {
     return (
-      <Stack gap="md">
-        <Group justify="space-between" align="center" wrap="wrap">
+      <Stack gap="md" className="search-history">
+        <Group className="search-history-section-heading" justify="space-between" align="center" wrap="wrap">
           <Stack gap={2}>
-            <Anchor component="button" type="button" size="xs" onClick={() => setStep('dates')}><ArrowLeft size={13} /> Back to runs</Anchor>
-            <Title order={2} size="h3">{batchTitle || 'Saved roles'}</Title>
+            <Anchor component="button" type="button" size="sm" onClick={() => setStep(batchReturnStep)}><ArrowLeft size={14} aria-hidden="true" /> {batchReturnStep === 'country' ? 'Saved searches' : 'Back to runs'}</Anchor>
+            <Title order={2} ref={historyHeading} tabIndex={-1}>{batchTitle || 'Saved roles'}</Title>
             <Text size="sm" c="dimmed">Save roles you want to track in Pipeline.</Text>
           </Stack>
           <Group>
-            <Badge variant="light" color="blue">{batchJobs.length} roles</Badge>
-          <Button variant="default" onClick={() => setCurrentView('jobs')}>Open pipeline</Button>
+            {!batchLoading && <Badge variant="light" color="blue">{batchJobs.length} roles</Badge>}
+            <Button variant="default" onClick={() => setCurrentView('jobs')}>Open pipeline</Button>
           </Group>
         </Group>
         {importOutcome && (
@@ -187,7 +258,7 @@ export default function ExploreView({
             )}
           </Alert>
         )}
-        {batchLoading ? <CenterLoader /> : batchJobs.length === 0 ? <EmptyState title="No roles in this run" text="This batch contains no saved records." onRetry={() => setStep('dates')} action="Choose another run" /> : (
+        {batchLoading ? <CenterLoader /> : batchJobs.length === 0 ? <EmptyState title="No roles in this run" text="This batch contains no saved records." onRetry={() => setStep(batchReturnStep)} action="Choose another run" /> : (
           <ArchiveRoles jobs={batchJobs} search={batchSearch} setSearch={setBatchSearch} page={batchPage} setPage={setBatchPage}
             sort={archiveSort} setSort={setArchiveSort} searchLabel="Search roles in this run"
             onInspect={onInspect} onStatusChange={onStatusChange} onRoleDispositionChange={onRoleDispositionChange} />
@@ -197,11 +268,11 @@ export default function ExploreView({
   }
 
   return (
-    <Stack gap="md">
-      <Group justify="space-between" align="center" wrap="wrap">
+    <Stack gap="md" className="search-history">
+      <Group className="search-history-section-heading" justify="space-between" align="center" wrap="wrap">
         <Stack gap={2}>
-          <Anchor component="button" type="button" size="xs" onClick={() => setStep('country')}><ArrowLeft size={13} /> All markets</Anchor>
-          <Title order={2} size="h3">Compare reposts</Title>
+          <Anchor component="button" type="button" size="sm" onClick={() => setStep('country')}><ArrowLeft size={14} aria-hidden="true" /> All markets</Anchor>
+          <Title order={2} ref={historyHeading} tabIndex={-1}>Compare reposts</Title>
           <Text size="sm" c="dimmed">An advanced view for checking likely duplicates within a market.</Text>
         </Stack>
         <Menu position="bottom-end" withinPortal>
@@ -290,13 +361,13 @@ function ArchiveRoles({ jobs, search, setSearch, page, setPage, sort, setSort, s
   const offset = (activePage - 1) * JOBS_PER_PAGE;
   return (
     <>
-      <Group justify="space-between" wrap="wrap">
+      <Group className="search-history-role-filters" justify="space-between" wrap="wrap">
         <TextInput w={{ base: '100%', sm: 300 }} size="sm" placeholder="Search title, company, location…" aria-label={searchLabel}
           leftSection={<Search size={15} />} value={search}
           onChange={(event) => { setSearch(event.currentTarget.value); setPage(1); }} />
         <SegmentedControl w={190} size="xs" aria-label="Archive results view" value={groupMode}
           onChange={setGroupMode} data={[{ label: 'Roles', value: 'list' }, { label: 'Companies', value: 'companies' }]} />
-        <Select size="sm" w={275} aria-label="Sort roles" value={sort} data={ARCHIVE_SORT_OPTIONS}
+        <Select size="sm" w={{ base: '100%', xs: 275 }} aria-label="Sort roles" value={sort} data={ARCHIVE_SORT_OPTIONS}
           onChange={(value) => { setSort(value || 'fit'); setPage(1); }} />
         <Text size="xs" c="dimmed">{groupMode === 'companies' ? `${companyGroups.length} employers, ${filteredJobs.length} matching roles` : filteredJobs.length === 0 ? 'No matches' : `${offset + 1}–${Math.min(offset + JOBS_PER_PAGE, filteredJobs.length)} of ${filteredJobs.length}`}</Text>
         {groupMode === 'list' && pageCount > 1 && <Pagination size="sm" total={pageCount} value={activePage} onChange={setPage} />}
@@ -356,31 +427,60 @@ const HIRE_TYPE_OPTIONS = [
 ];
 
 
-function RunCard({ date, country, countryName, onOpen }) {
-  return (
-    <article className="history-entry">
-      <div><h3>{date.display_label || date.date}</h3><Text size="sm" c="dimmed">{date.prompt || 'Saved discovery run'}</Text></div>
-      <div className="history-counts">
-        <strong>{date.manual_import ? `${date.imported_count || date.jobs_count || 0} imported` : `${date.jobs_count || 0} eligible`}</strong>
-        <small>{date.total_inspected || 0} inspected{!date.manual_import && ` · ${date.confirmed_sponsors || 0} confirmed`}{date.shortlisted_count > 0 && ` · ${date.shortlisted_count} saved`}</small>
-      </div>
-      <Button variant="subtle" rightSection={<ArrowRight size={15} />} onClick={() => onOpen(country, date.date, `${countryName} · ${date.display_label || date.date}`)}>Open this run</Button>
-    </article>
-  );
+function marketDates(market) {
+  const dates = market.dates?.length ? market.dates : (market.weeks || []).flatMap((week) => week.dates || []);
+  return dates.filter(date => date.file !== 'registry');
 }
 
-function PageHeading({ title, description }) {
+function runDay(date) {
+  return date.raw_date || String(date.date || '').slice(0, 10);
+}
+
+function knownCount(count) {
+  return (typeof count === 'number' || (typeof count === 'string' && count.trim() !== ''))
+    && Number.isFinite(Number(count));
+}
+
+function countLabel(count, noun) {
+  return `${count} ${noun}${Number(count) === 1 ? '' : 's'}`;
+}
+
+function RunCard({ date, country, countryName, showMarket = false, onOpen }) {
+  const market = countryName || country;
+  const label = String(date.display_label || date.date || 'Undated run');
+  const day = runDay(date);
+  const year = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day.slice(0, 4) : '';
+  const resultCount = date.manual_import ? date.imported_count ?? date.jobs_count : date.eligible_count ?? date.jobs_count;
+  const metrics = [
+    knownCount(date.total_inspected) && `${date.total_inspected} inspected`,
+    !date.manual_import && knownCount(date.confirmed_sponsors) && `${countLabel(date.confirmed_sponsors, 'confirmed sponsor')}`,
+    date.shortlisted_count > 0 && `${date.shortlisted_count} shortlisted`,
+  ].filter(Boolean);
   return (
-    <Stack gap={4}>
-      <Title order={2} size="h3">{title}</Title>
-      <Text size="sm">{description}</Text>
-    </Stack>
+    <li>
+      <button type="button" className="search-history-run" data-import={date.manual_import ? '' : undefined}
+        onClick={() => onOpen(country, date.date, `${market} · ${label}`)}>
+        <span className="search-history-date">
+          {year ? <time dateTime={day}>{label}</time> : <strong>{label}</strong>}
+          {year && !label.includes(year) && <small>{year}</small>}
+        </span>
+        <span className="search-history-run-label">
+          {showMarket && <strong>{market}</strong>}
+          <span>{date.manual_import ? 'Manual import' : date.prompt || 'Discovery run'}</span>
+        </span>
+        <span className="search-history-counts">
+          {knownCount(resultCount) && <strong>{resultCount} {date.manual_import ? 'imported' : knownCount(date.eligible_count) ? 'eligible' : 'postings'}</strong>}
+          {metrics.length > 0 && <small>{metrics.join(' · ')}</small>}
+        </span>
+        <ArrowRight className="search-history-open" size={17} aria-hidden="true" />
+      </button>
+    </li>
   );
 }
 
 function EmptyState({ title, text, action, onRetry }) {
   return (
-    <Card withBorder radius="lg" padding="md">
+    <Card className="search-history-empty" withBorder radius="lg" padding="md">
       <Stack align="center" gap="xs">
         <Files size={22} />
         <Text fw={700}>{title}</Text>
@@ -392,7 +492,7 @@ function EmptyState({ title, text, action, onRetry }) {
 }
 
 function CenterLoader() {
-  return <Card withBorder radius="lg" padding="md"><Group justify="center"><Loader size="sm" /><Text size="sm" c="dimmed">Loading records…</Text></Group></Card>;
+  return <Card className="search-history-empty" withBorder radius="lg" padding="md"><Group justify="center" role="status"><Loader size="sm" /><Text size="sm" c="dimmed">Loading records…</Text></Group></Card>;
 }
 
 function searchableValue(value) {

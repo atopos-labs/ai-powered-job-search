@@ -16,7 +16,6 @@ import {
   Stack,
   Tabs,
   Text,
-  Title,
   ThemeIcon,
   Tooltip,
   Menu,
@@ -25,6 +24,9 @@ import {
 } from '@mantine/core';
 import { useDisclosure, useMediaQuery, useSetState } from '@mantine/hooks';
 import { Bookmark, Briefcase, CalendarCheck, Compass, Keyboard, Moon, MoreHorizontal, Plus, RefreshCw, Search, Sparkles, Sun, UserRound } from 'lucide-react';
+import FindJobsHeader from './components/discovery/FindJobsHeader';
+import SearchWorkflowGuide from './components/discovery/SearchWorkflowGuide';
+const SearchSetup = lazy(() => import('./components/discovery/SearchSetup'));
 const ScoutView = lazy(() => import('./views/ScoutView'));
 const ExploreView = lazy(() => import('./views/ExploreView'));
 const ShortlistView = lazy(() => import('./views/ShortlistView'));
@@ -125,7 +127,7 @@ function Workspace() {
     const animation = contentRef.current.animate([{ opacity: .72 }, { opacity: 1 }], { duration: 180, easing: SURFACE_EASING });
     return () => animation.cancel();
   }, [currentView]);
-  const [myJobsTab, setMyJobsTab] = useState(() => initialUrlState.tab === 'history' || ['explore', 'scout'].includes(initialUrlState.view) ? 'history' : 'pipeline');
+  const [myJobsTab, setMyJobsTab] = useState(() => ['explore', 'scout'].includes(initialUrlState.view) ? 'history' : initialUrlState.tab || 'pipeline');
   const [settingsDirty, setSettingsDirty] = useState(false);
   const workspaceInfo = useResourceQuery('Could not load workspace information', '/api/workspace');
   const demo = workspaceInfo.data?.demo === true;
@@ -147,6 +149,9 @@ function Workspace() {
     dryRun: false, auditDrops: false,
   });
   const [appSettings, setAppSettings] = useState(null);
+  const [runCriteria, setRunCriteria] = useState({});
+  const [streamReconnecting, setStreamReconnecting] = useState(false);
+  const focusRunHeading = useRef(false);
   const [searchIsRunning, setSearchIsRunning] = useState(false);
   const [searchLogs, setSearchLogs] = useState([]);
   const [searchCompletedBatch, setSearchCompletedBatch] = useState(null);
@@ -157,7 +162,6 @@ function Workspace() {
   const [activeRunId, setActiveRunId] = useState(null);
   const [stopRequest, setStopRequest] = useState(null);
   const eventSourceRef = useRef(null);
-  const restoredDiscoveryRef = useRef(false);
 
   const [loadedJobs, setLoadedJobs] = useSetState({
     batch: [], deduped: [], shortlist: [], total: 0,
@@ -258,6 +262,9 @@ function Workspace() {
   const browserEngine = searchOptions.engineOverride ?? savedBrowserEngine;
   const analysisEngine = searchOptions.analysisOverride ?? savedAnalysisEngine;
   const browserDiscovery = browserEngine !== 'direct';
+  const compactSearch = useMediaQuery('(max-width: 60em)');
+  const workflowGuide = <SearchWorkflowGuide market={marketOptions.find(item => item.code === searchOptions.country)?.name}
+    compact={compactSearch} dryRun={searchOptions.dryRun} browserDiscovery={browserDiscovery} />;
   const codexModel = appSettings?.codex_model || 'gpt-6-luna';
   const defaultTraceAgent = runtimeAgent({
     analysis_engine: analysisEngine,
@@ -295,11 +302,11 @@ function Workspace() {
     return () => window.clearTimeout(timer);
   }, [shortlistFilters.search]);
 
-  const applyDiscoveryDefaults = useCallback((defaults = {}, preserveCountry = false) => {
+  const applyDiscoveryDefaults = useCallback((defaults = {}) => {
     const settings = defaults.settings || {};
     setAppSettings(settings);
     setSearchOptions((current) => ({
-      country: preserveCountry ? current.country : settings.default_country || current.country,
+      country: settings.default_country || current.country,
       level: settings.default_level || current.level,
       guidance: settings.default_guidance || '', dryRun: Boolean(settings.dry_run),
       auditDrops: Boolean(settings.audit_rejections),
@@ -309,7 +316,7 @@ function Workspace() {
   useEffect(() => {
     void runDefaultsRequest('Configuration request failed', { url: '/api/configuration/defaults' }, {
       strictJson: true, statusOnly: true,
-      onSuccess: (data) => applyDiscoveryDefaults(data, restoredDiscoveryRef.current),
+      onSuccess: (data) => applyDiscoveryDefaults(data),
       onError: (error) => console.error('Failed to load scout defaults:', error),
     });
     return cancelDefaultsRequest;
@@ -319,8 +326,8 @@ function Workspace() {
   useEffect(() => {
     const serialized = serializeUrlState({
       ...shortlistFilters, search: shortlistSearchQuery,
-      view: currentView === 'find' && myJobsTab === 'history' ? 'find' : currentView,
-      tab: currentView === 'find' && myJobsTab === 'history' ? 'history' : 'pipeline',
+      view: currentView,
+      tab: currentView === 'find' ? myJobsTab : 'pipeline',
       page: shortlistPage,
       jobId: getJobId(selectedJob),
     });
@@ -345,7 +352,7 @@ function Workspace() {
       const parsed = parseUrlState(window.location.search);
       const legacyHistory = ['explore', 'scout'].includes(parsed.view) || (parsed.view === 'jobs' && parsed.tab === 'history');
       setCurrentView(legacyHistory ? 'find' : parsed.view || 'jobs');
-      setMyJobsTab(legacyHistory || (parsed.view === 'find' && parsed.tab === 'history') ? 'history' : 'pipeline');
+      setMyJobsTab(legacyHistory ? 'history' : parsed.view === 'find' ? parsed.tab || 'pipeline' : 'pipeline');
       setShortlistFilters(presetFilters(parsed));
       setShortlistSearchQuery(parsed.search || '');
       setShortlistPage(parsed.page || 1);
@@ -395,7 +402,6 @@ function Workspace() {
       strictJson: true, statusOnly: true,
       onSuccess: ({ run }) => {
         if (!run) return;
-        restoredDiscoveryRef.current = true;
         const events = Array.isArray(run.events) ? run.events : [];
         const logs = events
           .map((event) => String(event?.text || event?.output || '').trim())
@@ -403,19 +409,21 @@ function Workspace() {
           .slice(-500);
         const status = String(run.status || 'UNKNOWN').toUpperCase();
         setSearchRunStatus(status);
+        setRunCriteria({ country: run.country, dryRun: run.dry_run === true });
         setSearchLogs(status === 'RUNNING' ? [] : logs);
         setSearchProgress(run.progress || null);
         setAgentConfig(runtimeAgent(run));
-        setSearchOptions({ country: run.country || 'UK' });
         if (status === 'RUNNING') {
+          setMyJobsTab('activity');
           setActiveRunId(run.run_id);
           setSearchIsRunning(true);
           setCurrentView('find');
           const eventSource = new EventSource(`/api/skills/stream/${encodeURIComponent(run.run_id)}`);
           eventSourceRef.current = eventSource;
-          eventSource.onopen = () => setSearchLogs((previous) => previous.length
-            ? previous
-            : ['[RECOVERY] Reconnected to the running discovery; saved events are replaying.']);
+          eventSource.onopen = () => {
+            setStreamReconnecting(false);
+            setSearchLogs(previous => previous.length ? previous : ['[RECOVERY] Reconnected to the running discovery; saved events are replaying.']);
+          };
           eventSource.onmessage = (event) => {
             try {
               const payload = JSON.parse(event.data);
@@ -439,7 +447,7 @@ function Workspace() {
             }
           };
           eventSource.onerror = () => {
-            // EventSource retries with Last-Event-ID; keep the run ID for Stop.
+            setStreamReconnecting(true);
           };
         } else {
           setActiveRunId(null);
@@ -455,7 +463,7 @@ function Workspace() {
       onError: (error) => console.warn('Could not restore recent discovery run:', error),
     });
     return cancelRecoveryRequest;
-  }, [runRecoveryRequest, cancelRecoveryRequest, setSearchOptions]);
+  }, [runRecoveryRequest, cancelRecoveryRequest]);
 
   const handleManualImportComplete = useCallback(async (result) => {
     await fetchCountries();
@@ -1007,6 +1015,11 @@ function Workspace() {
   };
 
   const handleLaunchDiscovery = async () => {
+    if (searchIsRunning || demo) return;
+    focusRunHeading.current = true;
+    setRunCriteria({ country: searchOptions.country, dryRun: searchOptions.dryRun });
+    setStreamReconnecting(false);
+    setMyJobsTab('activity');
     setSearchIsRunning(true);
     setSearchRunStatus('RUNNING');
     setStopRequest(null);
@@ -1060,6 +1073,7 @@ function Workspace() {
       };
 
       eventSource.onopen = () => {
+        setStreamReconnecting(false);
         if (streamDisconnected) {
           setSearchLogs((previous) => [...previous, '[STREAM] Live updates reconnected; missed events were replayed.'].slice(-500));
           streamDisconnected = false;
@@ -1120,6 +1134,7 @@ function Workspace() {
         if (terminal) return;
         if (!streamDisconnected) {
           streamDisconnected = true;
+          setStreamReconnecting(true);
           appendTrace({ source: 'Backend SSE', title: 'Reconnecting to live updates', detail: 'The run remains available and Stop stays enabled while the browser retries.', state: 'QUEUED' });
           setSearchLogs((previous) => [...previous, '[STREAM] Live updates disconnected. Reconnecting; the run and Stop control remain active.'].slice(-500));
         }
@@ -1348,65 +1363,74 @@ function Workspace() {
               />
             )}
             {currentView === 'find' && (
-              <Stack gap="md" className="find-workspace">
-                <Title order={1}>Find jobs</Title>
-                <Tabs value={myJobsTab === 'history' ? 'history' : 'search'} onChange={(value) => setMyJobsTab(value === 'history' ? 'history' : 'pipeline')} keepMounted={false}>
-                  <Tabs.List aria-label="Job discovery">
-                    <Tabs.Tab value="search">Search</Tabs.Tab>
-                    <Tabs.Tab value="history">History</Tabs.Tab>
-                  </Tabs.List>
-                  <Tabs.Panel value="search" pt="sm">
-                    <ScoutView
-                      demo={demo}
-                      onBrowseHistory={() => setMyJobsTab('history')}
-                      countries={marketOptions}
-                      options={{ ...searchOptions, savedBrowserEngine, savedAnalysisEngine }}
-                      onOptionsChange={setSearchOptions}
-                      isRunning={searchIsRunning}
-                      runStatus={searchRunStatus}
-                      onLaunch={handleLaunchDiscovery}
-                      onStop={handleStopDiscovery}
-                      canStop={Boolean(activeRunId)}
-                      stopRequest={activeRunId && stopRequest?.id === activeRunId ? stopRequest : null}
-                      logs={searchLogs}
-                      progress={searchProgress}
-                      completedBatch={searchCompletedBatch}
-                      onReview={reviewCompletedBatch}
-                      traceEvents={traceEvents}
-                      traceAgent={traceAgent}
-                    />
+              <section className="find-workspace" aria-label="Find jobs">
+                <Tabs value={myJobsTab} onChange={value => value && setMyJobsTab(value)} keepMounted={false}>
+                  <FindJobsHeader isRunning={searchIsRunning} />
+                  <Tabs.Panel value="pipeline" className="find-panel">
+                    <Suspense fallback={<p className="find-loading" role="status">Loading search setup…</p>}>
+                      <div className="find-setup-layout">
+                        {compactSearch && workflowGuide}
+                        <SearchSetup countries={marketOptions} options={{ ...searchOptions, savedBrowserEngine, savedAnalysisEngine }}
+                          onChange={setSearchOptions} isRunning={searchIsRunning} demo={demo}
+                          onLaunch={handleLaunchDiscovery} onBrowseHistory={() => setMyJobsTab('history')} />
+                        {!compactSearch && workflowGuide}
+                      </div>
+                    </Suspense>
                   </Tabs.Panel>
-                  <Tabs.Panel value="history" pt="sm">
-                    <ExploreView
-                      countries={countries.length ? countries : COUNTRY_FALLBACKS}
-                      loadingCountries={countriesLoading}
-                      step={exploreStep}
-                      setStep={setExploreStep}
-                      country={exploreCountry}
-                      setCountry={setExploreCountry}
-                      setCurrentView={switchView}
-                      setSearchCountry={(country) => setSearchOptions({ country })}
-                      batchTitle={batchTitle}
-                      batchJobs={batchJobs}
-                      batchLoading={batchLoading}
-                      loadBatchJobs={loadBatchJobs}
-                      dedupedJobs={dedupedJobs}
-                      dedupedLoading={dedupedLoading}
-                      dedupedMeta={dedupedMeta}
-                      dedupedFuzzy={dedupedFuzzy}
-                      repostMatchingEngine={repostMatchingEngine}
-                      dedupedHireType={dedupedHireType}
-                      setDedupedHireType={setDedupedHireType}
-                      loadDedupedView={loadDedupedView}
-                      onExportDeduped={handleExportDeduped}
-                      onInspect={inspectJob}
-                      onStatusChange={handleStatusChange}
-                      onRoleDispositionChange={handleRoleDispositionChange}
-                      onManualImport={handleManualImportComplete}
-                    />
+                  <Tabs.Panel value="activity" className="find-panel">
+                    <Suspense fallback={<p className="find-loading" role="status">Loading run status…</p>}>
+                      <ScoutView
+                        focusRunHeading={focusRunHeading}
+                        countryName={marketOptions.find(item => item.code === runCriteria.country)?.name || runCriteria.country}
+                        dryRun={runCriteria.dryRun} reconnecting={streamReconnecting}
+                        onSetup={() => setMyJobsTab('pipeline')}
+                        isRunning={searchIsRunning}
+                        runStatus={searchRunStatus}
+                        onStop={handleStopDiscovery}
+                        canStop={Boolean(activeRunId)}
+                        stopRequest={activeRunId && stopRequest?.id === activeRunId ? stopRequest : null}
+                        logs={searchLogs}
+                        progress={searchProgress}
+                        completedBatch={searchCompletedBatch}
+                        onReview={reviewCompletedBatch}
+                        traceEvents={traceEvents}
+                        traceAgent={traceAgent}
+                      />
+                    </Suspense>
+                  </Tabs.Panel>
+                  <Tabs.Panel value="history" className="find-panel">
+                    <Suspense fallback={<p className="find-loading" role="status">Loading search history…</p>}>
+                      <ExploreView
+                        countries={countries.length ? countries : COUNTRY_FALLBACKS}
+                        loadingCountries={countriesLoading}
+                        step={exploreStep}
+                        setStep={setExploreStep}
+                        country={exploreCountry}
+                        setCountry={setExploreCountry}
+                        setCurrentView={switchView}
+                        setSearchCountry={(country) => setSearchOptions({ country })}
+                        batchTitle={batchTitle}
+                        batchJobs={batchJobs}
+                        batchLoading={batchLoading}
+                        loadBatchJobs={loadBatchJobs}
+                        dedupedJobs={dedupedJobs}
+                        dedupedLoading={dedupedLoading}
+                        dedupedMeta={dedupedMeta}
+                        dedupedFuzzy={dedupedFuzzy}
+                        repostMatchingEngine={repostMatchingEngine}
+                        dedupedHireType={dedupedHireType}
+                        setDedupedHireType={setDedupedHireType}
+                        loadDedupedView={loadDedupedView}
+                        onExportDeduped={handleExportDeduped}
+                        onInspect={inspectJob}
+                        onStatusChange={handleStatusChange}
+                        onRoleDispositionChange={handleRoleDispositionChange}
+                        onManualImport={handleManualImportComplete}
+                      />
+                    </Suspense>
                   </Tabs.Panel>
                 </Tabs>
-              </Stack>
+              </section>
             )}
             {currentView === 'jobs' && (
               <Stack gap="md">
