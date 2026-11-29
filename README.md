@@ -213,7 +213,9 @@ its assigned provider.
 
 OpenCode uses the v2 CLI and its connected provider account. Enter a `provider/model`
 ID from `opencode models` in **OpenCode model ID** or let the isolated CLI session
-select an available model. OpenCode preparation uses a managed Chrome window.
+select an available model. In Job Search Companion, choose **Filling options →
+Browser → This tab** to use OpenCode in the Chrome tab you already opened.
+Preparation started from the workspace opens a separate Chrome window.
 
 On a fresh workspace, Google Gemini CLI (`gemini`) uses **Use CLI default**,
 Gemini Antigravity (`agy`) starts with `gemini-3.8-flash`, Codex starts with

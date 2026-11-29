@@ -89,7 +89,7 @@ def test_current_tab_operation_is_idempotent_and_reserves_its_tab(tmp_path):
     assert different_tab["operation_id"] != first["operation_id"]
 
 
-def test_launched_current_tab_stays_reserved_while_agy_process_is_live(tmp_path):
+def test_launched_current_tab_stays_reserved_while_agent_process_is_live(tmp_path):
     autofill = FakeAutofill()
     service = make_service(tmp_path, autofill)
     operation, _created = accept_without_running_task(service, "pairing-a", request())
@@ -98,8 +98,8 @@ def test_launched_current_tab_stays_reserved_while_agy_process_is_live(tmp_path)
     )
     autofill.live_jobs.add("fixture-job")
 
-    with pytest.raises(ValueError, match="owned by a running AGY session"):
-        accept_without_running_task(service, "pairing-a", request())
+    with pytest.raises(ValueError, match="owned by a running agent"):
+        accept_without_running_task(service, "pairing-a", request(engine="opencode"))
 
 
 def test_operation_reports_resolved_default_engine(tmp_path):
@@ -145,8 +145,10 @@ def test_cancelled_launch_retains_current_tab_reservation_until_checked(tmp_path
     asyncio.run(scenario())
 
 
-@pytest.mark.parametrize("browser_mode", ["managed", "current_tab"])
-def test_reviewed_request_imports_once_and_reaches_shared_launcher(tmp_path, monkeypatch, browser_mode):
+@pytest.mark.parametrize(("engine", "browser_mode"), [
+    ("gemini", "managed"), ("gemini", "current_tab"), ("opencode", "managed"), ("opencode", "current_tab"),
+])
+def test_reviewed_request_imports_once_and_reaches_shared_launcher(tmp_path, monkeypatch, engine, browser_mode):
     from backend import main
     from backend.repositories.job_repository import JobRepository
     from backend.schemas import ApplicationAutofillV2Response
@@ -155,7 +157,7 @@ def test_reviewed_request_imports_once_and_reaches_shared_launcher(tmp_path, mon
 
     repository = JobRepository(tmp_path, pipeline_api)
     configuration = SimpleNamespace(load=lambda: {
-        "app_settings": {"gemini_model": "fixture-model"}, "candidate_profile": {},
+        "app_settings": {f"{engine}_model": "fixture-model"}, "candidate_profile": {},
     })
     autofill = ApplicationAutofillService(tmp_path, configuration)
     importer = ManualJobImportService(repository, pipeline_api, None, lambda _job: {
@@ -177,7 +179,8 @@ def test_reviewed_request_imports_once_and_reaches_shared_launcher(tmp_path, mon
 
     monkeypatch.setattr(main, "job_repository", repository)
     monkeypatch.setattr(main, "application_autofill_service", autofill)
-    monkeypatch.setattr(autofill, "launch_gemini_interactive", launch_agent)
+    launch_method = {"gemini": "launch_gemini_interactive", "opencode": "launch_opencode"}[engine]
+    monkeypatch.setattr(autofill, launch_method, launch_agent)
 
     def lookup(job_id):
         return next(record for record in repository.registry()["records"].values()
@@ -187,7 +190,7 @@ def test_reviewed_request_imports_once_and_reaches_shared_launcher(tmp_path, mon
         tmp_path, pipeline_api, "fixture-extension-id", importer, autofill,
         lookup, main._launch_application_for_job,
     )
-    payload = request().model_copy(update={"browser_mode": browser_mode})
+    payload = request(engine=engine).model_copy(update={"browser_mode": browser_mode})
 
     async def scenario():
         accepted, created = service.accept_operation("pairing-a", payload)
@@ -209,7 +212,8 @@ def test_reviewed_request_imports_once_and_reaches_shared_launcher(tmp_path, mon
     _job, attach_resume, options = launches[0]
     assert attach_resume is False
     if browser_mode == "current_tab":
-        assert options["browser_mode"] == "current_tab"
+        if engine == "gemini":
+            assert options["browser_mode"] == "current_tab"
         assert options["target_url"] == payload.url
         assert options["target_page_title"] == payload.page_title
     else:

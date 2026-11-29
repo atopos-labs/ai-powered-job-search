@@ -28,6 +28,7 @@ CONNECTION_REQUEST_SECONDS = 300
 MAX_PENDING_CONNECTIONS = 32
 OPERATION_RETENTION = dt.timedelta(days=7)
 ACTIVE_OPERATION_STATES = {"ACCEPTED", "RESOLVING", "IMPORTING", "STARTING"}
+CURRENT_TAB_ENGINES = ("gemini", "opencode")
 PREVIOUS_PREPARATION_FIELDS = {
     "browser_mode",
     "chrome_profile_key",
@@ -291,7 +292,7 @@ class ChromeExtensionService:
             "default_engine": default_engine,
             "engines": ["gemini", "codex", "opencode"],
             "browser_modes": ["managed", "current_tab"],
-            "browser_mode_engines": {"managed": ["gemini", "codex", "opencode"], "current_tab": ["gemini"]},
+            "browser_mode_engines": {"managed": ["gemini", "codex", "opencode"], "current_tab": list(CURRENT_TAB_ENGINES)},
             "companion_extension_required": False,
             "browser_backend": "chrome_devtools",
             "current_tab_setup": "In Chrome 144+, enable remote debugging at chrome://inspect/#remote-debugging and approve the agent connection.",
@@ -391,8 +392,8 @@ class ChromeExtensionService:
         payload["engine"] = self.autofill._resolve_engine(payload.get("engine"))[0]
         browser_target_key = None
         if payload.get("browser_mode") == "current_tab":
-            if payload["engine"] != "gemini":
-                raise ValueError("Current Chrome tab mode currently supports AGY only. Choose AGY or use a managed browser window.")
+            if payload["engine"] not in CURRENT_TAB_ENGINES:
+                raise ValueError("Choose AGY or OpenCode to fill the current Chrome tab.")
             if not payload.get("chrome_profile_key") or payload.get("chrome_tab_id") is None or payload.get("chrome_window_id") is None:
                 raise ValueError("Current-tab mode needs an active Chrome tab. Close and reopen the extension popup on the job tab, then retry.")
             if payload.get("chrome_profile_dir_name"):
@@ -442,9 +443,9 @@ class ChromeExtensionService:
                         continue
                     state = old.get("state")
                     if state in {"ACCEPTED", "RESOLVING", "IMPORTING", "STARTING", "OUTCOME_UNKNOWN"}:
-                        raise ValueError("This Chrome tab is already reserved by another preparation. Finish or resolve that AGY session before starting another.")
+                        raise ValueError("This Chrome tab is already reserved by another preparation. Finish or resolve that session before starting another.")
                     if state == "LAUNCHED" and self.autofill.has_live_launch(str(old.get("job_id") or "")):
-                        raise ValueError("This Chrome tab is owned by a running AGY session. Close that AGY terminal before starting another.")
+                        raise ValueError("This Chrome tab is owned by a running agent. Close its terminal before starting another.")
             operations[operation_id] = {
                 "pairing_id": pairing_id,
                 "client_request_id": request_id,
@@ -541,7 +542,7 @@ class ChromeExtensionService:
                 operation_id,
                 state="LAUNCHED",
                 message=(
-                    "AGY launched with Chrome DevTools MCP. Enable remote debugging at chrome://inspect/#remote-debugging in Chrome 144+ and approve the connection. AGY will find and verify this job tab before filling; check its terminal."
+                    "Agent launched. Enable remote debugging at chrome://inspect/#remote-debugging in Chrome 144+ and approve the connection. Check the agent's terminal for tab verification and filling progress."
                     if payload.get("browser_mode") == "current_tab"
                     else "The interactive agent launched. Review its progress in the application window."
                 ),

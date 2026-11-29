@@ -23,11 +23,10 @@ The manifest's public key keeps the ID stable across local installs
 (`ckkbfnhlhiklpnepebgmgblcoeknkgnh`). To update, extract the new ZIP over the
 files in the same folder and select **Reload** on the extension's card.
 
-Managed preparation opens a dedicated Chrome session through the configured
-AGY/Gemini or Codex CLI and Chrome DevTools MCP. Current-tab attachment requires
-AGY, a compatible Chrome remote-debugging configuration, and explicit approval in
-Chrome. Availability depends on installed versions and tooling. It was not tested
-against a live employer form for this release.
+Choose **Filling options → Browser → This tab** with AGY or OpenCode to fill the
+form in the Chrome tab you already opened. In Chrome 144+, enable remote debugging
+at `chrome://inspect/#remote-debugging` and approve the connection when Chrome prompts
+you. **New window** opens a separate Chrome session and is available for all agents.
 
 An explicit metadata review permits drafting from an unverified imported role;
 it does not mark the posting verified or application-eligible. Preparation must

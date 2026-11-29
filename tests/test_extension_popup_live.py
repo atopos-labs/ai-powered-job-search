@@ -74,8 +74,9 @@ globalThis.chrome = {
       result = {status: fixture.approved ? 'approved' : 'pending'};
     }
     if (message.type === 'context') result = {
-      default_country: 'UK', default_engine: params.has('codex') ? 'codex' : 'gemini', browser_modes: ['managed', 'current_tab'],
-      browser_mode_engines: {managed: ['gemini', 'codex'], current_tab: ['gemini']},
+      default_country: 'UK', default_engine: params.has('codex') ? 'codex' : params.has('opencode') ? 'opencode' : 'gemini',
+      browser_modes: ['managed', 'current_tab'],
+      browser_mode_engines: {managed: ['gemini', 'codex', 'opencode'], current_tab: ['gemini', 'opencode']},
       resume_available: true, resume_filename: 'Resume.pdf', resume_confirmation_ref: 'fixture-hash',
     };
     if (message.type === 'preview') result = {
@@ -238,6 +239,11 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         check("document.querySelector('#engine').value === 'codex' && document.querySelector('#browser-mode').value === 'managed' && document.querySelector('#options-summary').textContent.includes('New window')")
         open_popup('?stale-codex=1')
         check("document.querySelector('#engine').value === 'gemini' && document.querySelector('#browser-mode').value === 'current_tab'")
+        open_popup('?opencode=1')
+        check("document.querySelector('#engine').value === 'opencode' && document.querySelector('#browser-mode').value === 'current_tab' && document.querySelector('#options-summary').textContent.includes('This tab')")
+        read_job()
+        evaluate("document.querySelector('#prepare-button').click();")
+        check("fixture.messages.some(m => m.type === 'start' && m.body.engine === 'opencode' && m.body.browser_mode === 'current_tab' && m.body.chrome_tab_id === fixtureTab.id)")
         open_popup('?other-job=1')
         check("!fixture.messages.some(m=>m.type==='status') && !document.querySelector('#read-details').disabled")
         open_popup('?status-offline=1')

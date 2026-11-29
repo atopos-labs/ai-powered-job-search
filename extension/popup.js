@@ -293,17 +293,18 @@ function updatePrepareEnabled() {
 function updateBrowserMode() {
   const engine = $('engine').value;
   const cliName = { gemini: 'AGY', codex: 'Codex', opencode: 'OpenCode' }[engine];
-  if (!(browserModeEngines[$('browser-mode').value] || []).includes($('engine').value)) {
+  const supportsCurrentTab = (browserModeEngines.current_tab || []).includes(engine);
+  if (!(browserModeEngines[$('browser-mode').value] || []).includes(engine)) {
     $('browser-mode').value = (browserModeEngines.managed || []).includes($('engine').value) ? 'managed' : 'current_tab';
   }
   const currentTabMode = $('browser-mode').value === 'current_tab';
-  $('browser-mode').querySelector('option[value="current_tab"]').disabled = !(browserModeEngines.current_tab || []).includes($('engine').value);
+  $('browser-mode').querySelector('option[value="current_tab"]').disabled = !supportsCurrentTab;
   $('current-tab-setup').hidden = !currentTabMode;
   $('browser-mode-help').textContent = currentTabMode
     ? 'Uses this tab and your existing login.'
-    : engine !== 'gemini'
-      ? `${cliName} opens a separate Chrome window. Choose AGY to use this tab.`
-      : 'Opens a separate Chrome window. You may need to sign in.';
+    : supportsCurrentTab
+      ? 'Opens a separate Chrome window. You may need to sign in.'
+      : `${cliName} opens a separate Chrome window.`;
   $('options-summary').textContent = `${cliName} · ${currentTabMode ? 'This tab' : 'New window'}`;
   $('prepare-button').textContent = currentTabMode ? 'Confirm & fill this tab' : 'Confirm & open browser';
   updatePrepareEnabled();

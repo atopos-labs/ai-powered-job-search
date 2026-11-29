@@ -2286,9 +2286,16 @@ async def _launch_application_for_job(
                 target_url=target_url,
                 target_page_title=target_page_title,
             )
+    elif engine == "opencode" and browser_mode == "current_tab":
+        if not target_url:
+            raise HTTPException(status_code=400, detail="Open the extension on the job tab before starting this mode.")
+        result = await application_autofill_service.launch_opencode(
+            job, attach_resume_confirmed=attach_resume_confirmed,
+            target_url=target_url, target_page_title=target_page_title,
+        )
     elif engine in {"codex", "opencode"}:
         if browser_mode != "managed":
-            raise HTTPException(status_code=400, detail="Current Chrome tab mode is currently available for AGY only.")
+            raise HTTPException(status_code=400, detail="Choose AGY or OpenCode to fill the current Chrome tab.")
         launch = application_autofill_service.launch_opencode if engine == "opencode" else application_autofill_service.launch_codex_v2
         result = await launch(job, attach_resume_confirmed=attach_resume_confirmed)
     else:

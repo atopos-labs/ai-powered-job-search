@@ -77,6 +77,31 @@ def test_opencode_preparation_uses_dedicated_chrome_and_disables_unconfirmed_upl
     assert service.preparation_state.get(response.preparation_session_id)["engine"] == "opencode"
 
 
+def test_opencode_current_tab_uses_autoconnect_and_the_original_posting_tab(launches):
+    service, spawned, _launch, _config_root = launches
+    target_url = "https://example.test/jobs/1/application?source=fixture"
+    page_title = "Staff Engineer at Fixture"
+    job = {
+        "job_id": "one", "company": "Fixture", "title": "Staff Engineer", "country_code": "UK",
+        "exact_apply_url": "https://example.test/jobs/1/application",
+    }
+    response = asyncio.run(service.launch_opencode(job, target_url=target_url, target_page_title=page_title))
+    command, process = spawned[0]
+    config = json.loads((Path(process.env["XDG_CONFIG_HOME"]).parent / "opencode.json").read_text())
+    args = config["mcp"]["servers"]["chrome_devtools"]["command"]
+    assert "--autoConnect" in args
+    assert "--userDataDir" not in args and "--channel" not in args
+    tools = {rule["action"] for rule in config["permissions"] if rule["effect"] == "allow"}
+    assert {"chrome_devtools_list_pages", "chrome_devtools_select_page", "chrome_devtools_fill_form"} <= tools
+    assert not tools & {"chrome_devtools_navigate_page", "chrome_devtools_evaluate_script", "chrome_devtools_upload_file"}
+    prompt = command[-1]
+    assert target_url in prompt and page_title in prompt
+    assert "find exactly one page with the expected URL" in prompt
+    assert "Preserve all existing answers" in prompt
+    assert "Never click a final Submit" in prompt
+    assert service.preparation_state.get(response.preparation_session_id)["browser_mode"] == "current_tab"
+
+
 @pytest.mark.parametrize("engines", [("codex", "codex"), ("gemini", "gemini"), ("gemini", "codex"), ("gemini",) * 4])
 def test_different_jobs_start_concurrently_with_distinct_browsers(launches, monkeypatch, engines):
     service, spawned, launch, config_path = launches

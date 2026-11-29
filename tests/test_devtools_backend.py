@@ -46,7 +46,7 @@ def test_extension_advertises_devtools_without_companion(tmp_path):
     context = service(tmp_path).context({"app_origin": "http://localhost:5173"})
     assert context["browser_backend"] == "chrome_devtools"
     assert context["companion_extension_required"] is False
-    assert context["browser_mode_engines"] == {"managed": ["gemini", "codex", "opencode"], "current_tab": ["gemini"]}
+    assert context["browser_mode_engines"] == {"managed": ["gemini", "codex", "opencode"], "current_tab": ["gemini", "opencode"]}
     assert "chrome://inspect/#remote-debugging" in context["current_tab_setup"]
 
 
