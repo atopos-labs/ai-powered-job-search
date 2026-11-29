@@ -56,6 +56,14 @@ class P0Tests(unittest.TestCase):
         after = (ROOT / "config/candidate_profile.json").read_bytes()
         self.assertEqual(before, after)
 
+    def test_work_modes_load_from_split_preferences_without_contact_secrets(self) -> None:
+        config = ROOT / "config"
+        modes = {"reject_hybrid_or_in_person_relocation_roles": True, "hybrid_max_days": 1}
+        (config / "work_preferences.json").write_text(json.dumps({"work_modes": modes}), encoding="utf-8")
+        profile = cc.load_candidate_profile(config)
+        self.assertEqual(modes, profile["candidate"]["work_modes"])
+        self.assertNotIn("work_modes", read_json(config / "candidate_profile.json")["candidate"])
+
     def test_resume_similarity_is_display_only(self) -> None:
         profile = cc.load_candidate_profile(ROOT / "config")
         good = rs.resume_similarity(

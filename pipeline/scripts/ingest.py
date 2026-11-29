@@ -56,6 +56,7 @@ from job_pipeline import (
 
 from pipeline.schemas.location import classify_location_country
 from pipeline.schemas.employer_targets import BrowserRequired
+from pipeline.schemas.identity import ats_url_identity
 from pipeline.schemas.normalization import (
     URL_KEYS, DESC_KEYS, REQ_KEYS, COMPANY_KEYS, TITLE_KEYS, LOCATION_KEYS,
     POSTED_KEYS, SOURCE_KEYS, LEGAL_KEYS, STRUCTURAL_DEFAULTS,
@@ -195,7 +196,8 @@ def scope_leads_to_country(
 ) -> Dict[str, Any]:
     """Keep only explicit country matches; audit foreign, unknown, and capped roles."""
     matched: List[Dict[str, Any]] = []
-    dropped = unknown = limit_skipped = audit_count = audit_failures = fetched = 0
+    dropped = unknown = limit_skipped = duplicates = audit_count = audit_failures = fetched = 0
+    seen_urls: set[str] = set()
 
     def _audit(**kwargs: Any) -> int:
         nonlocal audit_failures
@@ -231,6 +233,18 @@ def scope_leads_to_country(
                 verdicts={"country": "UNKNOWN", "country_source": "location_normalizer"},
             )
             continue
+        posting_url = _first_text(item, URL_KEYS)
+        if max_matches is not None and posting_url:
+            try:
+                posting_identity = ats_url_identity(posting_url) or canonicalize_url(posting_url)
+            except ValueError:
+                posting_identity = posting_url
+            if posting_identity in seen_urls:
+                duplicates += 1
+                audit_count += _audit(run_id=audit_run_id, country_code=country_code or "", lead=item,
+                                      decision="DROPPED", stage="deduplication", reasons=["duplicate:posting_url_identity"])
+                continue
+            seen_urls.add(posting_identity)
         if max_matches is not None and len(matched) >= max_matches:
             limit_skipped += 1
             audit_count += _audit(
@@ -247,6 +261,7 @@ def scope_leads_to_country(
         "country_dropped": dropped,
         "country_unknown": unknown,
         "source_limit_skipped": limit_skipped,
+        "duplicate_urls": duplicates,
         "audit_count": audit_count,
         "audit_failures": audit_failures,
     }
@@ -272,6 +287,7 @@ def collect_isolated(
     country_code: Optional[str] = None,
     visa_rules: Optional[Dict[str, Any]] = None,
     max_per_source: Optional[int] = None,
+    search_priority=None,
     audit_path: Optional[Path] = None,
     audit_run_id: Optional[str] = None,
 ) -> Dict[str, Any]:
@@ -295,6 +311,8 @@ def collect_isolated(
             if not isinstance(fetched, list):
                 fetched = []
             raw_items = [item for item in fetched if isinstance(item, dict)]
+            if search_priority and max_per_source is not None and len(raw_items) > max_per_source:
+                raw_items.sort(key=lambda item: search_priority.rank(item.get("title")), reverse=True)
             for item in raw_items:
                 item.setdefault("_emitter", name)
             scoped = scope_leads_to_country(
@@ -327,6 +345,7 @@ def collect_isolated(
                 "country_dropped": scoped["country_dropped"],
                 "country_unknown": scoped["country_unknown"],
                 "source_limit_skipped": scoped["source_limit_skipped"],
+                "duplicate_urls": scoped["duplicate_urls"],
                 "audit_failures": scoped["audit_failures"],
                 "notes": notes,
             })
@@ -725,23 +744,35 @@ def verify_liveness(
 ) -> Dict[str, Any]:
     """Re-open exact requisitions for liveness only (career-ops --verify pattern).
 
-    Only records already built are checked, capped at `limit`. A closed signal
-    marks the record CLOSED/ineligible with an AUDIT_ disqualifier; any other
-    outcome (including network failure) leaves the record untouched â€” a failed
-    check never corrupts prior evidence. Returns
+    Check at most `limit` records. A definitive closure revokes application
+    eligibility. Transport failures record a failed audit attempt while
+    preserving the earlier posting state and evidence. Returns
     {"records": [...], "verified": int, "closed": int, "check_failed": int}.
     """
     from audit_job_urls import fetch_details
 
     checked = records[:max(0, limit)]
     verified = closed = check_failed = 0
-    batch_pages = analysis_provider() != "jev"
+    batch_pages = analysis_provider() != "jev" or not jev_enabled()
     queued = []
 
-    def apply_audit(rec: Dict[str, Any], error: str | None, *, missing_evidence: tuple[str, ...] = ()) -> None:
+    def apply_audit(rec: Dict[str, Any], final_url: str | None, error: str | None, *, missing_evidence: tuple[str, ...] = ()) -> None:
         nonlocal verified, closed, check_failed
-        if error in LIVENESS_CLOSED_SIGNALS or error == "POSTING_ANALYSIS_UNVERIFIED":
-            is_closed = error in LIVENESS_CLOSED_SIGNALS
+        is_closed = error in LIVENESS_CLOSED_SIGNALS
+        result = "CLOSED" if is_closed else "CHECK_FAILED" if error else "OPEN"
+        checked_at = iso_now()
+        audit = {"checked_at": checked_at, "result": result, "source": "ingest.verify_liveness",
+                 "detail": error or "Exact requisition re-opened and parsed.",
+                 "exact_link_checked": result in {"OPEN", "CLOSED"}}
+        if final_url:
+            audit["final_url"] = final_url
+        prior_audit = rec.get("audit")
+        if (result == "CHECK_FAILED" and error != "POSTING_ANALYSIS_UNVERIFIED" and isinstance(prior_audit, dict)
+                and prior_audit.get("result") in {"OPEN", "CLOSED", "EXPIRED", "RESTRICTED"}):
+            rec["audit"] = {**prior_audit, "last_attempt": audit}
+        else:
+            rec["audit"] = audit
+        if is_closed or error == "POSTING_ANALYSIS_UNVERIFIED":
             reason = f"AUDIT_{error}" if is_closed else error
             status = "CLOSED" if is_closed else "UNVERIFIED"
             rec["posting_status"] = status
@@ -752,7 +783,7 @@ def verify_liveness(
                 eligibility["unresolved_questions"] = list(dict.fromkeys([*existing, *missing_evidence]))
             history = rec.get("decision_history")
             if isinstance(history, list):
-                history.append({"at": iso_now(), "application_eligible": False,
+                history.append({"at": checked_at, "application_eligible": False,
                                 "posting_status": status, "reasons": [reason],
                                 "source": "ingest.verify_liveness"})
             closed += int(is_closed)
@@ -778,17 +809,19 @@ def verify_liveness(
                 queued.append((rec, {"apply_url": rec["exact_apply_url"], "final_url": final_url, "page_text": text}))
 
             if batch_pages:
-                _, _, _, error = fetch_details(rec, page_observer=observe)
+                title, description, final_url, error = fetch_details(rec, page_observer=observe)
             else:
-                _, _, _, error = fetch_details(rec)
+                title, description, final_url, error = fetch_details(rec)
         except Exception:
-            check_failed += 1
+            apply_audit(rec, None, "FETCH_DETAILS_FAILED")
             continue
         if len(queued) == queue_length:
-            apply_audit(rec, error)
+            if not error and not (title or description):
+                error = "POSTING_TEXT_UNAVAILABLE"
+            apply_audit(rec, final_url, error)
 
     verdicts = cli_posting_verdicts([posting for _, posting in queued], profile=None, want=("link", "page_status"))
-    for (rec, _), verdict in zip(queued, verdicts):
+    for (rec, posting), verdict in zip(queued, verdicts):
         missing_evidence = ()
         if verdict.get("page_status") == "CLOSED":
             error = "CLOSED_TEXT"
@@ -800,7 +833,7 @@ def verify_liveness(
                 (verdict.get("page_status") == "OPEN", "The posting page could not be verified as open."),
             ) if not verified)
             error = "POSTING_ANALYSIS_UNVERIFIED" if missing_evidence else None
-        apply_audit(rec, error, missing_evidence=missing_evidence)
+        apply_audit(rec, posting["final_url"], error, missing_evidence=missing_evidence)
     if progress is not None:
         try:
             progress(len(checked), len(checked))

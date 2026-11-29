@@ -216,6 +216,9 @@ function SearchActivity({ titleRef, progress, isRunning, status, batch, onReview
     INTERRUPTED: 'Search interrupted', STOPPED: 'Search stopped', PARTIAL: 'Search partially complete', COMPLETED: 'Search complete',
   })[status] || (batch ? 'Search complete' : 'Search activity');
   const stats = batch?.metrics;
+  const resultText = stats?.preview
+    ? `Dry run · ${stats.preview.eligible} eligible · ${stats.preview.needs_review} need review · 0 saved`
+    : batch && `${batch.savedCount} ${batch.savedCount === 1 ? 'posting' : 'postings'} saved · ${batch.count} eligible`;
   const terminalNotice = batch?.browserError || ((failed || status === 'PARTIAL') && (
     errorMessage || (batch?.summary !== batch?.analysisWarning && batch?.summary) || batch?.sourceCoverage || (failed && 'Try starting a new search.')
   ));
@@ -229,7 +232,7 @@ function SearchActivity({ titleRef, progress, isRunning, status, batch, onReview
       <div className="run-overview">
         {pct !== null && <div className="run-percent">{pct}<span>%</span></div>}
         {pct !== null && <Progress aria-label="Overall search progress" value={pct} size={4} />}
-        {(isRunning || batch) && <Text fw={600} mt="sm">{isRunning ? stageNames[current?.key] || current?.label || 'Starting search…' : `${batch.savedCount} ${batch.savedCount === 1 ? 'posting' : 'postings'} saved · ${batch.count} eligible`}</Text>}
+        {(isRunning || batch) && <Text fw={600} mt="sm">{isRunning ? stageNames[current?.key] || current?.label || 'Starting search…' : resultText}</Text>}
         {terminalNotice && <Text size="sm" role="alert">{terminalNotice}</Text>}
         {batch?.analysisWarning && <Text size="sm" role="status">{batch.analysisWarning}</Text>}
         {batch?.reviewCount > 0 && <Text size="sm" c="dimmed">{batch.reviewCount} {batch.reviewCount === 1 ? 'posting needs' : 'postings need'} manual review.</Text>}
@@ -262,7 +265,7 @@ function SearchActivity({ titleRef, progress, isRunning, status, batch, onReview
       {[
         ['Target', stats.requested_total ?? 'Open', `Up to ${stats.request_limit_per_source ?? '—'} per source`],
         ['Inspected', stats.inspected_count], ['Unique retained', stats.unique_count], ['Verified', stats.verified_count],
-        ['Saved postings', batch.savedCount], ['Saved eligible', stats.eligible_count ?? batch.count], ['Duration', formatDuration(stats.duration_seconds), formatUsage(stats.usage_metadata)],
+        ['Saved postings', batch.savedCount], [stats.preview ? 'Preview eligible' : 'Saved eligible', stats.preview?.eligible ?? stats.eligible_count ?? batch.count], ['Duration', formatDuration(stats.duration_seconds), formatUsage(stats.usage_metadata)],
       ].map(([label, value, detail]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd>{detail && <small>{detail}</small>}</div>)}
     </dl>}
   </section>;

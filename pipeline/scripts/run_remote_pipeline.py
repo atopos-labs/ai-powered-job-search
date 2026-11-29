@@ -8,9 +8,9 @@ initialize_workspace()
 
 import typer
 try:
-    from .cli_support import run_cli, cli_error, Seniority
+    from .cli_support import run_cli, cli_error, Seniority, emit_discovery_preview
 except ImportError:
-    from cli_support import run_cli, cli_error, Seniority
+    from cli_support import run_cli, cli_error, Seniority, emit_discovery_preview
 
 import datetime as dt
 import sys
@@ -47,7 +47,6 @@ def _command(
 ) -> None:
 
     today = date or dt.date.today().isoformat()
-    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
     # 1. Run discovery
     shortlist, manifest = run_remote_discovery(
@@ -60,9 +59,11 @@ def _command(
     )
 
     if dry_run:
+        emit_discovery_preview(shortlist)
         print("[DRY RUN] Skipping report writes.")
         return
 
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     # 2. Generate report (Markdown only)
     md_report = format_markdown_report(shortlist, today)
 

@@ -32,10 +32,28 @@ def _config_dir(config_dir: Path | None) -> Path:
     return initialize_workspace() / "config"
 
 
+def _read_work_preferences(directory: Path) -> dict[str, Any]:
+    try:
+        preferences = read_json(directory / "work_preferences.json")
+    except (OSError, ValueError):
+        return {}
+    return preferences if isinstance(preferences, dict) else {}
+
+
+def _merge_work_modes(base: Any, override: Any) -> dict[str, Any]:
+    return {**(base if isinstance(base, dict) else {}), **(override if isinstance(override, dict) else {})}
+
+
 def load_candidate_profile(config_dir: Path | None = None) -> dict[str, Any]:
-    """Load candidate_profile.json + optional secrets.local.json overlay."""
+    """Load the candidate profile and its optional work-mode and contact overlays."""
     directory = _config_dir(config_dir)
     profile = read_json(directory / "candidate_profile.json")
+    candidate = profile.get("candidate")
+    if not isinstance(candidate, dict):
+        return profile
+    work_modes = _read_work_preferences(directory).get("work_modes")
+    if isinstance(work_modes, dict) and work_modes:
+        candidate["work_modes"] = _merge_work_modes(candidate.get("work_modes"), work_modes)
     secrets_path = directory / "secrets.local.json"
     if not secrets_path.exists():
         return profile
@@ -44,9 +62,6 @@ def load_candidate_profile(config_dir: Path | None = None) -> dict[str, Any]:
     except Exception:
         return profile
     if not isinstance(secrets, dict):
-        return profile
-    candidate = profile.get("candidate")
-    if not isinstance(candidate, dict):
         return profile
     identity = candidate.setdefault("identity", {})
     links = candidate.setdefault("links", {})
@@ -75,14 +90,9 @@ def load_work_preferences(
     identically whether or not the split file exists.
     """
     directory = _config_dir(config_dir)
-    prefs_path = directory / "work_preferences.json"
-    if prefs_path.exists():
-        try:
-            prefs = read_json(prefs_path)
-        except Exception:
-            prefs = None
-        if isinstance(prefs, dict) and prefs.get("target_levels"):
-            return prefs
+    prefs = _read_work_preferences(directory)
+    if prefs.get("target_levels"):
+        return prefs
     merged = profile if isinstance(profile, dict) else load_candidate_profile(directory)
     candidate = merged.get("candidate", {}) if isinstance(merged, dict) else {}
     employment = candidate.get("employment", {}) if isinstance(candidate, dict) else {}
@@ -114,7 +124,7 @@ def load_work_preferences(
             "willing_to_relocate_immediately": assertions.get("willing_to_relocate_immediately"),
             "willing_to_relocate_after_notice_period": assertions.get("willing_to_relocate_after_notice_period"),
         },
-        "work_modes": {},
+        "work_modes": _merge_work_modes(candidate.get("work_modes"), prefs.get("work_modes")),
         "ats_screening_defaults": {
             "requires_visa_sponsorship": assertions.get("requires_visa_sponsorship"),
             "has_domestic_work_authorization_without_sponsorship": assertions.get("has_domestic_work_authorization_without_sponsorship"),

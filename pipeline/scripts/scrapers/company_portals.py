@@ -19,6 +19,8 @@ import datetime as dt
 import json
 import sys
 import urllib.parse
+
+from pipeline.schemas.employer_targets import BrowserRequired
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -177,7 +179,7 @@ def fetch_meta_roles(query: str = "software engineer", location: str = "London",
     leads = parse_meta_nextdata(html)
     if not leads and "__NEXT_DATA__" not in html:
         if urllib.parse.urlsplit(final_url or "").path.rstrip("/") == "/jobsearch":
-            raise RuntimeError("Meta redirected to its browser-rendered job search [META_BROWSER_REQUIRED]")
+            raise BrowserRequired("Meta redirected to its browser-rendered job search [META_BROWSER_REQUIRED]")
         raise RuntimeError("Meta Careers returned no job listing payload")
     return leads[:maximum]
 

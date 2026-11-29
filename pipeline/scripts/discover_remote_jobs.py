@@ -92,7 +92,7 @@ def run_remote_discovery(
     today = date_str or dt.date.today().isoformat()
     profile = load_candidate_profile(CONFIG_DIR)
     policy = rp.load_remote_policy()
-    audit_path = ingest_layer.role_audit_path("REMOTE", audit_id) if audit_rejections else None
+    audit_path = ingest_layer.role_audit_path("REMOTE", audit_id) if audit_rejections and persist else None
     audit_count = 0
     if audit_path is not None:
         ingest_layer.initialize_role_audit(audit_path)

@@ -141,7 +141,11 @@ from job_pipeline import (
     write_json,
     with_json_locks,
 )
-from backend.services.discovery_process_ownership import attach_process_tree, close_job_handles
+from backend.services.discovery_process_ownership import (
+    DISCOVERY_CREATION_FLAGS,
+    attach_process_tree,
+    close_job_handles,
+)
 from backend.services.discovery_run_outcomes import discovery_report, summarize_discovery_outcome
 from backend.services.discovery_run_state import DiscoveryRunStateStore, analysis_metadata
 
@@ -438,12 +442,8 @@ def _own_discovery_process(run_id: str, process: Any) -> None:
     except Exception:
         if sys.platform == "win32":
             try:
-                subprocess.run(
-                    ["taskkill", "/F", "/T", "/PID", str(process.pid)],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    timeout=10, check=False,
-                )
-            except Exception:
+                process.kill()
+            except ProcessLookupError:
                 pass
         raise
     if job_handle is not None:
@@ -4175,11 +4175,16 @@ def _count_verified_posting_states(records: List[Dict[str, Any]]) -> int:
     Failed/unverified requests may have a timestamp too, so a timestamp alone
     is not proof that the posting state was established.
     """
+    from pipeline.schemas.record_ops import is_source_observed_audit
+
     verified_results = {"OPEN", "CLOSED", "EXPIRED", "RESTRICTED"}
     return sum(
         1 for record in records
         if isinstance(record.get("audit"), dict)
         and bool(record["audit"].get("checked_at"))
+        and not is_source_observed_audit(record)
+        and record["audit"].get("exact_link_checked") is not False
+        and not record["audit"].get("last_attempt")
         and str(record["audit"].get("result") or "").upper() in verified_results
     )
 
@@ -4301,7 +4306,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
         "status": "RUNNING",
         "stage_outcomes": {
             "stage1": {"status": "RUNNING"},
-            "stage2": {"status": "RUNNING" if run_browser_discovery else "SKIPPED"},
+            "stage2": {"status": "PENDING" if run_browser_discovery else "SKIPPED"},
         },
         "started_at": iso_now(),
         "queue": log_queue,
@@ -4747,11 +4752,14 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 pass
 
 
+        preview_records = []
+
         async def run_process(command, *, engine=None, cwd=ROOT, deadline=None, env=None):
             proc = await asyncio.create_subprocess_exec(
                 *command, cwd=str(cwd), stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
                 limit=discovery_results.MAX_AGENT_OUTPUT_BYTES, env=env,
+                **DISCOVERY_CREATION_FLAGS,
             )
             _own_discovery_process(run_id, proc)
             output, output_bytes = [], 0
@@ -4760,6 +4768,9 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 async with asyncio.timeout(deadline):
                     while line := await proc.stdout.readline():
                         decoded = line.decode("utf-8", errors="replace").rstrip()
+                        if not engine and req.dry_run and decoded.startswith("[DISCOVERY_PREVIEW] "):
+                            preview_records.append(json.loads(decoded.removeprefix("[DISCOVERY_PREVIEW] ")))
+                            continue
                         if not engine and decoded.startswith("[ANALYSIS] ") and track_analysis(decoded):
                             continue
                         if engine:
@@ -4804,7 +4815,8 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
 
         try:
             before_paths = set((PIPELINE_ROOT / "jobs").glob(f"{country_slug}_jobs_*.json"))
-            code1, _ = await run_process(cmd_stage1, env={**os.environ, **analysis_environment})
+            stage1_env = {**os.environ, **analysis_environment, "JOB_SEARCH_PREVIEW_COUNTS": "1" if req.dry_run else "0"}
+            code1, _ = await run_process(cmd_stage1, env=stage1_env)
             RUNS[run_id]["stage_outcomes"]["stage1"] = {
                 "status": "COMPLETED" if code1 == 0 else "PARTIAL" if code1 == 3 else "FAILED", "exit_code": code1,
             }
@@ -4816,8 +4828,8 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 publish({"type": "done", "text": f"[PROCESS_TERMINATED] Exit code: {code1}", "exit_code": code1, **outcome, **analysis_metadata(RUNS[run_id])})
                 return
             fresh = set((PIPELINE_ROOT / "jobs").glob(f"{country_slug}_jobs_*.json")) - before_paths
-            target = max(fresh, key=lambda path: path.stat().st_mtime) if fresh else None
-            records = discovery_results.read_batch(target, pipeline_api) if target is not None else []
+            target = max(fresh, key=lambda path: path.stat().st_mtime) if fresh and not req.dry_run else None
+            records = discovery_results.read_batch(target, pipeline_api) if target is not None else preview_records
             if target is not None and not req.dry_run:
                 eligible_count = sum(r.get("application_eligible") is True for r in records)
                 RUNS[run_id].update(saved_jobs=eligible_count, eligible_count=eligible_count,
@@ -4830,6 +4842,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             code = code1
             evaluated = []
             if run_browser_discovery:
+                RUNS[run_id]["stage_outcomes"]["stage2"] = {"status": "RUNNING"}
                 _ensure_stage_started(RUNS[run_id]["progress"], "agent")
                 _track_progress("", force=True)
                 try:
@@ -4864,9 +4877,16 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                         str(event.get("text", "")).partition("[EMPLOYER_BROWSER_REQUIRED] ")[2].strip()
                         for event in RUNS[run_id]["lines"] if "[EMPLOYER_BROWSER_REQUIRED] " in str(event.get("text", ""))
                     ]
+                    from candidate_config import load_candidate_profile
+                    from pipeline.schemas.search_priority import SearchPriority
+                    profile_dir = PIPELINE_ROOT / "config"
+                    profile = load_candidate_profile(profile_dir) if (profile_dir / "candidate_profile.json").is_file() else {}
+                    work_modes = profile.get("candidate", {}).get("work_modes") or {}
                     prompt = discovery_results.browser_prompt(
                         country_code, req.level, req.guidance_prompt, engine=engine_name,
                         pending_employers=pending_employers, run_id=run_id,
+                        role_titles=SearchPriority.from_profile(profile, req.level).roles,
+                        avoid_relocation_office=work_modes.get("reject_hybrid_or_in_person_relocation_roles") is True,
                     )
                     if engine_name == "opencode":
                         executable = resolve_opencode(executable)
@@ -4976,8 +4996,15 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 usage_metadata = {"source": "direct ATS engine (no LLM)", "input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
             elif run_browser_discovery and uses_analysis_cli and usage_metadata:
                 usage_metadata = {**usage_metadata, "source": f"Browser discovery only ({usage_metadata['source']})"}
+            retained_count = saved_count
+            if req.dry_run:
+                preview_eligible = sum(r.get("application_eligible") is True for r in ranked)
+                preview_review = sum(discovery_results.requires_analysis_review(r) for r in ranked)
+                preview = {"eligible": preview_eligible, "needs_review": preview_review}
+                retained_count = preview_eligible + preview_review
+                RUNS[run_id]["run_metrics"]["preview"] = preview
             RUNS[run_id]["run_metrics"].update({
-                "inspected_count": inspected_count, "unique_count": len(ranked),
+                "inspected_count": inspected_count, "unique_count": retained_count,
                 "verified_count": _count_verified_posting_states(ranked), "saved_count": saved_count,
                 "eligible_count": saved_jobs_count,
                 "usage_metadata": usage_metadata,
@@ -4985,12 +5012,12 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
             outcome = summarize_discovery_outcome(
                 RUNS[run_id].get("stage_outcomes", {}),
                 saved_jobs_count,
-                saved_count=saved_count,
+                saved_count=retained_count,
                 analysis_incomplete=bool(RUNS[run_id].get("analysis_missing")),
                 country_scope_failed=bool(RUNS[run_id].get("country_scope_failed")),
             )
             if req.dry_run:
-                outcome["summary"] = "Dry run completed; no job results were persisted. " + outcome["source_coverage"]
+                outcome["summary"] = f"Dry run: {preview_eligible} eligible, {preview_review} need review, 0 saved. " + outcome["source_coverage"]
             RUNS[run_id].update(outcome)
             RUNS[run_id]["completed_at"] = iso_now()
             metrics = RUNS[run_id].setdefault("run_metrics", {})
@@ -5010,7 +5037,8 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 metrics["duration_seconds"] = None
             success_ev = {
                 "type": "system",
-                "text": f"💾 [PERSISTENCE_VERIFIED] {outcome['summary']} Saved results: {file_name}",
+                "text": (f"[DRY_RUN] {outcome['summary']}" if req.dry_run else
+                         f"💾 [PERSISTENCE_VERIFIED] {outcome['summary']} Saved results: {file_name}"),
                 "saved_jobs_count": saved_jobs_count,
                 "saved_count": saved_count,
                 "file": file_name,
@@ -5083,6 +5111,7 @@ async def run_skill(req: RunSkillRequest) -> Dict[str, Any]:
                 "completed": RUNS[run_id]["status"] == "COMPLETED",
                 "run_metrics": RUNS[run_id]["run_metrics"],
                 "stage_outcomes": outcome["stage_outcomes"],
+                "retained_count": saved_count,
                 "saved_jobs": saved_jobs_count,
                 "saved_count": saved_count,
                 "eligible_count": saved_jobs_count,

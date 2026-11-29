@@ -7,10 +7,8 @@ from test_support import IsolatedTestCase
 import asyncio
 import json
 import os
-import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -131,6 +129,7 @@ class DiscoverySSETests(unittest.TestCase):
                 sys.executable, "-c", "import time; time.sleep(120)",
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=asyncio.subprocess.DEVNULL,
+                **main.DISCOVERY_CREATION_FLAGS,
             )
             job = main.attach_process_tree(proc)
             queue = main._SequencedEventQueue(
@@ -165,55 +164,63 @@ class DiscoverySSETests(unittest.TestCase):
 @unittest.skipUnless(os.name == "nt", "Windows Job Objects are platform-specific")
 class DiscoveryProcessOwnershipTests(unittest.TestCase):
     def test_closing_job_handle_terminates_worker_and_descendant(self):
-        from backend.services.discovery_process_ownership import _assign_existing_descendants, attach_process_tree, close_job_handles
+        import ctypes
+        from ctypes import wintypes
 
-        with tempfile.TemporaryDirectory() as directory:
-            pid_file = Path(directory) / "child.pid"
-            parent_script = (
-                "import pathlib,subprocess,sys,time; "
-                "child=subprocess.Popen([sys.executable,'-c','import time; time.sleep(120)']); "
-                f"pathlib.Path({str(pid_file)!r}).write_text(str(child.pid)); "
-                "time.sleep(120)"
+        from backend.services.discovery_process_ownership import (
+            DISCOVERY_CREATION_FLAGS,
+            attach_process_tree,
+            close_job_handles,
+        )
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel32.WaitForSingleObject.restype = wintypes.DWORD
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+
+        async def scenario():
+            child_script = "import os,time; print(os.getpid(), flush=True); time.sleep(120)"
+            worker_script = (
+                "import os,subprocess,sys; "
+                "print(os.getpid(), flush=True); "
+                f"child=subprocess.Popen([sys.executable, '-c', {child_script!r}]); "
+                "child.wait()"
             )
-            worker = subprocess.Popen([sys.executable, "-c", parent_script])
-            handles: list[int] = []
-            child_handle = None
+            worker = await asyncio.create_subprocess_exec(
+                sys.executable, "-c", worker_script,
+                stdout=asyncio.subprocess.PIPE, **DISCOVERY_CREATION_FLAGS,
+            )
+            jobs = []
+            processes = []
             try:
-                deadline = time.time() + 10
-                while not pid_file.exists() and time.time() < deadline:
-                    time.sleep(0.05)
-                self.assertTrue(pid_file.exists(), "worker did not launch its child")
-                child_pid = int(pid_file.read_text(encoding="utf-8"))
-                import ctypes
-                from ctypes import wintypes
+                jobs.append(attach_process_tree(worker))
+                # With a Windows venv these PIDs are the real interpreters behind the redirectors.
+                for _ in range(2):
+                    pid = int(await asyncio.wait_for(worker.stdout.readline(), timeout=10))
+                    handle = kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+                    self.assertTrue(handle, f"could not observe discovery process PID {pid}")
+                    processes.append(handle)
 
-                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-                kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-                kernel32.OpenProcess.restype = wintypes.HANDLE
-                kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-                kernel32.WaitForSingleObject.restype = wintypes.DWORD
-                kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-                kernel32.CloseHandle.restype = wintypes.BOOL
-                child_handle = kernel32.OpenProcess(0x00100000, False, child_pid)  # SYNCHRONIZE
-                self.assertTrue(child_handle, "could not observe worker child process")
-                job = attach_process_tree(worker)
-                self.assertIsNotNone(job)
-                handles.append(job)
-                with patch.object(kernel32, "AssignProcessToJobObject", return_value=False) as assign:
-                    _assign_existing_descendants(job, worker.pid, kernel32)
-                    assign.assert_called_once()
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(worker.wait(), timeout=0.05)
+                close_job_handles(jobs)
 
-                close_job_handles(handles)
-                worker.wait(timeout=10)
-                self.assertIsNotNone(worker.returncode, "worker process survived Job Object closure")
-                self.assertEqual(kernel32.WaitForSingleObject(child_handle, 10_000), 0)
+                await asyncio.wait_for(worker.wait(), timeout=10)
+                self.assertIsNotNone(worker.returncode)
+                for handle in processes:
+                    self.assertEqual(kernel32.WaitForSingleObject(handle, 10_000), 0)
             finally:
-                close_job_handles(handles)
-                if child_handle:
-                    kernel32.CloseHandle(child_handle)
-                if worker.poll() is None:
-                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(worker.pid)], capture_output=True, timeout=10)
-                    worker.wait(timeout=5)
+                close_job_handles(jobs)
+                for handle in processes:
+                    kernel32.CloseHandle(handle)
+                if worker.returncode is None:
+                    worker.kill()
+                    await asyncio.wait_for(worker.wait(), timeout=10)
+
+        asyncio.run(scenario())
 
 
 if __name__ == "__main__":

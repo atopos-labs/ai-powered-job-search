@@ -160,6 +160,12 @@
         "final_url": {
           "type": "string"
         },
+        "exact_link_checked": {
+          "type": "boolean"
+        },
+        "last_attempt": {
+          "type": "object"
+        },
         "detail": {
           "type": "string"
         }

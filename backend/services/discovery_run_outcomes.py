@@ -22,6 +22,8 @@ def discovery_report(run, snapshot):
     outcomes = run.get("stage_outcomes") or {}
     direct = (outcomes.get("stage1") or {}).get("status")
     browser = (outcomes.get("stage2") or {}).get("status")
+    total_sources = None
+    browser_required = 0
     checked = failed = gate_done = audit_count = None
     unavailable_sources = []
     persisted = False
@@ -33,8 +35,10 @@ def discovery_report(run, snapshot):
         if not isinstance(line, str):
             continue
         if event.get("type") == "log":
-            if match := re.match(r"\[SOURCE_COVERAGE\] checked=(\d+) failed=(\d+)", line):
-                checked, failed = map(int, match.groups())
+            if match := re.match(r"\[SOURCE_COVERAGE\] checked=(\d+) failed=(\d+)(?: total=(\d+))?(?: browser_required=(\d+))?", line):
+                checked, failed = int(match[1]), int(match[2])
+                total_sources = int(match[3]) if match[3] else checked + failed
+                browser_required = int(match[4] or 0)
             elif match := re.match(r"\s*⚠\s*(.{1,100}?): Emitter failed in isolation:", line):
                 unavailable_sources.append(match[1].split(" (")[0])
             elif match := re.match(r"\[PROGRESS\] (?:STAGE1_)?GATES? \d+% \((\d+)/", line):
@@ -60,7 +64,10 @@ def discovery_report(run, snapshot):
                 note = f"{failed} {'source' if failed == 1 else 'sources'} unavailable"
                 if unavailable_sources:
                     note = f"Unavailable: {', '.join(unavailable_sources)}"
-            stage.update(done=checked, total=checked + failed, status="partial" if failed else "complete", note=note)
+            if browser_required:
+                pending = f"{browser_required} require browser discovery"
+                note = f"{note}. {pending}" if note else pending
+            stage.update(done=checked, total=total_sources, status="partial" if checked < total_sources else "complete", note=note)
         elif key == "collect" and direct in {"FAILED", "PARTIAL"}:
             stage["status"] = direct.lower()
         elif key == "gate" and gate_done is not None:
@@ -127,7 +134,7 @@ def summarize_discovery_outcome(
             suffix = f" (exit {code})" if code is not None else ""
             coverage_parts.append(f"{label} failed{suffix}")
         elif phase == "PARTIAL":
-            coverage_parts.append(f"{label} incomplete (some sources failed)")
+            coverage_parts.append(f"{label} incomplete (see source coverage)")
         else:
             coverage_parts.append(f"{label} completed")
     if country_scope_failed:
@@ -146,7 +153,7 @@ def summarize_discovery_outcome(
             if outcome.get("status") in {"FAILED", "PARTIAL"}
         ] + (["Posting analysis"] if analysis_incomplete else []) + (["Country scope validation"] if country_scope_failed else []),
         "source_coverage": (
-            f"{'; '.join(coverage_parts) or 'No source stages reported.'} "
+            f"{'; '.join(coverage_parts) or 'No source stages reported'}. "
             "Provider-level source outcomes are listed in the run log."
         ),
         "summary": (

@@ -18,13 +18,13 @@ except ImportError:
 
 import typer
 try:
-    from .cli_support import run_cli, cli_error, Seniority
+    from .cli_support import run_cli, cli_error, Seniority, emit_discovery_preview
 except ImportError:
-    from cli_support import run_cli, cli_error, Seniority
+    from cli_support import run_cli, cli_error, Seniority, emit_discovery_preview
 
 import datetime as dt
 from functools import partial
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 import os
 import sys
 from pathlib import Path
@@ -70,6 +70,8 @@ from ingest import (
 )
 from candidate_config import load_candidate_profile
 from pipeline.schemas.markets import COUNTRY_MARKETS
+from pipeline.schemas.search_priority import SearchPriority
+from pipeline.schemas.normalization import _location_value_text
 from scrapers.company_portals import fetch_meta_roles, fetch_microsoft_roles
 from pipeline.schemas.employer_targets import ats_board, employer_targets, BrowserRequired
 
@@ -88,7 +90,6 @@ COUNTRY_CONFIG: Dict[str, Dict[str, Any]] = {
             "miro": ("Miro", "Miro B.V."),
             "elastic": ("Elastic", "Elasticsearch B.V."),
             "databricks": ("Databricks", "Databricks B.V."),
-            "picnictechnologies": ("Picnic", "Picnic Technologies B.V."),
             "backbase": ("Backbase", "Backbase B.V."),
             "bunq": ("bunq", "bunq B.V."),
             "bird": ("Bird (MessageBird)", "MessageBird B.V."),
@@ -106,8 +107,6 @@ COUNTRY_CONFIG: Dict[str, Dict[str, Any]] = {
         },
         "smartrecruiters": {
             "wearewaes": ("WAES", "WAES B.V."),
-            "optiver": ("Optiver", "Optiver Services B.V."),
-            "booking": ("Booking.com", "Booking.com B.V."),
         },
         "lever": {
             "adyen": ("Adyen", "Adyen N.V."),
@@ -155,9 +154,7 @@ COUNTRY_CONFIG: Dict[str, Dict[str, Any]] = {
         "ashby": {
             "cohere": ("Cohere", "Cohere Inc.", "cohere"),
         },
-        "smartrecruiters": {
-            "shopify": ("Shopify", "Shopify Inc."),
-        },
+        "smartrecruiters": {},
         "lever": {},
         "amazon_code": "CAN",
     },
@@ -260,11 +257,15 @@ COUNTRY_CONFIG: Dict[str, Dict[str, Any]] = {
 # Direct ATS Fetchers
 # -----------------------------------------------------------------------------
 
+# Aggregate boards contain descriptions for all countries in one response.
+BOARD_MAX_BYTES = 16_000_000
+
+
 def fetch_greenhouse_roles(
     board: str, company: str, legal_name: str
 ) -> List[Dict[str, Any]]:
     url = f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true"
-    data, _, error = fetch_json(url)
+    data, _, error = fetch_json(url, max_bytes=BOARD_MAX_BYTES)
     if error or not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
         raise RuntimeError(f"Greenhouse board {board} unavailable: {error or 'unexpected response'}")
 
@@ -275,13 +276,16 @@ def fetch_greenhouse_roles(
         loc_name = location.get("name", "") if isinstance(location, dict) else ""
 
         desc = strip_html(job.get("content"))
+        posting_url = job.get("absolute_url") or f"https://job-boards.greenhouse.io/{board}/jobs/{job.get('id')}"
+        if posting_url.startswith("http://www.squarespace.com/about/careers?"):
+            posting_url = "https://" + posting_url.removeprefix("http://")
         results.append({
             "company": company,
             "legal_employer_name": legal_name,
             "requisition_id": str(job.get("id")),
             "title": title,
             "location": loc_name or None,
-            "apply_url": job.get("absolute_url") or f"https://job-boards.greenhouse.io/{board}/jobs/{job.get('id')}",
+            "apply_url": posting_url,
             "description": desc,
             "posted_at": None,
             "source_name": f"{company} Careers",
@@ -293,21 +297,27 @@ def fetch_ashby_roles(
     slug: str, company: str, legal_name: str
 ) -> List[Dict[str, Any]]:
     url = f"https://api.ashbyhq.com/posting-api/job-board/{slug}"
-    data, _, error = fetch_json(url)
+    data, _, error = fetch_json(url, max_bytes=BOARD_MAX_BYTES)
     if error or not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
         raise RuntimeError(f"Ashby board {slug} unavailable: {error or 'unexpected response'}")
 
     results = []
     for job in data.get("jobs", []):
+        if job.get("isListed") is False:
+            continue
         title = job.get("title", "")
-        loc_str = str(job.get("location") or job.get("locationName") or "") + " " + str(job.get("address") or "")
+        locations = [job.get("location") or job.get("locationName"), job.get("address")]
+        for extra in job.get("secondaryLocations") or []:
+            if isinstance(extra, dict):
+                locations.extend([extra.get("location"), extra.get("address")])
+        loc_str = _location_value_text(locations)
 
         desc = strip_html(job.get("descriptionPlain") or job.get("descriptionHtml") or "")
-        apply_url = job.get("applyUrl") or job.get("jobUrl") or f"https://jobs.ashbyhq.com/{slug}/{job.get('id')}"
+        apply_url = job.get("jobUrl") or job.get("applyUrl") or f"https://jobs.ashbyhq.com/{slug}/{job.get('id')}"
         results.append({
             "company": company,
             "legal_employer_name": legal_name,
-            "requisition_id": str(job.get("id")),
+            "requisition_id": str(job["id"]) if job.get("id") else None,
             "title": title,
             "location": loc_str.strip() or None,
             "apply_url": apply_url,
@@ -320,7 +330,7 @@ def fetch_ashby_roles(
 
 def fetch_smartrecruiters_roles(
     company_slug: str, company: str, legal_name: str, country_code: str,
-    maximum: int, visa_rules: Optional[Dict[str, Any]] = None,
+    maximum: int, visa_rules: Optional[Dict[str, Any]] = None, search_priority=None,
 ) -> List[Dict[str, Any]]:
     country_filter = {"UK": "gb"}.get(country_code.upper(), country_code.lower())
     url = f"https://api.smartrecruiters.com/v1/companies/{company_slug}/postings?country={country_filter}&limit=100"
@@ -334,15 +344,23 @@ def fetch_smartrecruiters_roles(
 
     results = []
     target_detail_count = 0
-    for job in data.get("content", []):
+    jobs = data["content"]
+    if search_priority:
+        jobs = sorted(jobs, key=lambda job: search_priority.rank(job.get("name")), reverse=True)
+    for job in jobs:
         title = job.get("name", "")
         location = job.get("location")
         location = location if isinstance(location, dict) else {}
         city = location.get("city", "")
         country = location.get("country", "")
-        loc_str = f"{city}, {country}".strip(", ")
+        code = str(country).upper()
+        market = COUNTRY_MARKETS.get("UK" if code == "GB" else code, {})
+        loc_str = f"{city}, {market.get('name', country)}".strip(", ")
 
-        req_id = str(job.get("id"))
+        if not job.get("id"):
+            continue
+        req_id = str(job["id"])
+        posting_url = f"https://jobs.smartrecruiters.com/{company_slug}/{req_id}"
         desc = ""
         is_target_country = classify_location_country(loc_str, country_code, visa_rules) == "MATCH"
         if is_target_country and target_detail_count < maximum:
@@ -350,7 +368,11 @@ def fetch_smartrecruiters_roles(
             detail_url = f"https://api.smartrecruiters.com/v1/companies/{company_slug}/postings/{req_id}"
             detail, _, det_err = fetch_json(detail_url)
             if detail and not det_err:
-                desc = " ".join(str(detail.get(f, "")) for f in ("jobAd", "description", "qualifications", "additionalInformation"))
+                ad = detail.get("jobAd") or {}
+                sections = ad.get("sections") or {} if isinstance(ad, dict) else {}
+                desc = ad if isinstance(ad, str) else " ".join(str(section.get("text") or "") for section in sections.values() if isinstance(section, dict))
+                desc += " " + " ".join(str(detail.get(f) or "") for f in ("description", "qualifications", "additionalInformation"))
+                posting_url = detail.get("postingUrl") or posting_url
         desc = strip_html(desc)
 
         results.append({
@@ -359,9 +381,9 @@ def fetch_smartrecruiters_roles(
             "requisition_id": req_id,
             "title": title,
             "location": loc_str or None,
-            "apply_url": f"https://jobs.smartrecruiters.com/{company_slug}/{req_id}",
+            "apply_url": posting_url,
             "description": desc,
-            "posted_at": None,
+            "posted_at": job.get("releasedDate"),
             "source_name": f"{company} Careers",
         })
     return results
@@ -371,7 +393,7 @@ def fetch_lever_roles(
     slug: str, company: str, legal_name: str
 ) -> List[Dict[str, Any]]:
     url = f"https://api.lever.co/v0/postings/{slug}?mode=json"
-    data, _, error = fetch_json(url)
+    data, _, error = fetch_json(url, max_bytes=BOARD_MAX_BYTES)
     if error or not isinstance(data, list):
         raise RuntimeError(f"Lever board {slug} unavailable: {error or 'unexpected response'}")
 
@@ -379,7 +401,7 @@ def fetch_lever_roles(
     for job in data:
         title = job.get("text", "")
         categories = job.get("categories")
-        loc_str = categories.get("location", "") if isinstance(categories, dict) else ""
+        loc_str = _location_value_text([categories.get("location"), categories.get("allLocations")]) if isinstance(categories, dict) else ""
 
         desc = strip_html(job.get("descriptionPlain") or job.get("description") or "")
         results.append({
@@ -396,7 +418,7 @@ def fetch_lever_roles(
     return results
 
 
-def fetch_amazon_roles(country_iso3: str, country_code: str, maximum: int) -> List[Dict[str, Any]]:
+def fetch_amazon_roles(country_iso3: str, country_code: str, maximum: int, search_priority=None) -> List[Dict[str, Any]]:
     results = []
     for offset in range(0, 80, 20):
         url = (
@@ -425,9 +447,55 @@ def fetch_amazon_roles(country_iso3: str, country_code: str, maximum: int) -> Li
                 "posted_at": job.get("posted_date"),
                 "source_name": f"Amazon Jobs {country_code.upper()}",
             })
-            if len(results) >= maximum:
+            if search_priority is None and len(results) >= maximum:
                 return results
-    return results
+        if len(data["jobs"]) < 20:
+            break
+    if search_priority:
+        results.sort(key=lambda job: search_priority.rank(job["title"]), reverse=True)
+    return results[:maximum]
+
+
+BOOKING_CAREERS_URL = "https://jobs.booking.com/booking/jobs"
+
+
+def fetch_booking_roles(country_code: str) -> List[Dict[str, Any]]:
+    """Collect the public results used by Booking.com's official job search."""
+    results = {}
+    page_size = 50
+    country = COUNTRY_MARKETS[country_code]["name"]
+    for page in range(1, 11):
+        params = urlencode({"country": country, "page": page, "limit": page_size})
+        payload, _, error = fetch_json(f"https://jobs.booking.com/api/jobs?{params}", max_bytes=BOARD_MAX_BYTES)
+        if error or not isinstance(payload, dict) or not isinstance(payload.get("jobs"), list):
+            raise RuntimeError(f"Booking.com job search unavailable: {error or 'unexpected response'}")
+        for entry in payload["jobs"]:
+            job = entry.get("data") if isinstance(entry, dict) else None
+            if not isinstance(job, dict) or job.get("searchable") is False or job.get("applyable") is False:
+                continue
+            slug = str(job.get("slug") or "")
+            title = job.get("title")
+            if not slug.isascii() or not slug.isdigit() or not isinstance(title, str) or not title.strip():
+                continue
+            language = job.get("language")
+            query = "?" + urlencode({"lang": language.lower()}) if isinstance(language, str) and language else ""
+            location = _location_value_text([job.get("full_location") or job, job.get("additional_locations")])
+            results.setdefault(slug, {
+                "company": "Booking.com",
+                "requisition_id": str(job.get("req_id") or slug),
+                "title": title,
+                "location": location or None,
+                "apply_url": f"{BOOKING_CAREERS_URL}/{slug}{query}",
+                "description": strip_html(job.get("description") or ""),
+                "posted_at": job.get("posted_date"),
+                "source_name": "Booking.com Careers",
+            })
+        total = payload.get("totalCount")
+        if not payload["jobs"] or (isinstance(total, int) and page_size * page >= total):
+            return list(results.values())
+        if total is None and len(payload["jobs"]) < page_size:
+            return list(results.values())
+    raise BrowserRequired("Booking.com job search exceeded the HTTP pagination budget")
 
 
 def parse_workday_postings(base_url: str, payload: Any, company: str, country_code: str) -> List[Dict[str, Any]]:
@@ -464,7 +532,9 @@ def parse_workday_postings(base_url: str, payload: Any, company: str, country_co
     return leads
 
 
-def fetch_workday_roles(tenant_url: str, company: str, country_code: str, maximum: int) -> List[Dict[str, Any]]:
+def fetch_workday_roles(
+    tenant_url: str, company: str, country_code: str, maximum: int, search_priority=None,
+) -> List[Dict[str, Any]]:
     """Collect leads from a Workday tenant (read-only POST, public CXS API).
 
     tenant_url looks like https://{co}.wd{N}.myworkdayjobs.com/{site}.
@@ -482,7 +552,8 @@ def fetch_workday_roles(tenant_url: str, company: str, country_code: str, maximu
     results: List[Dict[str, Any]] = []
     offset = 0
     facets = {}
-    while len(results) < maximum:
+    has_unknown_location = False
+    for _ in range(11):
         body = _json.dumps({"appliedFacets": facets, "limit": 20, "offset": offset, "searchText": ""}).encode("utf-8")
         req = _request.Request(endpoint, data=body, headers={
             "Content-Type": "application/json",
@@ -494,26 +565,42 @@ def fetch_workday_roles(tenant_url: str, company: str, country_code: str, maximu
                 payload = _json.loads(resp.read().decode("utf-8", errors="replace"))
         except Exception as exc:
             raise RuntimeError(f"Workday tenant unreachable: {str(exc)[:150]}")
+        if not isinstance(payload, dict) or not isinstance(payload.get("jobPostings"), list):
+            raise RuntimeError("Workday tenant returned an unexpected jobs response")
         if offset == 0 and not facets:
             for facet in payload.get("facets", []):
                 if facet.get("facetParameter") != "locationCountry":
                     continue
                 country_name = COUNTRY_MARKETS[country_code]["name"]
-                values = [option["id"] for option in facet.get("values", [])
-                          if option.get("id") and option.get("descriptor") == country_name]
+                country_names = {country_name.casefold()}
+                if country_code == "NL":
+                    country_names.update({"the netherlands", "nederland"})
+                values = [option["id"] for option in facet.get("values", []) if option.get("id")
+                          and str(option.get("descriptor") or "").strip().casefold() in country_names]
                 if values:
                     facets = {"locationCountry": values}
                     break
             if facets:
                 continue  # Reload page zero with the tenant's country filter.
         batch = parse_workday_postings(tenant_url, payload, company, country_code)
-        if not batch:
-            break
-        results.extend(batch)
-        total = payload.get("total", payload.get("totalCount")) if isinstance(payload, dict) else None
+        for lead in batch:
+            status = classify_location_country(lead["location"], country_code)
+            if status == "MATCH":
+                results.append(lead)
+            has_unknown_location |= status == "UNKNOWN"
+        total = payload.get("total", payload.get("totalCount"))
         offset += 20
-        if isinstance(total, int) and offset >= total:
+        if len(payload["jobPostings"]) < 20 or (isinstance(total, int) and offset >= total):
             break
+        if len(results) >= maximum and not search_priority:
+            break
+    else:
+        if not results:
+            raise BrowserRequired("Workday pagination budget exhausted before country coverage could be established")
+    if not results and has_unknown_location:
+        raise BrowserRequired("Workday listing locations need review to establish country coverage")
+    if search_priority:
+        results.sort(key=lambda lead: search_priority.rank(lead["title"]), reverse=True)
     return results[:maximum]
 
 
@@ -525,8 +612,9 @@ def _name_only_target(company):
     raise BrowserRequired(f"Find the official recruiting site for {company}.")
 
 
-def international_emitters(country, country_meta, maximum, visa_rules, existing):
+def international_emitters(country, country_meta, maximum, visa_rules, existing, search_priority=None):
     from scrapers.international_portals import fetch_career_site
+    from scrapers.workable import fetch_workable_roles
 
     configured_boards = {ats_board(source["url"]) for source in existing}
     output = []
@@ -546,14 +634,20 @@ def international_emitters(country, country_meta, maximum, visa_rules, existing)
             provider, tenant = board
             source_type = "direct_ats"
             if provider == "workday":
-                fetch = partial(fetch_workday_roles, tenant, company, country, maximum)
+                fetch = partial(fetch_workday_roles, tenant, company, country, maximum, search_priority)
             elif provider == "smartrecruiters":
-                fetch = partial(fetch_smartrecruiters_roles, tenant, company, None, country, maximum, visa_rules)
+                fetch = partial(fetch_smartrecruiters_roles, tenant, company, None, country, maximum, visa_rules, search_priority)
             else:
-                fetch_board = {"greenhouse": fetch_greenhouse_roles, "lever": fetch_lever_roles, "ashby": fetch_ashby_roles}[provider]
+                fetch_board = {
+                    "greenhouse": fetch_greenhouse_roles, "lever": fetch_lever_roles,
+                    "ashby": fetch_ashby_roles, "workable": fetch_workable_roles,
+                }[provider]
                 fetch = partial(fetch_board, tenant, company, None)
+        elif url == BOOKING_CAREERS_URL and company == "Booking.com":
+            source_type = "direct_career_portal"
+            fetch = partial(fetch_booking_roles, country)
         elif url:
-            fetch = partial(fetch_career_site, target, country, maximum)
+            fetch = partial(fetch_career_site, target, country, maximum, search_priority=search_priority)
         else:
             fetch = partial(_name_only_target, company)
         output.append({"name": company, "url": url, "type": source_type, "fetch": fetch})
@@ -586,7 +680,7 @@ def run_discovery(
         print(f"\U0001f4dd Guidance: {guidance_prompt}")
     print("\u2550" * 70)
 
-    audit_path = role_audit_path(country_code, audit_id) if audit_rejections else None
+    audit_path = role_audit_path(country_code, audit_id) if audit_rejections and not dry_run else None
     if audit_path is not None:
         initialize_role_audit(audit_path)
         print(f"[ROLE_AUDIT] Recording every Stage 1 role decision: {audit_path}", flush=True)
@@ -594,6 +688,7 @@ def run_discovery(
     # Load shared configurations (candidate via AIHawk-style split loader;
     # work_preferences.json + secrets.local.json are optional overlays).
     candidate_profile = load_candidate_profile(PIPELINE_ROOT / "config")
+    search_priority = SearchPriority.from_profile(candidate_profile, level)
     search_policy = read_json(PIPELINE_ROOT / "config" / "search_policy.json")
     visa_rules = read_json(PIPELINE_ROOT / "config" / "visa_rules.json")
 
@@ -644,7 +739,7 @@ def run_discovery(
             "name": f"{_co} (SmartRecruiters)",
             "url": f"https://jobs.smartrecruiters.com/{_slug}",
             "type": "direct_ats",
-            "fetch": _mk(fetch_smartrecruiters_roles, _slug, _co, _legal, country_code, max_per_source, visa_rules),
+            "fetch": _mk(fetch_smartrecruiters_roles, _slug, _co, _legal, country_code, max_per_source, visa_rules, search_priority),
         })
     for _slug, (_co, _legal) in lever_boards.items():
         emitters.append({
@@ -658,7 +753,7 @@ def run_discovery(
             "name": f"Amazon Jobs {country_code}",
             "url": f"https://www.amazon.jobs/en/search?country={amazon_code}",
             "type": "direct_career_portal",
-            "fetch": _mk(fetch_amazon_roles, amazon_code, country_code, max_per_source),
+            "fetch": _mk(fetch_amazon_roles, amazon_code, country_code, max_per_source, search_priority),
         })
     # Proprietary company portals (no public ATS API). Description-less leads
     # become NEEDS_RESOLUTION for Stage-2; bot-screened portals record FAILED.
@@ -708,7 +803,7 @@ def run_discovery(
                                  "type": "funded_discovery", "fetch": _mk(fetch_workday_roles, _tenant_url, _co, country_code, max_per_source)})
 
     emitters.extend(international_emitters(country_code, {**country_meta, "amazon_code": amazon_code},
-                                          max_per_source, visa_rules, emitters))
+                                          max_per_source, visa_rules, emitters, search_priority))
     _collect_total = len(emitters)
     print(f"[PLAN] COLLECT total={_collect_total}", flush=True)
     print(f"[PROGRESS] COLLECT 0% (0/{_collect_total})", flush=True)
@@ -722,6 +817,7 @@ def run_discovery(
         country_code=country_code,
         visa_rules=visa_rules,
         max_per_source=max_per_source,
+        search_priority=search_priority,
         audit_path=audit_path,
         audit_run_id=audit_id,
     )
@@ -747,7 +843,11 @@ def run_discovery(
                 f"audit_write_failures={_entry.get('audit_failures', 0)}"
             )
         elif _entry["status"] == "BROWSER_REQUIRED":
-            print(f"[EMPLOYER_BROWSER_REQUIRED] {_entry['name']}", flush=True)
+            browser_company = _entry["name"]
+            if "[META_BROWSER_REQUIRED]" in _entry["notes"]:
+                print(_entry["notes"], flush=True)
+                browser_company = "Meta"
+            print(f"[EMPLOYER_BROWSER_REQUIRED] {browser_company}", flush=True)
         else:
             print(f"   \u26a0 {_entry['name']}: {_entry['notes']}")
     print("\u2550" * 70)
@@ -872,6 +972,7 @@ def run_discovery(
     print(f"   • Postings in batch: {len(shortlist_batch)}")
 
     if dry_run:
+        emit_discovery_preview(shortlist_batch)
         print("⚡ [DRY_RUN] Skipping file persistence.")
         return {
             "status": discovery_status,

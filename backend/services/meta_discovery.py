@@ -5,6 +5,8 @@ import json
 import re
 from urllib.parse import urlsplit
 
+from backend.services.discovery_process_ownership import DISCOVERY_CREATION_FLAGS
+
 
 _LONDON_JOBS = "https://www.metacareers.com/jobsearch/?q=London"
 _JOB_PATH = re.compile(r"/profile/job_details/(\d+)/?")
@@ -64,7 +66,7 @@ async def collect_meta_london(browser: tuple[str, list[str]], *, own_process, re
     node, args = browser
     process = await asyncio.create_subprocess_exec(
         node, *args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL, **DISCOVERY_CREATION_FLAGS,
     )
     request_id = 0
     page = None

@@ -3,99 +3,78 @@
 from __future__ import annotations
 
 import ctypes
-import logging
 import os
 from ctypes import wintypes
 from typing import Any
 
-logger = logging.getLogger(__name__)
+# CREATE_SUSPENDED is a Win32 flag that subprocess does not export.
+DISCOVERY_CREATION_FLAGS = {"creationflags": 0x00000004} if os.name == "nt" else {}
 _KILL_ON_JOB_CLOSE = 0x00002000
 _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
 _PROCESS_TERMINATE = 0x0001
 _PROCESS_SET_QUOTA = 0x0100
-_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-_PROCESS_SYNCHRONIZE = 0x00100000
-_TH32CS_SNAPPROCESS = 0x00000002
+_TH32CS_SNAPTHREAD = 0x00000004
+_THREAD_SUSPEND_RESUME = 0x0002
+_THREAD_QUERY_LIMITED_INFORMATION = 0x0800
 _INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+_DWORD_ERROR = 0xFFFFFFFF
 
 
-class _ProcessEntry32W(ctypes.Structure):
+class _ThreadEntry32(ctypes.Structure):
     _fields_ = [
         ("dwSize", wintypes.DWORD),
         ("cntUsage", wintypes.DWORD),
-        ("th32ProcessID", wintypes.DWORD),
-        ("th32DefaultHeapID", ctypes.c_size_t),
-        ("th32ModuleID", wintypes.DWORD),
-        ("cntThreads", wintypes.DWORD),
-        ("th32ParentProcessID", wintypes.DWORD),
-        ("pcPriClassBase", ctypes.c_long),
+        ("th32ThreadID", wintypes.DWORD),
+        ("th32OwnerProcessID", wintypes.DWORD),
+        ("tpBasePri", wintypes.LONG),
+        ("tpDeltaPri", wintypes.LONG),
         ("dwFlags", wintypes.DWORD),
-        ("szExeFile", wintypes.WCHAR * 260),
     ]
 
 
-def _assign_existing_descendants(job: int, root_pid: int, kernel32: Any) -> None:
-    """Catch children that started in the brief interval before job assignment."""
+def _resume_primary_thread(pid: int, kernel32: Any) -> None:
+    # Popen closes the primary thread handle, so reopen it by enumerating threads.
     kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
     kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
-    kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_ProcessEntry32W)]
-    kernel32.Process32FirstW.restype = wintypes.BOOL
-    kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_ProcessEntry32W)]
-    kernel32.Process32NextW.restype = wintypes.BOOL
-    kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
-    kernel32.GetExitCodeProcess.restype = wintypes.BOOL
-    kernel32.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
-    kernel32.IsProcessInJob.restype = wintypes.BOOL
+    kernel32.Thread32First.argtypes = [wintypes.HANDLE, ctypes.POINTER(_ThreadEntry32)]
+    kernel32.Thread32First.restype = wintypes.BOOL
+    kernel32.Thread32Next.argtypes = kernel32.Thread32First.argtypes
+    kernel32.Thread32Next.restype = wintypes.BOOL
+    kernel32.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenThread.restype = wintypes.HANDLE
+    kernel32.GetProcessIdOfThread.argtypes = [wintypes.HANDLE]
+    kernel32.GetProcessIdOfThread.restype = wintypes.DWORD
+    kernel32.ResumeThread.argtypes = [wintypes.HANDLE]
+    kernel32.ResumeThread.restype = wintypes.DWORD
 
-    snapshot = kernel32.CreateToolhelp32Snapshot(_TH32CS_SNAPPROCESS, 0)
-    if not snapshot or snapshot == _INVALID_HANDLE_VALUE:
-        raise OSError(ctypes.get_last_error(), "Could not enumerate discovery worker descendants")
+    snapshot = kernel32.CreateToolhelp32Snapshot(_TH32CS_SNAPTHREAD, 0)
+    if snapshot == _INVALID_HANDLE_VALUE:
+        raise ctypes.WinError(ctypes.get_last_error())
     try:
-        entry = _ProcessEntry32W()
+        entry = _ThreadEntry32()
         entry.dwSize = ctypes.sizeof(entry)
-        children: dict[int, list[int]] = {}
-        if kernel32.Process32FirstW(snapshot, ctypes.byref(entry)):
-            while True:
-                children.setdefault(int(entry.th32ParentProcessID), []).append(int(entry.th32ProcessID))
-                if not kernel32.Process32NextW(snapshot, ctypes.byref(entry)):
-                    break
-        pending = list(children.get(root_pid, []))
-        descendants: set[int] = set()
-        while pending:
-            pid = pending.pop()
-            if pid in descendants or pid == root_pid:
-                continue
-            descendants.add(pid)
-            pending.extend(children.get(pid, []))
+        found = kernel32.Thread32First(snapshot, ctypes.byref(entry))
+        while found and entry.th32OwnerProcessID != pid:
+            entry.dwSize = ctypes.sizeof(entry)
+            found = kernel32.Thread32Next(snapshot, ctypes.byref(entry))
+        if not found:
+            raise RuntimeError(f"Could not find the primary thread for discovery worker PID {pid}")
 
-        for pid in descendants:
-            child = kernel32.OpenProcess(
-                _PROCESS_TERMINATE | _PROCESS_SET_QUOTA | _PROCESS_QUERY_LIMITED_INFORMATION | _PROCESS_SYNCHRONIZE,
-                False,
-                pid,
-            )
-            if not child:
-                # A child may have exited after the process snapshot was taken.
-                error = ctypes.get_last_error()
-                if error in (87, 1168):  # invalid parameter / not found
-                    continue
-                raise OSError(error, f"Could not open discovery descendant PID {pid}")
-            try:
-                exit_code = wintypes.DWORD()
-                if kernel32.GetExitCodeProcess(child, ctypes.byref(exit_code)) and exit_code.value != 259:
-                    continue
-                if not kernel32.AssignProcessToJobObject(job, child):
-                    error = ctypes.get_last_error()
-                    # Children started after the parent was assigned can already belong to this job.
-                    assigned = wintypes.BOOL()
-                    if kernel32.IsProcessInJob(child, job, ctypes.byref(assigned)) and assigned.value:
-                        continue
-                    # A process can exit between GetExitCodeProcess and assignment.
-                    if kernel32.GetExitCodeProcess(child, ctypes.byref(exit_code)) and exit_code.value != 259:
-                        continue
-                    raise OSError(error, f"Could not assign discovery descendant PID {pid}")
-            finally:
-                kernel32.CloseHandle(child)
+        thread = kernel32.OpenThread(
+            _THREAD_SUSPEND_RESUME | _THREAD_QUERY_LIMITED_INFORMATION, False, entry.th32ThreadID,
+        )
+        if not thread:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            if kernel32.GetProcessIdOfThread(thread) != pid:
+                raise RuntimeError(f"Discovery worker PID {pid} lost its primary thread")
+            suspend_count = kernel32.ResumeThread(thread)
+            if suspend_count == _DWORD_ERROR:
+                raise ctypes.WinError(ctypes.get_last_error())
+            if suspend_count != 1:
+                raise RuntimeError(f"Unexpected suspend count for discovery worker PID {pid}: {suspend_count}")
+        finally:
+            kernel32.CloseHandle(thread)
     finally:
         kernel32.CloseHandle(snapshot)
 
@@ -133,7 +112,7 @@ class _ExtendedLimitInformation(ctypes.Structure):
 
 
 def attach_process_tree(process: Any) -> int | None:
-    """Attach a started child to an auto-terminating Windows Job Object."""
+    """Assign a suspended worker to a kill-on-close job before it can spawn."""
     if os.name != "nt":
         return None
 
@@ -167,7 +146,7 @@ def attach_process_tree(process: Any) -> int | None:
     try:
         if not kernel32.AssignProcessToJobObject(job, child):
             raise OSError(ctypes.get_last_error(), f"Could not assign discovery worker PID {process.pid}")
-        _assign_existing_descendants(int(job), int(process.pid), kernel32)
+        _resume_primary_thread(process.pid, kernel32)
     except Exception:
         kernel32.CloseHandle(job)
         raise

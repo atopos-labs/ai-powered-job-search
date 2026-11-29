@@ -4,11 +4,12 @@ import copy
 import json
 import random
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 
 from backend.repositories.job_repository import RepositoryStateError
 from pipeline.scripts.opencode_cli import result_text as opencode_result_text
 from pipeline.schemas.employer_targets import employer_targets
+from pipeline.schemas.identity import canonicalize_url, normalize_entity_name
 
 
 MAX_AGENT_OUTPUT_BYTES = 2_000_000
@@ -20,13 +21,17 @@ def requires_analysis_review(record):
     return "POSTING_ANALYSIS_UNVERIFIED" in (record.get("hard_disqualifiers") or [])
 
 
-def browser_prompt(country, level, guidance, *, engine, pending_employers=(), run_id=None):
+def browser_prompt(country, level, guidance, *, engine, pending_employers=(), run_id=None, role_titles=(), avoid_relocation_office=False):
     mission = (
         "Remote software roles compatible with the configured residence and authorization. "
         "Record exact location, engagement, compensation and eligibility evidence; do not assume candidate facts."
         if country == "REMOTE" else
         f"Software roles explicitly located in {country}, with exact posting location and authorization evidence."
     )
+    if role_titles:
+        mission += " Prioritize these target roles: " + ", ".join(role_titles) + "."
+    if avoid_relocation_office:
+        mission += " Prefer postings compatible with cross-border remote work. Capture any explicit office, residency or relocation requirement."
     start = "https://app.usebraintrust.com/jobs/" if country == "REMOTE" else f"https://relocate.me/search?query=software&countries[]={country}"
     targets = list(employer_targets(country))
     if targets:
@@ -163,9 +168,12 @@ def evaluate_browser_leads(raw, *, root, country, level, guidance, api, audit_pa
         )
         records = result["evaluated"]
         verified = {api.canonicalize_url(url) for url in browser_verified_urls}
+        verified_records = [record for record in records if record.get("exact_apply_url") in verified]
+        for record in verified_records:
+            record["audit"] = {"checked_at": api.iso_now(), "source": "Meta Careers (Chrome DevTools)",
+                               "final_url": record["exact_apply_url"], "result": "OPEN", "exact_link_checked": True}
         if verified and report_verified_levels:
-            report_verified_levels(Counter(record.get("level") or "UNKNOWN" for record in records
-                                           if record.get("exact_apply_url") in verified))
+            report_verified_levels(Counter(record.get("level") or "UNKNOWN" for record in verified_records))
         checkable = [record for record in records
                      if (record.get("application_eligible") is True or requires_analysis_review(record))
                      and record.get("exact_apply_url") not in verified]
@@ -180,12 +188,57 @@ def read_batch(path, api):
     return records
 
 
-def finalize_records(records, *, root, path, country, date, api, dry_run=False, persist=True, warnings=None):
-    unique = {}
+def _exact_url_aliases(observations):
+    """Match different record keys only when their exact URL evidence agrees."""
+    by_url = defaultdict(dict)
+    for key, records in observations.items():
+        for record in records:
+            if url := record.get("exact_apply_url"):
+                by_url[canonicalize_url(url)][key] = None
+
+    groups = set()
+    for group in by_url.values():
+        if len(group) < 2:
+            continue
+        records = [record for key in group for record in observations[key]]
+        if any(record.get("link_quality") != "EXACT_REQUISITION" for record in records):
+            continue
+        employers = {
+            record.get("canonical_employer_key") or normalize_entity_name(
+                record.get("legal_employer_name") or record.get("company"),
+            )
+            for record in records
+        }
+        requisitions = {
+            str(record["requisition_id"]).strip() for record in records if record.get("requisition_id")
+        } - {""}
+        if len(employers) == 1 and employers.isdisjoint({"", "unknown"}) and len(requisitions) <= 1:
+            groups.add(tuple(group))
+
+    # A record claiming multiple, competing URL matches supplies no safe alias.
+    occurrences = Counter(key for group in groups for key in group)
+    return {
+        alias: group[0]
+        for group in groups if all(occurrences[key] == 1 for key in group)
+        for alias in group[1:]
+    }
+
+
+def _merge_discovery_observations(records):
+    keyed_records = []
+    observations = defaultdict(list)
     for record in records:
         key = record.get("canonical_key") or record.get("job_id")
         if not key:
             raise RepositoryStateError("discovery record identity")
+        keyed_records.append((key, record))
+        observations[key].append(record)
+
+    aliases = _exact_url_aliases(observations)
+    stable_keys = set(aliases.values())
+    unique = {}
+    for observation_key, record in keyed_records:
+        key = aliases.get(observation_key, observation_key)
         if key in unique:
             prior = unique[key]
             history = [*(prior.get("decision_history") or []), *(record.get("decision_history") or [])]
@@ -196,17 +249,26 @@ def finalize_records(records, *, root, path, country, date, api, dry_run=False, 
             ):
                 record = prior
             record = {**record, "decision_history": history}
+        if key in stable_keys:
+            # Stage 1 can already have persisted this ID and its registry history.
+            first = observations[key][0]
+            record = {**record, "canonical_key": first.get("canonical_key") or key,
+                      "job_id": first.get("job_id") or record.get("job_id")}
         unique[key] = record
+    return unique.values()
+
+
+def finalize_records(records, *, root, path, country, date, api, dry_run=False, persist=True, warnings=None):
     def rank(record):
         comp = record.get("compensation_details") or {}
         return (bool(comp.get("is_very_high_pay")), comp.get("annualized_usd_minimum") or (comp.get("annualized_2080h") or {}).get("min_amount") or 0, (record.get("fit") or {}).get("score") or 0)
-    ranked = sorted(unique.values(), key=rank, reverse=True)
+    ranked = sorted(_merge_discovery_observations(records), key=rank, reverse=True)
     eligible = [r for r in ranked if r.get("application_eligible") is True]
     if dry_run:
         return ranked, 0
     if not persist:
         return ranked, len(eligible)
-    batch_records = [r for r in ranked if r.get("application_eligible") is True or requires_analysis_review(r)] if eligible else ranked
+    batch_records = [r for r in ranked if r.get("application_eligible") is True or requires_analysis_review(r)]
     registry_path = root / "jobs/registry/jobs.json"
     def commit(state):
         registry = state[registry_path]
@@ -225,9 +287,9 @@ def finalize_records(records, *, root, path, country, date, api, dry_run=False, 
         reports.mkdir(parents=True, exist_ok=True)
         if country == "REMOTE":
             from generate_remote_report import format_markdown_report
-            report = format_markdown_report(ranked, date)
+            report = format_markdown_report(batch_records, date)
         else:
-            report = api.markdown_report(records=ranked, manifest={"retained_count": len(ranked), "completed": True}, country_code=country)
+            report = api.markdown_report(records=batch_records, manifest={"retained_count": len(batch_records), "completed": True}, country_code=country)
         (reports / f"{date}_jobs.md").write_text(report, encoding="utf-8")
         batch_key = path.stem.removeprefix(f"{country.lower()}_jobs_")
         (reports / f"{batch_key}_jobs.md").write_text(report, encoding="utf-8")

@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import contextvars
 import inspect
+import json
+import os
 import re
 import sys
 from enum import Enum
@@ -24,6 +26,26 @@ class Seniority(str, Enum):
 
 
 _parser = contextvars.ContextVar("cli_parser")
+
+
+def emit_discovery_preview(records):
+    """Send the coordinator just the fields needed to merge and count a dry run."""
+    if os.environ.get("JOB_SEARCH_PREVIEW_COUNTS") != "1":
+        return
+    from pipeline.schemas.record_ops import is_source_observed_audit
+
+    for record in records:
+        preview = {key: record.get(key) for key in (
+            "canonical_key", "job_id", "exact_apply_url", "link_quality", "canonical_employer_key",
+            "legal_employer_name", "company", "requisition_id", "application_eligible", "posting_status",
+            "hard_disqualifiers",
+        )}
+        audit = record.get("audit") or {}
+        preview["audit"] = {key: audit.get(key) for key in ("checked_at", "result")}
+        preview["audit"]["exact_link_checked"] = (audit.get("exact_link_checked") is not False
+                                                  and not is_source_observed_audit(record)
+                                                  and not audit.get("last_attempt"))
+        print("[DISCOVERY_PREVIEW] " + json.dumps(preview), flush=True)
 
 
 def cli_error(message: str):

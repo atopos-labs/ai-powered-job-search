@@ -53,6 +53,73 @@ class JobPipelineTests(unittest.TestCase):
         self.assertEqual("NOT_PROVIDED", record["sponsorship"]["relocation_assistance"]["status"])
         self.assertTrue(record["application_eligible"])
 
+    def test_explicit_cross_border_work_mode_conflicts_are_evidenced(self) -> None:
+        profile = engineering_candidate()
+        profile["candidate"]["identity"]["current_country"] = "India"
+        profile["candidate"]["work_modes"] = {"reject_hybrid_or_in_person_relocation_roles": True}
+        cases = [
+            ("You will report to an Engineering Manager II and work onsite at the Singapore office.", True),
+            ("You’ll work onsite in Singapore.", True),
+            ("We support a hybrid model – with 3 days in the office per week.", True),
+            ("About the team " * 65 + "Hybrid work arrangement , with three days per week in the office", True),
+            ("We work from our office in Amsterdam – for a Tech Lead, being present makes a difference.", True),
+            ("Work type: Hybrid. Relocation provided.", True),
+            ("Work type: Hybrid. You can work fully remotely.", False),
+            ("Work type: Hybrid or remote.", False),
+            ("This role is hybrid, but you are not required to relocate.", True),
+            ("You will work onsite if you choose.", False),
+            ("Three days in the office are optional.", False),
+            ("You are not required to work onsite.", False),
+            ("There is no mandatory office attendance.", False),
+            ("You will support customers who work onsite. We have a hybrid-work employee group.", False),
+            ("Our hybrid culture gives teams flexibility.", False),
+            ("You will work with distributed systems.", False),
+        ]
+        for description, should_reject in cases:
+            with self.subTest(description=description):
+                eligibility = evaluate_eligibility("Senior Backend Engineer", description, "SG", self.visa_rules, True, profile=profile)
+                evidence = [item for item in eligibility["evidence"] if item["code"] == "RELOCATION_WORK_MODE_CONFLICT"]
+                self.assertEqual(should_reject, bool(evidence))
+                if should_reject:
+                    self.assertEqual("FAIL", eligibility["overall"])
+                    self.assertIn(evidence[0]["excerpt"], description)
+
+    def test_work_mode_conflict_does_not_affect_local_or_opted_in_candidates(self) -> None:
+        profile = engineering_candidate()
+        profile["candidate"]["identity"]["current_country"] = "United Kingdom"
+        profile["candidate"]["work_modes"] = {"reject_hybrid_or_in_person_relocation_roles": True}
+        for country in ("UK", "REMOTE"):
+            with self.subTest(country=country):
+                result = evaluate_eligibility("Senior Backend Engineer", "This role is hybrid.", country, self.visa_rules, True, profile=profile)
+                self.assertNotIn("RELOCATION_WORK_MODE_CONFLICT", result["reasons"])
+        profile["candidate"]["identity"]["current_country"] = "India"
+        profile["candidate"]["work_modes"]["reject_hybrid_or_in_person_relocation_roles"] = False
+        result = evaluate_eligibility("Senior Backend Engineer", "This role is hybrid.", "UK", self.visa_rules, True, profile=profile)
+        self.assertNotIn("RELOCATION_WORK_MODE_CONFLICT", result["reasons"])
+
+    def test_work_mode_conflict_disqualifies_otherwise_eligible_record(self) -> None:
+        profile = engineering_candidate()
+        profile["candidate"]["identity"]["current_country"] = "India"
+        profile["candidate"]["work_modes"] = {"reject_hybrid_or_in_person_relocation_roles": True}
+        record = make_record(
+            company="Example", legal_employer_name="Example Limited", requisition_id="REQ-WORK-MODE",
+            title="Senior Backend Engineer", country_code="UK", location="London",
+            apply_url="https://example.test/jobs/REQ-WORK-MODE", source_name="test",
+            description="Visa sponsorship is available. This role is hybrid. Java, Kafka, AWS, distributed systems and high availability.",
+            profile=profile, policy=self.policy, visa_rules=self.visa_rules, is_sponsor_capable=True,
+            sponsor_source="https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers",
+        )
+        self.assertEqual("ROLE_CONFIRMED", record["sponsorship"]["status"])
+        self.assertIn("RELOCATION_WORK_MODE_CONFLICT", record["hard_disqualifiers"])
+        self.assertFalse(record["application_eligible"])
+        title = record["title"]
+        url = record["exact_apply_url"]
+        with patch.object(audit_job_urls, "fetch_details", return_value=(title, record["description_text"], url, None)):
+            audited, status = audit_job_urls.audit_record(record, profile, self.policy, self.visa_rules, set(), None)
+        self.assertEqual("RESTRICTED", status)
+        self.assertIn("RELOCATION_WORK_MODE_CONFLICT", audited["hard_disqualifiers"])
+        self.assertFalse(audited["application_eligible"])
+
     def test_recruiter_title_can_never_be_eligible(self) -> None:
         record = make_record(
             company="Example", legal_employer_name="Example Limited", requisition_id="REQ-2",

@@ -18,7 +18,7 @@
     "AT": [
       {
         "company": "Agentur LOOP",
-        "careers_url": "https://www.agentur-loop.com/careers"
+        "careers_url": "https://apply.workable.com/followloop"
       }
     ],
     "AU": [
@@ -28,11 +28,11 @@
       },
       {
         "company": "Aiven",
-        "careers_url": "https://aiven.io/careers"
+        "careers_url": "https://aiven.io/careers/job"
       },
       {
         "company": "Atlassian",
-        "careers_url": "https://www.atlassian.com/company/careers/sydney"
+        "careers_url": "https://www.atlassian.com/company/careers/all-jobs"
       },
       {
         "company": "BigCommerce",
@@ -44,7 +44,7 @@
       },
       {
         "company": "Canva",
-        "careers_url": "https://www.lifeatcanva.com/jobs"
+        "careers_url": "https://careers.smartrecruiters.com/Canva"
       },
       {
         "company": "Clipchamp",
@@ -56,7 +56,7 @@
       },
       {
         "company": "Deputy",
-        "careers_url": "https://www.deputy.com/au/careers"
+        "careers_url": "https://jobs.lever.co/deputy"
       },
       {
         "company": "Domain Group",
@@ -68,7 +68,7 @@
       },
       {
         "company": "Easygo",
-        "careers_url": "https://easygo.io/pages/careers/"
+        "careers_url": "https://job-boards.greenhouse.io/easygo"
       },
       {
         "company": "ELMO Software",
@@ -282,7 +282,7 @@
       },
       {
         "company": "Shopify",
-        "careers_url": "https://www.shopify.com/careers"
+        "careers_url": "https://www.shopify.com/careers/jobs"
       },
       {
         "company": "Square",
@@ -342,7 +342,7 @@
       },
       {
         "company": "Contentful",
-        "careers_url": "https://www.contentful.com/careers/"
+        "careers_url": "https://job-boards.greenhouse.io/contentful"
       },
       {
         "company": "Delivery Hero",
@@ -358,7 +358,7 @@
       },
       {
         "company": "flaconi",
-        "careers_url": "https://jobs.lever.co/flaconi"
+        "careers_url": "https://www.flaconi.de/karriere/en/jobs/"
       },
       {
         "company": "Forto",
@@ -410,7 +410,7 @@
       },
       {
         "company": "Mister Spex",
-        "careers_url": "https://misterspex.wd3.myworkdayjobs.com/en-US/Mister_Spex_Careers?Job_category=31bfb9a13498013119bffe0e5501e02f"
+        "careers_url": "https://misterspex.wd103.myworkdayjobs.com/de-DE/Mister_Spex_Careers/page/bc9a4b8ad7bd1001285822f8446d0001"
       },
       {
         "company": "N26",
@@ -512,7 +512,7 @@
       },
       {
         "company": "Wise",
-        "careers_url": "https://www.wise.jobs/"
+        "careers_url": "https://careers.smartrecruiters.com/Wise"
       }
     ],
     "ES": [
@@ -534,7 +534,7 @@
       },
       {
         "company": "Stripe",
-        "careers_url": "https://stripe.com/jobs/search?office_locations=Europe--Barcelona"
+        "careers_url": "https://job-boards.greenhouse.io/stripe"
       },
       {
         "company": "Taxfix",
@@ -548,7 +548,7 @@
       },
       {
         "company": "Datadog",
-        "careers_url": "https://www.datadoghq.com/careers/"
+        "careers_url": "https://job-boards.greenhouse.io/datadog"
       },
       {
         "company": "Deezer",
@@ -560,7 +560,7 @@
       },
       {
         "company": "Mistral AI",
-        "careers_url": "https://mistral.ai/careers/"
+        "careers_url": "https://jobs.ashbyhq.com/mistral.ai"
       }
     ],
     "IE": [
@@ -570,7 +570,7 @@
       },
       {
         "company": "Contentful",
-        "careers_url": "https://www.contentful.com/careers/"
+        "careers_url": "https://job-boards.greenhouse.io/contentful"
       },
       {
         "company": "CrowdStrike",
@@ -578,7 +578,7 @@
       },
       {
         "company": "Datadog",
-        "careers_url": "https://www.datadoghq.com/careers/"
+        "careers_url": "https://job-boards.greenhouse.io/datadog"
       },
       {
         "company": "Etsy",
@@ -602,11 +602,11 @@
       },
       {
         "company": "Squarespace",
-        "careers_url": "https://www.squarespace.com/about/careers?location=dublin#open-positions"
+        "careers_url": "https://job-boards.greenhouse.io/squarespace"
       },
       {
         "company": "Stripe",
-        "careers_url": "https://stripe.com/jobs/search?office_locations=Europe--Dublin"
+        "careers_url": "https://job-boards.greenhouse.io/stripe"
       },
       {
         "company": "Udemy",
@@ -628,7 +628,7 @@
       },
       {
         "company": "Bending Spoons",
-        "careers_url": "https://www.bendingspoons.com/careers"
+        "careers_url": "https://jobs.bendingspoons.com/?officeLocation=Milan+%28Italy%29"
       }
     ],
     "JP": [
@@ -642,11 +642,11 @@
       },
       {
         "company": "Mercari",
-        "careers_url": "https://careers.mercari.com/"
+        "careers_url": "https://apply.workable.com/mercari"
       },
       {
         "company": "Woven by Toyota",
-        "careers_url": "https://woven.toyota/en/careers/"
+        "careers_url": "https://jobs.lever.co/woven-by-toyota"
       }
     ],
     "LU": [
@@ -668,11 +668,11 @@
       },
       {
         "company": "Booking.com",
-        "careers_url": "https://careers.booking.com/"
+        "careers_url": "https://jobs.booking.com/booking/jobs"
       },
       {
         "company": "Databricks",
-        "careers_url": "https://databricks.com/company/careers/open-positions"
+        "careers_url": "https://job-boards.greenhouse.io/databricks"
       },
       {
         "company": "Evalan",
@@ -700,7 +700,7 @@
       },
       {
         "company": "Optiver",
-        "careers_url": "https://www.optiver.com/working-at-optiver/"
+        "careers_url": "https://www.optiver.com/join-us/jobs/?department=technology&level=experienced&location=amsterdam"
       },
       {
         "company": "Picnic Technologies",
@@ -748,7 +748,7 @@
       },
       {
         "company": "Spotify",
-        "careers_url": "https://www.spotifyjobs.com/"
+        "careers_url": "https://jobs.lever.co/spotify"
       }
     ],
     "SG": [
@@ -770,7 +770,7 @@
       },
       {
         "company": "Grab",
-        "careers_url": "https://grab.careers/jobs/?location%5B%5D=SG"
+        "careers_url": "https://careers.smartrecruiters.com/grab"
       },
       {
         "company": "Ninja Van",
@@ -788,7 +788,7 @@
     "TH": [
       {
         "company": "Agoda",
-        "careers_url": "https://careersatagoda.com/"
+        "careers_url": "https://job-boards.greenhouse.io/agoda"
       }
     ],
     "UK": [
@@ -814,7 +814,7 @@
       },
       {
         "company": "Booking.com",
-        "careers_url": "https://careers.booking.com/"
+        "careers_url": "https://jobs.booking.com/booking/jobs"
       },
       {
         "company": "Bulb",
@@ -862,7 +862,7 @@
       },
       {
         "company": "GoCardless",
-        "careers_url": "https://gocardless.com/about/careers/"
+        "careers_url": "https://job-boards.greenhouse.io/gocardless"
       },
       {
         "company": "Google",
@@ -894,7 +894,7 @@
       },
       {
         "company": "Mistral AI",
-        "careers_url": "https://mistral.ai/careers/"
+        "careers_url": "https://jobs.ashbyhq.com/mistral.ai"
       },
       {
         "company": "Mobiquity",
@@ -938,7 +938,7 @@
       },
       {
         "company": "Stripe",
-        "careers_url": "https://stripe.com/jobs/search"
+        "careers_url": "https://job-boards.greenhouse.io/stripe"
       },
       {
         "company": "SumUp",
@@ -958,7 +958,7 @@
       },
       {
         "company": "Wise",
-        "careers_url": "https://www.wise.jobs/"
+        "careers_url": "https://wise.jobs/jobs?options=487%2C343&page=1"
       },
       {
         "company": "Yelp",

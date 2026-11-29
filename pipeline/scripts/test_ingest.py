@@ -412,8 +412,10 @@ class IngestTests(unittest.TestCase):
     def test_meta_redirect_reports_browser_required_without_claiming_a_block(self) -> None:
         with mock.patch("scrapers.company_portals.fetch_url", return_value=(b"<title>Meta Careers</title>",
                           "https://www.metacareers.com/jobsearch/?q=software+engineer", None)):
-            with self.assertRaisesRegex(RuntimeError, "META_BROWSER_REQUIRED"):
-                fetch_meta_roles()
+            from ingest import collect_isolated
+            output = collect_isolated([{"name": "Meta", "fetch": fetch_meta_roles}])
+            self.assertEqual("BROWSER_REQUIRED", output["coverage"][0]["status"])
+            self.assertIn("META_BROWSER_REQUIRED", output["coverage"][0]["notes"])
 
 
 if __name__ == "__main__":

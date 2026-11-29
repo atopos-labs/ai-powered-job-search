@@ -3,6 +3,22 @@
 from typing import Any, Iterable
 
 
+def is_source_observed_audit(record: dict[str, Any]) -> bool:
+    """Identify source observations written in the legacy relocation record shape."""
+    audit = record.get("audit")
+    if not isinstance(audit, dict) or audit.get("result") != "OPEN":
+        return False
+    exact_check = audit.get("exact_link_checked")
+    if isinstance(exact_check, bool):
+        return not exact_check
+    source = record.get("source")
+    return bool(
+        isinstance(source, dict) and "detail" not in audit and audit.get("source")
+        and audit["source"] == source.get("name") and audit.get("checked_at")
+        and audit["checked_at"] == source.get("checked_at")
+    )
+
+
 def _dedupe_evidence(items: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     unique: dict[str, dict[str, Any]] = {}
     for item in items:
@@ -15,6 +31,14 @@ def merge_record(registry: dict[str, Any], record: dict[str, Any], *, updated_at
     key = record["canonical_key"]
     previous = registry["records"].get(key)
     if previous:
+        prior_audit = previous.get("audit")
+        if (isinstance(prior_audit, dict) and prior_audit.get("checked_at")
+                and prior_audit.get("result") == "OPEN" and not is_source_observed_audit(previous)
+                and is_source_observed_audit(record) and previous.get("exact_apply_url") == record.get("exact_apply_url")):
+            latest_attempt = record["audit"].get("last_attempt")
+            record["audit"] = dict(prior_audit)
+            if latest_attempt:
+                record["audit"]["last_attempt"] = latest_attempt
         old_evidence = previous.get("sponsorship", {}).get("evidence", [])
         record["sponsorship"]["evidence"] = _dedupe_evidence([*old_evidence, *record["sponsorship"]["evidence"]])
         old_history = previous.get("decision_history", [])

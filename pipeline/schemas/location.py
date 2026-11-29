@@ -64,8 +64,14 @@ _LOCATION_REGION_ALIASES = {
     "CA": ("newfoundland and labrador", "newfoundland & labrador", "ca-nl", "st john's nl", "st johns nl",
            "new brunswick", "nova scotia", "prince edward island", "british columbia", "nouveau-brunswick",
            "nouvelle-écosse", "île-du-prince-édouard", "colombie-britannique", "ca-nb", "ca-ns", "ca-pe", "ca-bc",
+           "ontario", "alberta", "manitoba", "saskatchewan", "nunavut", "northwest territories", "yukon",
            "québec", "ca-qc", "charlottetown pe", "summerside pe", "corner brook nl", "gander nl",
            "mount pearl nl", "happy valley goose bay nl", "labrador city nl"),
+}
+_QUALIFIED_REGION_CODES = {
+    "CA": frozenset("AB BC MB NB NL NS NT NU ON PE PEI QC SK YT".split()),
+    "US": frozenset("AK AL AR AZ CA CO CT DC FL GA HI IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WI WV WY".split()),
+    "AU": frozenset("ACT NSW QLD SA TAS VIC".split()),
 }
 _LOCATION_CITY_ALIASES = {
     "UK": ("london", "manchester", "birmingham", "cambridge", "bristol", "leeds", "edinburgh", "glasgow", "cardiff", "oxford", "belfast", "newcastle", "liverpool", "nottingham", "sheffield", "brighton", "reading", "swansea", "coventry", "exeter"),
@@ -123,6 +129,12 @@ def classify_location_country(location: Any, country_code: str, visa_rules: Opti
     text = _location_value_text(location)
     if not text:
         return "UNKNOWN"
+    locations = re.split(r"\s*;\s*", text)
+    if len(locations) > 1:
+        statuses = {classify_location_country(item, country_code, visa_rules) for item in locations}
+        if "MATCH" in statuses:
+            return "MATCH"
+        return "UNKNOWN" if "UNKNOWN" in statuses else "NO_MATCH"
     location_key = _location_key(text)
     target = (country_code or "").upper()
 
@@ -148,9 +160,6 @@ def classify_location_country(location: Any, country_code: str, visa_rules: Opti
     if explicit_countries:
         return "NO_MATCH"
 
-    # Distinguish Sydney, NS from Sydney, Australia. NL and PE also name countries.
-    if re.search(r",\s*(?:NS|NB|PEI|BC|QC)(?:\s*[,);]|\s*$)", text, re.I):
-        return "MATCH" if target == "CA" else "NO_MATCH"
     region_countries = {
         code for code, regions in _LOCATION_REGION_ALIASES.items()
         if any(_contains_location_alias(location_key, region)
@@ -158,6 +167,18 @@ def classify_location_country(location: Any, country_code: str, visa_rules: Opti
                if region != "wales" or not _contains_location_alias(location_key, "new south wales"))
     }
     if region_countries:
+        return "MATCH" if target in region_countries else "NO_MATCH"
+    # Require a separate uppercase qualifier following a city or locality.
+    # Standalone codes such as ON and words like "or" carry no location evidence.
+    qualifiers = set(re.findall(r"[,(]\s*([A-Z]{2,3})(?=\s*(?:[,)]|$))", text))
+    city_with_country_code = {
+        code for code in qualifiers
+        if any(_contains_location_alias(location_key, city) for city in _LOCATION_CITY_ALIASES.get(code, ()))
+    }
+    if city_with_country_code:
+        return "MATCH" if target in city_with_country_code else "NO_MATCH"
+    region_countries = {code for code, regions in _QUALIFIED_REGION_CODES.items() if regions.intersection(qualifiers)}
+    if len(region_countries) == 1:
         return "MATCH" if target in region_countries else "NO_MATCH"
     if any(_contains_location_alias(location_key, _location_key(city)) for city in _LOCATION_CITY_ALIASES.get(target, ())):
         return "MATCH"

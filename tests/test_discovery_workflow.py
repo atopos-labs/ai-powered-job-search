@@ -73,6 +73,8 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
         async def spawn(*args, **options):
             commands.append((args, options))
             if len(commands) == 1:
+                current, = main.RUNS.values()
+                assert current["stage_outcomes"]["stage2"]["status"] == ("SKIPPED" if engine == "direct" else "PENDING")
                 main.write_json(target, [record])
                 main.write_json(manifest, {"reject_histogram": {"missing evidence": 2}})
                 main.write_json(root / "jobs/registry/jobs.json", {"version": "2.0.0", "records": {record["canonical_key"]: copy.deepcopy(record)}})
@@ -85,6 +87,7 @@ def test_production_coordinator_preserves_batches_and_history(tmp_path, engine, 
                     lines.append("Meta Careers redirected to its browser-rendered job search [META_BROWSER_REQUIRED]")
                 return Process(lines)
             current, = main.RUNS.values()
+            assert current["stage_outcomes"]["stage2"]["status"] == "RUNNING"
             during_browser = {stage["key"]: stage for stage in current["progress_snapshot"]["stages"]}
             assert during_browser["agent"]["status"] == "running"
             assert during_browser["finalize"]["status"] == "pending"
@@ -220,8 +223,10 @@ def test_posting_analysis_is_independent_and_persists_degradation(tmp_path, brow
         eligible["application_eligible"] = True
         review = copy.deepcopy(eligible)
         review.update(job_id="review-posting", canonical_key="review-posting", application_eligible=False,
+                      exact_apply_url="https://example.com/careers/review-posting", requisition_id="review-posting",
                       hard_disqualifiers=["POSTING_ANALYSIS_UNVERIFIED"])
-        browser_review = {**review, "job_id": "browser-review", "canonical_key": "browser-review"}
+        browser_review = {**review, "job_id": "browser-review", "canonical_key": "browser-review",
+                          "exact_apply_url": "https://example.com/careers/browser-review", "requisition_id": "browser-review"}
         state = DiscoveryRunStateStore(root)
         launches = []
 
@@ -352,7 +357,11 @@ def test_dry_run_never_uses_or_rewrites_previous_results(tmp_path):
             patch.object(main, "PIPELINE_ROOT", root), patch.object(main, "configuration_service", configuration),
             patch.object(main, "RUNS", {}), patch.object(main, "RUN_TASKS", {}),
             patch.object(main, "DISCOVERY_RUN_STATE", DiscoveryRunStateStore(root)),
-            patch.object(main.asyncio, "create_subprocess_exec", return_value=Process()) as subprocess,
+            patch.object(main.asyncio, "create_subprocess_exec", return_value=Process([
+                '[DISCOVERY_PREVIEW] {"canonical_key":"a","application_eligible":true}',
+                '[DISCOVERY_PREVIEW] {"canonical_key":"a","application_eligible":true}',
+                '[DISCOVERY_PREVIEW] {"canonical_key":"b","hard_disqualifiers":["POSTING_ANALYSIS_UNVERIFIED"]}',
+            ])) as subprocess,
             patch.object(main, "_own_discovery_process"), patch.object(main, "_close_discovery_process_jobs"),
         ):
             response = await main.run_skill(RunSkillRequest(engine="direct", dry_run=True, level="ALL"))
@@ -363,6 +372,9 @@ def test_dry_run_never_uses_or_rewrites_previous_results(tmp_path):
             assert subprocess.call_args.kwargs["env"]["JOB_SEARCH_ANALYSIS_MODEL"] == "jev-test-override"
             assert run["status"] == "COMPLETED"
             assert run["saved_jobs"] == 0
+            assert run["run_metrics"]["preview"] == {"eligible": 1, "needs_review": 1}
+            assert run["run_metrics"]["unique_count"] == 2
+            assert not any("[DISCOVERY_PREVIEW]" in str(event) for event in run["lines"])
             assert run["batch_key"] is None
             assert stale.read_bytes() == before
             assert list((root / "jobs").glob("*.json")) == [stale]
@@ -501,6 +513,8 @@ def test_browser_senior_filter_reports_verified_levels_before_excluding_other_ba
         )
 
     assert shortlisted == [senior, unknown]
+    assert senior["audit"]["result"] == "OPEN"
+    assert senior["audit"]["final_url"] == senior["exact_apply_url"]
     report.assert_called_once_with({"SENIOR": 1, "STAFF": 1})
     liveness.assert_called_once_with([unknown], limit=1)
 
@@ -635,3 +649,15 @@ def test_repost_provider_only_runs_on_explicit_request(requested, demo, effectiv
     else:
         load.assert_not_called()
         assert not dedupe.call_args.kwargs
+
+
+def test_browser_batch_excludes_definitive_rejections_even_if_no_role_is_eligible(tmp_path):
+    record = copy.deepcopy(CONTRACTS["relocation_uk"])
+    record["application_eligible"] = False
+    record["hard_disqualifiers"] = ["EXPLICIT_NO_SPONSORSHIP"]
+    target = tmp_path / "jobs/uk_jobs_2026-10-13_run1.json"
+    ranked, eligible = results.finalize_records([record], root=tmp_path, path=target,
+                                               country="UK", date="2026-10-13", api=main.pipeline_api)
+    assert len(ranked) == 1 and eligible == 0
+    assert main.read_json(target) == []
+    assert record["canonical_key"] in main.read_json(tmp_path / "jobs/registry/jobs.json")["records"]

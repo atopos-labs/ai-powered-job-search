@@ -16,7 +16,7 @@ SPONSORSHIP_DENIAL_PATTERNS = tuple(re.compile(pattern, re.IGNORECASE) for patte
     r"\b(?:do not|don't|cannot|can't|unable to|will not|won't)\s+(?:sponsor(?:ship)?|(?:offer|provide|support)\s+(?:work\s+)?visa sponsorship)\b",
     r"\b(?:do not|don't|cannot|can't|unable to|will not|won't)\s+(?:offer|provide)\s+sponsorship\b",
     r"\b(?:must (?:already )?(?:have|hold)|require[ds]? to (?:have|hold))\s+(?:full|unrestricted|existing) (?:\w+ )?work rights\b",
-    r"\b(?:visa\s+)?sponsorship\s+(?:is\s+)?(?:not available|unavailable|not provided|not offered)\b",
+    r"\b(?:visa\s+)?sponsorship\s+(?:(?:is\s+|will\s+|can\s+)?not\s+(?:be\s+)?(?:available|provided|offered|supported)|(?:is\s+)?unavailable)\b",
     r"\bkeine?[nm]?\s+(?:vis[a-z]*[- ]?(?:sponsoring|unterstützung)|unterstützung bei der beantragung eines visums)\b",
 ))
 

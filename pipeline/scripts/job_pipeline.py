@@ -17,6 +17,7 @@ if not __package__:
 
 from pipeline.schemas.record_ops import _dedupe_evidence, merge_record
 from pipeline.schemas.job_record import JobRecord
+from pipeline.schemas.location import classify_location_country
 from pipeline.schemas.markets import COUNTRY_MARKETS
 from pipeline.schemas.sponsor_evidence import CATALOG_COUNTRIES, SPONSORSHIP_DENIAL_PATTERNS, with_implicit_sponsor
 from pipeline.schemas.identity import (
@@ -280,18 +281,20 @@ def transact_json_files(
             return normalized_updates
 
 
-def fetch_url(url: str, accept: str = "application/json, text/html;q=0.9, */*;q=0.8", retries: int = 2, timeout_seconds: int = 20) -> tuple[bytes | None, str | None, str | None]:
+def fetch_url(url: str, accept: str = "application/json, text/html;q=0.9, */*;q=0.8", retries: int = 2, timeout_seconds: int = 20, *, max_bytes: int | None = None) -> tuple[bytes | None, str | None, str | None]:
     """Fetch bounded public HTTP(S) content; failures never prove a job is closed."""
     if __package__:
         from .safe_job_fetch import fetch_public_url
     else:
         from safe_job_fetch import fetch_public_url
 
-    return fetch_public_url(url, accept=accept, retries=retries, timeout_seconds=timeout_seconds)
+    limits = {"max_bytes": max_bytes} if max_bytes is not None else {}
+    return fetch_public_url(url, accept=accept, retries=retries, timeout_seconds=timeout_seconds, **limits)
 
 
-def fetch_json(url: str, retries: int = 2) -> tuple[Any | None, str | None, str | None]:
-    body, final_url, error = fetch_url(url, retries=retries)
+def fetch_json(url: str, retries: int = 2, *, max_bytes: int | None = None) -> tuple[Any | None, str | None, str | None]:
+    limits = {"max_bytes": max_bytes} if max_bytes is not None else {}
+    body, final_url, error = fetch_url(url, retries=retries, **limits)
     if body is None:
         return None, final_url, error
     try:
@@ -1117,6 +1120,54 @@ def classify_level(
     return "UNKNOWN"
 
 
+_OFFICE_REQUIREMENT = re.compile(
+    r"\b(?:you(?: will|['’]ll| must| are required to| are expected to)|"
+    r"(?:candidates|employees) (?:must|are required to|are expected to))\s+"
+    r"(?:report to [^.!?;]{0,90}? and )?(?:regularly )?"
+    r"(?:work|be|spend \w+ days?)\s+(?:on[- ]?site|in[- ]person|(?:in|from|at) (?:the|our) office)\b"
+    r"|\b(?:this|the) (?:position|role|job)\s+(?:is|will be)\s+(?:an? )?(?:hybrid|on[- ]?site|in[- ]person)\b"
+    r"|\b(?:work (?:mode|model|type|arrangement)|workplace type)\s*:\s*(?:hybrid|on[- ]?site|in[- ]person)\b"
+    r"|\b(?:\d+|one|two|three|four|five)\s+days?\s+(?:per (?:week|month)\s+)?"
+    r"(?:in|at|from) (?:the|our) office\b"
+    r"|\b(?:required|mandatory) (?:office|on[- ]?site|in[- ]person) (?:attendance|presence)\b"
+    r"|\bwe work (?:in|from|at) our office\b",
+    re.IGNORECASE,
+)
+_OPTIONAL_OFFICE = re.compile(
+    r"\b(?:if you (?:choose|prefer)|at your discretion)\b"
+    r"|\b(?:optional|voluntary|no) (?:mandatory )?(?:office|on[- ]?site|in[- ]person)\b"
+    r"|\b(?:office|on[- ]?site|in[- ]person)\b[^.!?;]{0,25}?\b(?:is|are) (?:optional|voluntary|encouraged|not required)\b",
+    re.IGNORECASE,
+)
+_REMOTE_ALTERNATIVE = re.compile(
+    r"\b(?:this|the) (?:role|position|job) (?:can|may) be (?:performed|done|worked) (?:fully )?remotely\b"
+    r"|\b(?:choose|option) (?:to work )?(?:fully|100%) remot(?:ely|e)\b"
+    r"|\byou (?:can|may) work (?:fully remotely|remotely full[- ]time)\b"
+    r"|(?:^|\b(?:work (?:mode|model|type|arrangement)|workplace type)\s*:\s*|"
+    r"\b(?:this|the) (?:role|position|job) (?:is|will be) )"
+    r"(?:(?:hybrid|on[- ]?site|in[- ]person)\s+or\s+(?:fully |100% )?remote|"
+    r"(?:fully |100% )?remote\s+or\s+(?:hybrid|on[- ]?site|in[- ]person))(?=\s*(?:[.!?]|$))",
+    re.IGNORECASE,
+)
+_REMOTE_CONDITION = re.compile(
+    r"\b(?:after|following|once|if|when|where|unless|subject to|with (?:manager|management|prior) approval|"
+    r"with approval|by approval|depending on|eligible|(?:one|two|three|four|five|\d+) days? per)\b",
+    re.IGNORECASE,
+)
+_DESCRIPTION_BLOCK = re.compile(r"</?(?:p|div|li|ul|ol|br|tr|h[1-6])\b[^>]*>", re.IGNORECASE)
+
+
+def _required_office_excerpt(description: str) -> str | None:
+    blocks = [strip_html(block) for block in _DESCRIPTION_BLOCK.split(description)]
+    clauses = re.split(r"(?<=[.!?;])\s+|\s+(?:but|however)\s+|\n", "\n".join(blocks), flags=re.IGNORECASE)
+    if any(_REMOTE_ALTERNATIVE.search(clause) and not _REMOTE_CONDITION.search(clause) for clause in clauses):
+        return None
+    for clause in clauses:
+        if (match := _OFFICE_REQUIREMENT.search(clause)) and not _OPTIONAL_OFFICE.search(clause):
+            return clause if len(clause) <= 600 else match[0]
+    return None
+
+
 def evaluate_eligibility(
     title: str,
     description: str,
@@ -1127,11 +1178,7 @@ def evaluate_eligibility(
     precomputed_verdicts: dict[str, Any] | None = None,
     profile: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Evaluate gates from Jev verdicts over the exact posting text.
-
-    Every semantic gate is decided by the model; without Jev the gates fail
-    closed. Regex survives only as non-decisional plumbing elsewhere.
-    """
+    """Evaluate model verdicts and explicit work-mode evidence from the exact posting."""
     role_family = classify_job_family(title, description, precomputed_verdicts=precomputed_verdicts)
     level = classify_level(title, description, precomputed_verdicts=precomputed_verdicts)
     if precomputed_verdicts is not None:
@@ -1164,7 +1211,9 @@ def evaluate_eligibility(
     aliases.update({"gb": "UK", "india": "IN"})
     residence = str(residence).strip()
     residence = aliases.get(residence.casefold(), residence.upper())
-    location = _fail("candidate_location", "LOCAL_CANDIDATE_REQUIRED") if barriers.get("location") is True and residence != country_code else "PASS"
+    country = country_code.upper()
+    residence_match = "MATCH" if residence == country else classify_location_country(residence, country, visa_rules)
+    location = _fail("candidate_location", "LOCAL_CANDIDATE_REQUIRED") if barriers.get("location") is True and residence_match != "MATCH" else "PASS"
     if analysis_provider() != "jev":
         if not isinstance(barriers.get("work"), bool) and authorized is not True:
             work = _fail("work_authorization", "WORK_RIGHTS_REQUIREMENTS_UNVERIFIED")
@@ -1172,8 +1221,23 @@ def evaluate_eligibility(
             visa = _fail("visa_sponsorship", "VISA_RESTRICTIONS_UNVERIFIED")
         if not isinstance(barriers.get("clearance"), bool):
             clearance = _fail("clearance_or_nationality", "CLEARANCE_REQUIREMENTS_UNVERIFIED")
-        if not isinstance(barriers.get("location"), bool) and residence != country_code:
+        if not isinstance(barriers.get("location"), bool) and residence_match != "MATCH":
             location = _fail("candidate_location", "LOCATION_REQUIREMENTS_UNVERIFIED")
+    work_modes = (profile or {}).get("candidate", {}).get("work_modes")
+    known_foreign_residence = residence_match == "NO_MATCH" or (
+        residence_match == "UNKNOWN" and residence in (COUNTRY_MARKETS.keys() | {"IN", "US"})
+    )
+    if (
+        isinstance(work_modes, dict)
+        and work_modes.get("reject_hybrid_or_in_person_relocation_roles") is True
+        and country in COUNTRY_MARKETS
+        and known_foreign_residence
+        and (office_excerpt := _required_office_excerpt(description))
+    ):
+        code = "RELOCATION_WORK_MODE_CONFLICT"
+        reasons.append(code)
+        gate_evidence.append({"gate": "candidate_location", "code": code, "excerpt": office_excerpt})
+        location = "FAIL"
     targets = (profile or {}).get("candidate", {}).get("employment", {}).get("target_levels") or list(TARGET_LEVELS)
     target_levels = {normalize_level(item) for item in targets}
     if "ALL" in targets: target_levels = TARGET_LEVELS
@@ -1201,11 +1265,15 @@ def evaluate_eligibility(
 
 
 _SPONSORSHIP_POSITIVE_PATTERNS = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
-    r"\bvisa sponsorship\b.{0,80}\b(?:available|provided|offered|supported|included|considered|possible)\b",
-    r"\b(?:available|provided|offered|supported|including|includes|include|considered|possible)\b.{0,80}\bvisa sponsorship\b",
-    r"\b(?:we|our company|the employer)\s+(?:can|will|may)\s+sponsor\b.{0,80}\b(?:visa|work visa|skilled worker|immigration)\b",
-    r"\b(?:we|our company|the employer)\s+sponsor\b.{0,60}\b(?:visa|work visa|skilled worker|immigration)\b",
+    r"\bvisa sponsorship\s*(?::\s*|(?:is |will be )?)(?:available|provided|offered|supported|included)\b",
+    r"\b(?:we|our company|the employer|this (?:role|position|job))\s+(?:(?:can|will)\s+)?(?:offer|provide|support|include)s?\s+visa sponsorship\b",
+    r"\b(?:we|our company|the employer)\s+(?:(?:can|will)\s+)?sponsor(?:s)?\s+(?:[\w-]+\s+){0,6}visas?\b",
 ))
+_NON_ASSERTIVE_SPONSORSHIP = re.compile(
+    r"\b(?:whether|if)\s+(?:we\s+|visa sponsorship\b)|"
+    r"\b(?:for|to)\s+(?:other (?:jobs|roles|positions)|(?:our )?(?:current|existing) employees)\b",
+    re.IGNORECASE,
+)
 
 
 def explicit_visa_sponsorship_excerpt(description: str | None, *, negative: bool = False) -> str | None:
@@ -1222,7 +1290,9 @@ def explicit_visa_sponsorship_excerpt(description: str | None, *, negative: bool
         patterns = _SPONSORSHIP_POSITIVE_PATTERNS
     for sentence in re.split(r"(?<=[.!?])\s+|\s*[\r\n]+\s*", text):
         sentence = sentence.strip()
-        if sentence and any(pattern.search(sentence) for pattern in patterns):
+        if not negative and (_NON_ASSERTIVE_SPONSORSHIP.search(sentence) or sentence.endswith("?")):
+            continue
+        if any(pattern.search(sentence) for pattern in patterns):
             return sentence[:600]
     return None
 
@@ -1405,6 +1475,7 @@ def has_decisive_relocation_disqualifier(reasons: list[str]) -> bool:
             "EXPLICIT_NO_SPONSORSHIP", "EXISTING_WORK_RIGHTS_REQUIRED",
             "CLEARANCE_OR_NATIONALITY_RESTRICTION", "LOCAL_CANDIDATE_REQUIRED",
             "SPONSORSHIP_OR_OFFSHORE_HIRING_DENIED",
+            "RELOCATION_WORK_MODE_CONFLICT",
         }:
             return True
         gate, _, verdict = reason.partition(":")

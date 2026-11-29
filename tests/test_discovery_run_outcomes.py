@@ -42,7 +42,7 @@ class DiscoveryRunOutcomeTests(unittest.TestCase):
             with self.subTest(saved=saved):
                 result = summarize_discovery_outcome({"stage1": {"status": "PARTIAL", "exit_code": 3}, "stage2": {"status": "SKIPPED"}}, saved)
                 self.assertEqual(result["status"], expected)
-                self.assertIn("incomplete (some sources failed)", result["source_coverage"])
+                self.assertIn("incomplete (see source coverage)", result["source_coverage"])
                 self.assertIn("Deterministic discovery", result["failed_stages"])
 
     def test_nonzero_stage_with_saved_roles_is_partial_and_names_failed_stage(self):

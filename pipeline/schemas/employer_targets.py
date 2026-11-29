@@ -27,13 +27,17 @@ def ats_board(url):
     if parsed.scheme != "https" or not parsed.hostname or parsed.username is not None:
         return None
     parts = parsed.path.strip("/").split("/")
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", parts[0]):
+    tenant_pattern = r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*" if parsed.hostname == "jobs.ashbyhq.com" else r"[A-Za-z0-9_-]+"
+    if not re.fullmatch(tenant_pattern, parts[0]):
         return None
     provider = {
         "boards.greenhouse.io": "greenhouse", "job-boards.greenhouse.io": "greenhouse",
         "jobs.lever.co": "lever", "jobs.ashbyhq.com": "ashby",
         "careers.smartrecruiters.com": "smartrecruiters", "jobs.smartrecruiters.com": "smartrecruiters",
+        "apply.workable.com": "workable",
     }.get(parsed.hostname)
+    if provider == "workable" and parts[0].lower() in {"api", "j"}:
+        return None
     if provider and parts[0].lower() not in {"embed", "explore", "jobs", "search"}:
         return provider, parts[0]
     if re.fullmatch(r"[\w-]+\.wd\d+\.myworkdayjobs\.com", parsed.hostname):
