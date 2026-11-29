@@ -45,6 +45,45 @@ export const WORKSPACE_PALETTES = {
       muted: '#b6b0bc', divider: '#44434d', inputLine: '#8a8794', wash: '#392934', onAccent: '#311520',
     },
   },
+  newsprint: {
+    label: 'Newsprint',
+    preferredMode: 'light',
+    accentRamp: ['#f5f5f3', '#e9e9e7', '#e1e1df', '#d7d7d4', '#9c9c99', '#5b5b59', '#292929', '#242424', '#202020', '#161616'],
+    light: {
+      canvas: '#f8f8f6', surface: '#ebebe8', raised: '#ffffff', text: '#202020',
+      muted: '#575757', divider: '#cdcdca', inputLine: '#7e7e7c', wash: '#dfdfdd', onAccent: '#ffffff',
+    },
+    dark: {
+      canvas: '#151515', surface: '#212121', raised: '#1a1a1a', text: '#f3f3f1',
+      muted: '#b8b8b5', divider: '#3d3d3b', inputLine: '#858583', wash: '#343434', onAccent: '#181818',
+    },
+  },
+  'carbon-lime': {
+    label: 'Carbon Lime',
+    preferredMode: 'dark',
+    accentRamp: ['#f6ffe0', '#effab8', '#e2fa95', '#cbf36a', '#a7ce45', '#749c27', '#426015', '#364e13', '#283e19', '#1d290f'],
+    light: {
+      canvas: '#f6f8f2', surface: '#edf1e8', raised: '#ffffff', text: '#23301d',
+      muted: '#52604a', divider: '#ced8c7', inputLine: '#78876d', wash: '#e3edce', onAccent: '#ffffff',
+    },
+    dark: {
+      canvas: '#151914', surface: '#212820', raised: '#1a2019', text: '#f3f8ef',
+      muted: '#b2bfb0', divider: '#445042', inputLine: '#869482', wash: '#303d22', onAccent: '#1d290f',
+    },
+  },
+  'alloy-and-vermilion': {
+    label: 'Alloy & Vermilion',
+    preferredMode: 'light',
+    accentRamp: ['#fff3ee', '#fbeae6', '#ffc2b3', '#ff9c83', '#ef785e', '#d9583e', '#c33120', '#a32b1d', '#7a2619', '#34140d'],
+    light: {
+      canvas: '#f5f6f7', surface: '#ffffff', raised: '#ffffff', text: '#16181b',
+      muted: '#555d67', divider: '#d3d8de', inputLine: '#737f8e', wash: '#fbeae6', onAccent: '#ffffff',
+    },
+    dark: {
+      canvas: '#171a1d', surface: '#262a30', raised: '#20242a', text: '#f6f7f9',
+      muted: '#b4bec9', divider: '#454c56', inputLine: '#8794a2', wash: '#432a27', onAccent: '#34140d',
+    },
+  },
 };
 
 const accentNames = ['teal', 'violet', 'blue', 'indigo'];
