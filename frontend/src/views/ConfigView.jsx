@@ -136,7 +136,6 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
   const [notice, setNotice] = useState('');
   const [savedSnapshot, setSavedSnapshot] = useState('');
   const [extensionPairings, setExtensionPairings] = useState([]);
-  const [extensionPairingCode, setExtensionPairingCode] = useState(null);
   const [extensionPairingError, setExtensionPairingError] = useState('');
   const [extensionPairingBusy, setExtensionPairingBusy] = useState(false);
   const { run, cancel } = useQueryRequest();
@@ -168,22 +167,6 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
 
   useEffect(() => { if (!demo) void refreshExtensionPairings(); }, [demo, refreshExtensionPairings]);
 
-  const createExtensionPairingCode = async () => {
-    setExtensionPairingBusy(true);
-    setExtensionPairingError('');
-    try {
-      const response = await fetch('/api/extension/pairing-codes', {
-        method: 'POST',
-        headers: { 'X-Requested-With': 'Mission-Control' },
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : body.detail?.message || 'Could not create a pairing code.');
-      setExtensionPairingCode(body);
-    } catch (pairingError) {
-      setExtensionPairingError(pairingError.message || 'Could not create a pairing code.');
-    } finally { setExtensionPairingBusy(false); }
-  };
-
   const revokeExtensionPairing = async (pairingId) => {
     setExtensionPairingBusy(true);
     setExtensionPairingError('');
@@ -195,7 +178,6 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Could not revoke the pairing.');
       setExtensionPairings((current) => current.filter((item) => item.id !== pairingId));
-      setExtensionPairingCode(null);
     } catch (pairingError) {
       setExtensionPairingError(pairingError.message || 'Could not revoke the pairing.');
     } finally { setExtensionPairingBusy(false); }
@@ -509,27 +491,18 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
           <Stack gap="md">
             <Accordion variant="separated" multiple value={advancedItems} onChange={setAdvancedItems}>
               <Accordion.Item value="chrome-preparation">
-                <Accordion.Control>Chrome extension pairing</Accordion.Control>
+                <Accordion.Control>Chrome extension connections</Accordion.Control>
                 <Accordion.Panel>
-                  {demo ? <Text size="sm">Pairing is available in your personal workspace.</Text> : (
+                  {demo ? <Text size="sm">Connections are available in your personal workspace.</Text> : (
                     <Stack gap="sm">
                       <Button component="a" href="/api/extension/download" download size="xs" w="fit-content" variant="light" leftSection={<Download size={14} />}>Download extension ZIP</Button>
                       <Text size="sm" c="dimmed">Extract the ZIP. Open <code>chrome://extensions</code>, enable Developer mode, and choose Load unpacked. Select the folder containing <code>manifest.json</code>.</Text>
-                      <Text size="sm" c="dimmed">Open Job Search Companion from Chrome's Extensions menu and enter the pairing code below. Keep the local app running while you use the extension.</Text>
+                      <Text size="sm" c="dimmed">Open Job Search Companion from Chrome's Extensions menu, select Connect, then select Allow in the Job Search tab.</Text>
                       <Text size="sm" c="dimmed">Current Chrome tab mode uses Chrome DevTools MCP. In Chrome 144+, enable remote debugging at <code>chrome://inspect/#remote-debugging</code> and approve the agent connection in Chrome.</Text>
-                      {extensionPairingError && <Alert color="red" title="Extension pairing" icon={<AlertCircle size={16} />}>{extensionPairingError}</Alert>}
-                      {extensionPairingCode ? (
-                        <Alert color="blue" title="Enter this code in the extension popup" icon={<ShieldCheck size={16} />}>
-                          <Text size="xl" fw={700} ff="monospace">{extensionPairingCode.code}</Text>
-                          <Text size="xs">Expires {new Date(extensionPairingCode.expires_at).toLocaleTimeString()} · one use</Text>
-                          <Button mt="xs" size="compact-xs" variant="subtle" onClick={createExtensionPairingCode} loading={extensionPairingBusy}>Generate a new code</Button>
-                        </Alert>
-                      ) : (
-                        <Button size="xs" w="fit-content" onClick={createExtensionPairingCode} loading={extensionPairingBusy}>Generate pairing code</Button>
-                      )}
+                      {extensionPairingError && <Alert color="red" title="Extension connections" icon={<AlertCircle size={16} />}>{extensionPairingError}</Alert>}
                       {extensionPairings.length > 0 && <Stack gap={6}>
                         <Group justify="space-between">
-                          <Text size="sm" fw={600}>Paired extensions</Text>
+                          <Text size="sm" fw={600}>Connected extensions</Text>
                           <Button size="compact-xs" variant="subtle" onClick={refreshExtensionPairings}>Refresh</Button>
                         </Group>
                         {extensionPairings.map((pairing) => <Group key={pairing.id} justify="space-between" gap="xs">

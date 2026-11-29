@@ -148,6 +148,7 @@ $FrontendErrorLog = Join-Path $LogDirectory "frontend-error.log"
 $BackendLog = Join-Path $LogDirectory "backend.log"
 $BackendErrorLog = Join-Path $LogDirectory "backend-error.log"
 if ($Mode -eq "dev") {
+    $env:JOB_SEARCH_DEV_UI_ORIGIN = "http://localhost:$FrontendPort"
     $ViteCli = Join-Path $ScriptDir "frontend\node_modules\vite\bin\vite.js"
     $ViteArgs = @(('"' + $ViteCli + '"'), "--host", "127.0.0.1", "--port", [string]$FrontendPort, "--strictPort")
     try {

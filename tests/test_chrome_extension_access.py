@@ -6,6 +6,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -15,6 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend import main
+from backend.services.chrome_extension import ChromeExtensionService
 
 
 class ChromeExtensionAccessTests(unittest.TestCase):
@@ -90,6 +92,76 @@ class ChromeExtensionAccessTests(unittest.TestCase):
         with patch.object(main.chrome_extension_service, "exchange_pairing_code", side_effect=ValueError("Invalid code")):
             invalid = self.client.post("/api/extension/pair", headers=self.headers, json={"code": "87654321"})
         self.assertEqual(401, invalid.status_code)
+
+    def _isolated_connection_service(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        service = ChromeExtensionService(
+            Path(folder.name), main.chrome_extension_service.pipeline_api, main.CHROME_EXTENSION_ID,
+            None, None, None, None,
+        )
+        service_patch = patch.object(main, "chrome_extension_service", service)
+        service_patch.start()
+        self.addCleanup(service_patch.stop)
+        return service
+
+    def test_connection_only_grants_access_after_explicit_local_approval(self):
+        service = self._isolated_connection_service()
+        base = "/api/extension/connection-requests"
+        ext = {"X-Mission-Control-Extension-Id": main.CHROME_EXTENSION_ID}
+        local = {"Origin": "http://127.0.0.1:8050", "X-Requested-With": "Mission-Control"}
+        self.assertEqual(403, self.client.post(base).status_code)
+        created = self.client.post(base, headers=ext)
+        self.assertEqual(201, created.status_code)
+        self.assertEqual("no-store", created.headers["Cache-Control"])
+        request_id, token = created.json()["request_id"], created.json()["token"]
+        endpoint = f"{base}/{request_id}"
+        auth = {**ext, "Authorization": f"Bearer {token}"}
+        self.assertEqual({"status": "pending"}, self.client.post(f"{endpoint}/status", headers=auth).json())
+        wrong_auth = {**ext, "Authorization": "Bearer " + "x" * 43}
+        self.assertEqual({"status": "ended"}, self.client.post(f"{endpoint}/status", headers=wrong_auth).json())
+        self.assertIsNone(service.authenticate(token))
+        self.assertEqual(200, self.client.get(endpoint, headers=local).status_code)
+        self.assertEqual(403, self.client.post(f"{endpoint}/decision", headers={"Origin": local["Origin"]}, json={"allow": True}).status_code)
+        self.assertEqual(403, self.client.post(f"{endpoint}/decision", headers={**local, "Sec-Fetch-Site": "cross-site"}, json={"allow": True}).status_code)
+        self.assertIsNone(service.authenticate(token))
+
+        decision = self.client.post(f"{endpoint}/decision", headers=local, json={"allow": True})
+        self.assertEqual({"status": "approved"}, decision.json())
+        self.assertEqual(404, self.client.post(f"{endpoint}/decision", headers=local, json={"allow": True}).status_code)
+        self.assertEqual({"status": "approved", "app_origin": local["Origin"]},
+                         self.client.post(f"{endpoint}/status", headers=auth).json())
+        self.assertNotIn(token, service.pairings_path.read_text(encoding="utf-8"))
+        self.assertTrue(self.client.delete(f"/api/extension/pairings/{request_id}", headers=local).json()["revoked"])
+        self.assertEqual({"status": "ended"}, self.client.post(f"{endpoint}/status", headers=auth).json())
+        self.assertIsNone(service.authenticate(token))
+
+    def test_declined_and_expired_requests_do_not_create_pairings(self):
+        service = self._isolated_connection_service()
+        origin = "http://127.0.0.1:8050"
+        declined = service.request_connection(origin)
+        self.assertTrue(service.decide_connection(declined["request_id"], origin, False))
+        self.assertIsNone(service.authenticate(declined["token"]))
+        with patch("backend.services.chrome_extension.CONNECTION_REQUEST_SECONDS", 0):
+            expired = service.request_connection(origin)
+        self.assertFalse(service.decide_connection(expired["request_id"], origin, True))
+        self.assertEqual({"status": "ended"}, service.connection_status(expired["request_id"], expired["token"]))
+        self.assertEqual([], service.list_pairings())
+
+    def test_custom_development_origin_controls_approval_and_job_links(self):
+        self._isolated_connection_service()
+        with patch.dict("os.environ", {"JOB_SEARCH_DEV_UI_ORIGIN": "http://localhost:5180"}):
+            result = self.client.post("/api/extension/connection-requests", headers=self.headers).json()
+            self.assertEqual("http://localhost:5180", result["approval_origin"])
+            endpoint = f"/api/extension/connection-requests/{result['request_id']}"
+            headers = {"Origin": "http://127.0.0.1:8050", "X-Requested-With": "Mission-Control"}
+            self.assertEqual(404, self.client.post(f"{endpoint}/decision", headers=headers, json={"allow": True}).status_code)
+            headers["Origin"] = result["approval_origin"]
+            self.assertEqual(200, self.client.post(f"{endpoint}/decision", headers=headers, json={"allow": True}).status_code)
+            self.assertEqual(result["approval_origin"], self.client.post(
+                f"{endpoint}/status",
+                headers={**self.headers, "Authorization": f"Bearer {result['token']}"},
+            ).json()["app_origin"])
 
     def test_non_loopback_host_is_rejected(self):
         with patch.object(main.chrome_extension_service, "authenticate") as auth:

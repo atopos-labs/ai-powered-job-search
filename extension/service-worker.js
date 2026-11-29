@@ -1,8 +1,11 @@
 const DEFAULT_API_BASE = 'http://127.0.0.1:8050';
+const connectionMessages = new Set(['saveApiBase', 'beginConnection', 'finishConnection']);
 const resetPairing = {
   token: null, pairingId: null, pipelineOrigin: null,
   lastClientRequestId: null, lastOperationId: null, lastSourceUrl: null,
+  pendingConnection: null,
 };
+let connectionWork = Promise.resolve();
 
 function normalizeApiBase(value) {
   let url;
@@ -14,7 +17,7 @@ function normalizeApiBase(value) {
 }
 
 async function callApi(message) {
-  const stored = await chrome.storage.local.get(['apiBase', 'token']);
+  const stored = await chrome.storage.local.get(['apiBase', 'token', 'pendingConnection']);
   const savedBase = normalizeApiBase(stored.apiBase);
   const apiBase = normalizeApiBase(message.apiBase || savedBase);
   if (message.type === 'saveApiBase') {
@@ -23,26 +26,37 @@ async function callApi(message) {
     return { apiBase, pairingCleared };
   }
 
-  if (message.type === 'pair') {
-    const code = String(message.code || '').trim();
-    if (!/^\d{8}$/.test(code)) throw new Error('Enter the 8-digit pairing code generated in Job Search Settings.');
-    const body = await requestLocal(apiBase, '/api/extension/pair', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Mission-Control-Extension-Id': chrome.runtime.id },
-      body: JSON.stringify({ code }),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (typeof body.token !== 'string' || !body.token || typeof body.pairing_id !== 'string' || !body.pairing_id) {
-      throw new Error('The local app returned an incomplete pairing response. Generate a new pairing code and try again.');
+  if (message.type === 'beginConnection' || message.type === 'finishConnection') {
+    if (apiBase !== savedBase) throw new Error('Save the local app address before connecting.');
+    const pending = stored.pendingConnection?.apiBase === savedBase ? stored.pendingConnection : null;
+    if (message.type === 'beginConnection') {
+      if (pending) return { approvalUrl: `${pending.approvalOrigin}/extension/connect#${pending.id}` };
+      const body = await connectionRequest(savedBase, '/api/extension/connection-requests');
+      if (!/^[a-f0-9]{32}$/.test(body.request_id) || !/^[A-Za-z0-9_-]{43}$/.test(body.token)) {
+        throw new Error('Job Search returned an incomplete connection request. Try connecting again.');
+      }
+      if (typeof body.approval_origin !== 'string' || !body.approval_origin) throw new Error('Job Search did not return an approval address.');
+      const approvalOrigin = normalizeApiBase(body.approval_origin);
+      await chrome.storage.local.set({ pendingConnection: { id: body.request_id, token: body.token, apiBase: savedBase, approvalOrigin } });
+      return { approvalUrl: `${approvalOrigin}/extension/connect#${body.request_id}` };
     }
-    await chrome.storage.local.set({
-      ...resetPairing, apiBase, token: body.token, pairingId: body.pairing_id, pipelineOrigin: body.app_origin || null,
-    });
-    return { paired: true };
+    if (!pending) return { status: 'ended' };
+    const { status, app_origin } = await connectionRequest(savedBase, `/api/extension/connection-requests/${pending.id}/status`, pending.token);
+    if (status === 'approved') {
+      if (app_origin !== pending.approvalOrigin) throw new Error('The approval address changed. Save the local app address and reconnect.');
+      await chrome.storage.local.set({
+        ...resetPairing, apiBase: savedBase, token: pending.token, pairingId: pending.id, pipelineOrigin: pending.approvalOrigin,
+      });
+    } else if (status === 'ended') {
+      await chrome.storage.local.set({ pendingConnection: null });
+    } else if (status !== 'pending') {
+      throw new Error('Could not check the connection. Try again.');
+    }
+    return { status };
   }
 
   if (!stored.token || apiBase !== savedBase) {
-    const error = new Error('Pair the extension with this backend in Job Search Settings first.');
+    const error = new Error('Select Connect in Job Search Companion first.');
     error.status = 401;
     error.code = 'pairing_required';
     throw error;
@@ -73,6 +87,12 @@ async function callApi(message) {
     options.body = JSON.stringify(message.body || {});
   }
   return requestLocal(apiBase, path, options);
+}
+
+function connectionRequest(apiBase, path, token) {
+  const headers = { 'X-Mission-Control-Extension-Id': chrome.runtime.id };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return requestLocal(apiBase, path, { method: 'POST', headers, signal: AbortSignal.timeout(15000) });
 }
 
 async function requestLocal(apiBase, path, options) {
@@ -109,7 +129,9 @@ async function parseResponse(response) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || !message || typeof message.type !== 'string') return false;
-  callApi(message).then(
+  const result = connectionMessages.has(message.type) ? connectionWork.then(() => callApi(message)) : callApi(message);
+  if (connectionMessages.has(message.type)) connectionWork = result.catch(() => {});
+  result.then(
     (result) => sendResponse({ ok: true, result }),
     (error) => sendResponse({ ok: false, error: error?.message || 'The local request failed.', status: error?.status, code: error?.code }),
   );

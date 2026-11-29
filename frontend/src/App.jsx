@@ -30,6 +30,7 @@ const ScoutView = lazy(() => import('./views/ScoutView'));
 const ExploreView = lazy(() => import('./views/ExploreView'));
 const ShortlistView = lazy(() => import('./views/ShortlistView'));
 const ConfigView = lazy(() => import('./views/ConfigView'));
+const ExtensionConnect = lazy(() => import('./views/ExtensionConnect'));
 const TodayView = lazy(() => import('./views/TodayView'));
 import WorkspaceSetup from './components/WorkspaceSetup';
 import JobInspectorDrawer from './components/JobInspectorDrawer';
@@ -138,7 +139,11 @@ export default function App() {
   return (
     <MantineProvider colorSchemeManager={colorSchemeManager} defaultColorScheme="light"
       cssVariablesResolver={cssVariablesResolver} theme={theme}>
-      <Workspace paletteId={paletteId} setPalette={setPalette} />
+      {window.location.pathname === '/extension/connect' ? (
+        <Suspense fallback={<Text role="status" p="md">Opening connection request…</Text>}>
+          <ExtensionConnect />
+        </Suspense>
+      ) : <Workspace paletteId={paletteId} setPalette={setPalette} />}
     </MantineProvider>
   );
 }

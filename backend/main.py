@@ -63,6 +63,7 @@ from backend.schemas import (
     CapturedJobPreviewRequest,
     CapturedJobImportRequest,
     ChromeExtensionPairRequest,
+    ChromeExtensionConnectionDecision,
     ChromeExtensionAppliedRequest,
     ChromeExtensionPreparationRequest,
     ChromeExtensionPreviewRequest,
@@ -806,7 +807,12 @@ async def protect_workspace_requests(request: Request, call_next):
                     or re.fullmatch(r"/api/applications/[^/]+/(tracking|responses)", path))
             if not safe:
                 return JSONResponse(status_code=403, content={"detail": "Fictional offline demo: discovery, preparation, outreach and external actions are disabled."})
-    return await call_next(request)
+    response = await call_next(request)
+    if request.url.path == "/extension/connect":
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/api/settings/model-options")
@@ -2332,6 +2338,20 @@ def _request_host_is_loopback(request: Request) -> bool:
         return False
 
 
+def _development_ui_origin() -> str | None:
+    value = os.environ.get("JOB_SEARCH_DEV_UI_ORIGIN", "").rstrip("/")
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        return None
+    if port and parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1"} and not (
+        parsed.username is not None or parsed.password is not None or parsed.path or parsed.query or parsed.fragment
+    ):
+        return value
+    return None
+
+
 def _configured_ui_origins() -> set[str]:
     configured = {
         value.strip().rstrip("/")
@@ -2343,6 +2363,8 @@ def _configured_ui_origins() -> set[str]:
     }
     backend_port = os.environ.get("PORT", "8050")
     configured.update({f"http://localhost:{backend_port}", f"http://127.0.0.1:{backend_port}"})
+    if dev_origin := _development_ui_origin():
+        configured.add(dev_origin)
     return configured
 
 
@@ -2393,10 +2415,10 @@ def _get_chrome_extension_pairing(request: Request) -> dict[str, Any]:
     authorization = request.headers.get("authorization", "")
     scheme, _, token = authorization.partition(" ")
     if scheme.lower() != "bearer" or not token:
-        raise HTTPException(status_code=401, detail={"code": "pairing_required", "message": "Pair the Chrome extension in Job Search Settings."})
+        raise HTTPException(status_code=401, detail={"code": "pairing_required", "message": "Open Job Search Companion and select Connect."})
     pairing = chrome_extension_service.authenticate(token)
     if not pairing:
-        raise HTTPException(status_code=401, detail={"code": "pairing_required", "message": "The extension pairing is missing or revoked. Pair it again in Settings."})
+        raise HTTPException(status_code=401, detail={"code": "pairing_required", "message": "The extension connection is missing or revoked. Reconnect from Job Search Companion."})
     return pairing
 
 
@@ -2434,6 +2456,46 @@ def pair_chrome_extension(req: ChromeExtensionPairRequest, request: Request) -> 
 def list_chrome_extension_pairings(request: Request) -> list[dict[str, Any]]:
     _require_local_ui_request(request, mutation=False)
     return chrome_extension_service.list_pairings()
+
+
+@jobs_router.post("/extension/connection-requests", status_code=201)
+def request_chrome_extension_connection(request: Request, response: Response) -> dict[str, str]:
+    _require_chrome_extension_request(request)
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return chrome_extension_service.request_connection(_development_ui_origin() or f"{request.url.scheme}://{request.url.netloc}")
+    except ValueError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+
+
+@jobs_router.get("/extension/connection-requests/{request_id}")
+def get_chrome_extension_connection(request_id: str, request: Request, response: Response) -> dict[str, str]:
+    origin = _require_local_ui_request(request, mutation=False)
+    response.headers["Cache-Control"] = "no-store"
+    if not chrome_extension_service.has_pending_connection(request_id, origin):
+        raise HTTPException(status_code=404, detail="This connection request has ended. Open the extension to check its status or connect again.")
+    return {"status": "pending"}
+
+
+@jobs_router.post("/extension/connection-requests/{request_id}/decision")
+def decide_chrome_extension_connection(
+    request_id: str, decision: ChromeExtensionConnectionDecision, request: Request, response: Response,
+) -> dict[str, str]:
+    origin = _require_local_ui_request(request, mutation=True)
+    response.headers["Cache-Control"] = "no-store"
+    if not chrome_extension_service.decide_connection(request_id, origin, decision.allow):
+        raise HTTPException(status_code=404, detail="This connection request has ended. Open the extension to check its status or connect again.")
+    return {"status": "approved" if decision.allow else "declined"}
+
+
+@jobs_router.post("/extension/connection-requests/{request_id}/status")
+def get_chrome_extension_connection_status(request_id: str, request: Request, response: Response) -> dict[str, str]:
+    _require_chrome_extension_request(request)
+    response.headers["Cache-Control"] = "no-store"
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+        raise HTTPException(status_code=401, detail="The extension connection credential is missing or invalid.")
+    return chrome_extension_service.connection_status(request_id, token)
 
 
 @jobs_router.delete("/extension/pairings/{pairing_id}")

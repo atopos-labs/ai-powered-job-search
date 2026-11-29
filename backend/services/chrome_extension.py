@@ -13,6 +13,7 @@ import secrets
 import threading
 import time
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable
@@ -23,6 +24,8 @@ from backend.services.manual_job_import import ManualJobImportError
 
 LOGGER = logging.getLogger(__name__)
 CODE_LIFETIME = dt.timedelta(minutes=5)
+CONNECTION_REQUEST_SECONDS = 300
+MAX_PENDING_CONNECTIONS = 32
 OPERATION_RETENTION = dt.timedelta(days=7)
 ACTIVE_OPERATION_STATES = {"ACCEPTED", "RESOLVING", "IMPORTING", "STARTING"}
 PREVIOUS_PREPARATION_FIELDS = {
@@ -33,6 +36,13 @@ PREVIOUS_PREPARATION_FIELDS = {
     "chrome_profile_dir_name",
     "page_title",
 }
+
+
+@dataclass(frozen=True)
+class PendingExtensionConnection:
+    app_origin: str
+    token_hash: str
+    expires_at: float
 
 
 class ChromeExtensionService:
@@ -66,6 +76,7 @@ class ChromeExtensionService:
         self._lock = threading.RLock()
         self._tasks: dict[str, asyncio.Task[Any]] = {}
         self._pair_attempts: dict[str, tuple[float, int]] = {}
+        self._pending_connections: dict[str, PendingExtensionConnection] = {}
 
     @staticmethod
     def _now() -> dt.datetime:
@@ -145,13 +156,7 @@ class ChromeExtensionService:
             if expired or matched["attempts"] > 5:
                 codes.pop(matched_id, None)
                 return
-            value.setdefault("pairings", {})[pairing_id] = {
-                "token_hash": hashlib.sha256(token.encode("ascii")).hexdigest(),
-                "app_origin": str(matched.get("app_origin") or ""),
-                "created_at": now.isoformat(),
-                "last_used_at": now.isoformat(),
-                "revoked_at": None,
-            }
+            self._record_pairing(value, pairing_id, hashlib.sha256(token.encode("ascii")).hexdigest(), str(matched.get("app_origin") or ""))
             codes.pop(matched_id, None)
             result.update(pairing_id=pairing_id, token=token, app_origin=matched.get("app_origin"))
 
@@ -160,6 +165,68 @@ class ChromeExtensionService:
         if not result:
             raise ValueError("Pairing code is invalid, expired, or already used.")
         return result
+
+    def _record_pairing(self, value: dict[str, Any], pairing_id: str, token_hash: str, app_origin: str) -> None:
+        stamp = self._stamp()
+        value.setdefault("pairings", {})[pairing_id] = {
+            "token_hash": token_hash,
+            "app_origin": app_origin,
+            "created_at": stamp,
+            "last_used_at": stamp,
+            "revoked_at": None,
+        }
+
+    def _get_pending_connection(self, request_id: str) -> PendingExtensionConnection | None:
+        pending = self._pending_connections.get(request_id)
+        if pending and pending.expires_at <= time.monotonic():
+            del self._pending_connections[request_id]
+            return None
+        return pending
+
+    def request_connection(self, app_origin: str) -> dict[str, str]:
+        token = secrets.token_urlsafe(32)
+        request_id = uuid.uuid4().hex
+        now = time.monotonic()
+        with self._lock:
+            self._pending_connections = {
+                key: pending for key, pending in self._pending_connections.items() if pending.expires_at > now
+            }
+            if len(self._pending_connections) >= MAX_PENDING_CONNECTIONS:
+                raise ValueError("Too many pending connections. Wait a few minutes and try again.")
+            self._pending_connections[request_id] = PendingExtensionConnection(
+                app_origin, hashlib.sha256(token.encode("ascii")).hexdigest(), now + CONNECTION_REQUEST_SECONDS,
+            )
+        return {"request_id": request_id, "token": token, "approval_origin": app_origin}
+
+    def has_pending_connection(self, request_id: str, app_origin: str) -> bool:
+        with self._lock:
+            pending = self._get_pending_connection(request_id)
+            return pending is not None and pending.app_origin == app_origin
+
+    def decide_connection(self, request_id: str, app_origin: str, allow: bool) -> bool:
+        with self._lock:
+            pending = self._get_pending_connection(request_id)
+            if not pending or pending.app_origin != app_origin:
+                return False
+            if allow:
+                self._mutate_json(
+                    self.pipeline_root, self.pipeline_api, self.pairings_path, {"version": 1, "codes": {}, "pairings": {}},
+                    lambda value: self._record_pairing(value, request_id, pending.token_hash, app_origin),
+                )
+            del self._pending_connections[request_id]
+            return True
+
+    def connection_status(self, request_id: str, token: str) -> dict[str, str]:
+        with self._lock:
+            pending = self._get_pending_connection(request_id)
+            if pending and hmac.compare_digest(
+                pending.token_hash, hashlib.sha256(token.encode("ascii")).hexdigest(),
+            ):
+                return {"status": "pending"}
+            pairing = self.authenticate(token)
+            if pairing and pairing["pairing_id"] == request_id:
+                return {"status": "approved", "app_origin": pairing["app_origin"]}
+            return {"status": "ended"}
 
     def authenticate(self, token: str) -> dict[str, Any] | None:
         if not token or len(token) > 160:

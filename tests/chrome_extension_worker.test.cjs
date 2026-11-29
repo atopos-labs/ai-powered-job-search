@@ -7,6 +7,8 @@ const vm = require('node:vm');
 const workerSource = readFileSync(path.join(__dirname, '..', 'extension', 'service-worker.js'), 'utf8');
 const popupSource = readFileSync(path.join(__dirname, '..', 'extension', 'popup.js'), 'utf8');
 const extensionId = 'ckkbfnhlhiklpnepebgmgblcoeknkgnh';
+const connectionId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const connectionToken = 'A'.repeat(43);
 
 function workerHarness(reply = () => new Response('{}'), initialStorage = {}) {
   const stored = { token: 'disposable-fixture-token', ...initialStorage };
@@ -33,24 +35,38 @@ function workerHarness(reply = () => new Response('{}'), initialStorage = {}) {
   };
 }
 
-test('pairing and subsequent GET both carry extension identity; GET retains bearer auth', async () => {
-  const worker = workerHarness(() => new Response(JSON.stringify({ token: 'paired-fixture-token', pairing_id: 'fixture' })));
-  assert.equal((await worker.send({ type: 'pair', code: ' 12345678 ' })).ok, true);
+test('connection stays pending until approved and subsequent GET carries the approved token', async () => {
+  let status = 'pending';
+  const worker = workerHarness((url) => new Response(JSON.stringify(url.endsWith('/status')
+    ? { status, app_origin: 'http://localhost:5173' }
+    : { request_id: connectionId, token: connectionToken, approval_origin: 'http://localhost:5173' })),
+  { token: null });
+  const begun = await worker.send({ type: 'beginConnection' });
+  assert.equal(begun.result.approvalUrl, 'http://localhost:5173/extension/connect#' + connectionId);
+  assert.equal(Object.hasOwn(begun.result, 'token'), false);
+  assert.equal(worker.stored.token, null);
+  assert.equal((await worker.send({ type: 'finishConnection' })).result.status, 'pending');
+  assert.equal(worker.stored.token, null);
+  status = 'approved';
+  assert.equal((await worker.send({ type: 'finishConnection' })).result.status, 'approved');
   assert.equal((await worker.send({ type: 'context' })).ok, true);
+  assert.equal(worker.stored.pipelineOrigin, 'http://localhost:5173');
+  assert.equal(worker.stored.pendingConnection, null);
   assert.equal(worker.requests[0].options.headers['X-Mission-Control-Extension-Id'], extensionId);
-  assert.equal(JSON.parse(worker.requests[0].options.body).code, '12345678');
-  assert.equal(worker.requests[1].options.method, 'GET');
+  assert.equal(worker.requests[0].options.headers.Authorization, undefined);
+  assert.equal(worker.requests[1].options.method, 'POST');
   assert.equal(worker.requests[1].options.headers['X-Mission-Control-Extension-Id'], extensionId);
-  assert.equal(worker.requests[1].options.headers.Authorization, 'Bearer paired-fixture-token');
+  assert.equal(worker.requests[1].options.headers.Authorization, 'Bearer ' + connectionToken);
+  assert.equal(worker.requests[3].options.method, 'GET');
+  assert.equal(worker.requests[3].options.headers.Authorization, 'Bearer ' + connectionToken);
 });
 
-test('blank and malformed pairing codes are rejected before a network request', async () => {
+test('connecting on an unsaved backend and finishing without a request stay offline', async () => {
   const worker = workerHarness();
-  for (const code of ['', '1234', '1234567a']) {
-    const result = await worker.send({ type: 'pair', code });
-    assert.equal(result.ok, false);
-    assert.match(result.error, /8-digit pairing code/);
-  }
+  const result = await worker.send({ type: 'beginConnection', apiBase: 'http://127.0.0.1:8051' });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /Save the local app address/);
+  assert.equal((await worker.send({ type: 'finishConnection' })).result.status, 'ended');
   assert.equal(worker.requests.length, 0);
 });
 
@@ -125,26 +141,21 @@ test('an unsaved local origin cannot receive a token and saving it clears pairin
   assert.equal(worker.requests.length, 0);
 });
 
-test('failed or malformed new pairing preserves old connection, successful pairing resets recovery data', async () => {
-  const worker = workerHarness((_url, options) => {
-    const code = JSON.parse(options.body).code;
-    if (code === '00000000') return new Response('{}', { status: 401 });
-    if (code === '00000001') return new Response('<html>Wrong local server</html>');
-    return new Response(JSON.stringify({ token: 'new-token', pairing_id: 'new-pairing', app_origin: 'http://localhost:5173' }));
+test('failed or declined requests preserve the existing connection', async () => {
+  let reply = new Response('<html>Wrong local server</html>');
+  const worker = workerHarness(() => {
+    return reply;
   }, { apiBase: 'http://localhost:8050', lastOperationId: 'old-operation' });
-  const apiBase = 'http://localhost:8051';
-  for (const code of ['00000000', '00000001']) {
-    assert.equal((await worker.send({ type: 'pair', apiBase, code })).ok, false);
-    assert.equal(worker.stored.apiBase, 'http://localhost:8050');
-    assert.equal(worker.stored.token, 'disposable-fixture-token');
-    assert.equal(worker.stored.lastOperationId, 'old-operation');
-  }
-  assert.equal((await worker.send({ type: 'pair', apiBase, code: '00000002' })).ok, true);
-  assert.equal(worker.stored.apiBase, apiBase);
-  assert.equal(worker.stored.token, 'new-token');
-  assert.equal(worker.stored.lastOperationId, null);
+  assert.equal((await worker.send({ type: 'beginConnection' })).ok, false);
+  reply = new Response(JSON.stringify({ request_id: connectionId, token: connectionToken, approval_origin: 'http://localhost:8050' }));
+  assert.equal((await worker.send({ type: 'beginConnection' })).ok, true);
+  reply = new Response(JSON.stringify({ status: 'ended' }));
+  assert.equal((await worker.send({ type: 'finishConnection' })).result.status, 'ended');
+  assert.equal(worker.stored.pendingConnection, null);
+  assert.equal(worker.stored.apiBase, 'http://localhost:8050');
+  assert.equal(worker.stored.token, 'disposable-fixture-token');
+  assert.equal(worker.stored.lastOperationId, 'old-operation');
   for (const { options } of worker.requests) {
-    assert.equal(options.headers.Authorization, undefined);
     assert.equal(options.redirect, 'error');
     assert.equal(options.credentials, 'omit');
     assert.equal(options.cache, 'no-store');

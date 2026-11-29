@@ -1,0 +1,41 @@
+.extension-connect {
+  --connect-on-primary: #fff;
+  display: grid;
+  gap: 14px;
+  max-width: 460px;
+  margin: 48px auto;
+  padding: 24px;
+  border: 1px solid var(--app-divider);
+  border-radius: 8px;
+  background: var(--app-raised);
+  color: var(--app-text);
+}
+
+[data-mantine-color-scheme="dark"] .extension-connect { --connect-on-primary: #142219; }
+.extension-connect-brand { display: flex; align-items: center; gap: 10px; }
+.extension-connect h1 { margin: 0; font-size: clamp(22px, 5vw, 28px); line-height: 1.18; }
+.extension-connect p { margin: 0; color: var(--app-muted); }
+.extension-connect [role="alert"] { color: var(--mantine-color-red-text); }
+.extension-connect a { width: fit-content; color: var(--app-primary); }
+.extension-connect-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; }
+.extension-connect button {
+  min-height: 44px;
+  padding: 8px 15px;
+  border: 1px solid var(--app-input-line);
+  border-radius: 5px;
+  background: var(--app-raised);
+  color: var(--app-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.extension-connect button.extension-connect-allow {
+  border-color: var(--app-primary);
+  background: var(--app-primary);
+  color: var(--app-on-primary, var(--connect-on-primary));
+}
+.extension-connect button:hover:not(:disabled) { filter: brightness(.95); }
+.extension-connect button:disabled { opacity: .65; cursor: default; }
+@media (max-width: 500px) {
+  .extension-connect { margin: 24px 16px; padding: 18px; }
+}

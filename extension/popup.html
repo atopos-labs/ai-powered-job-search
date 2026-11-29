@@ -18,16 +18,9 @@
 
       <section id="connection-section" class="connection-panel" aria-labelledby="connect-heading" hidden>
         <h2 id="connect-heading" class="intro">Connect to Job Search</h2>
-        <p id="connection-help" class="help">Generate a pairing code in Job Search Settings.</p>
-        <button id="reconnect-button" class="button primary full" type="button" hidden>Check connection again</button>
-        <form id="pair-form">
-          <label for="pairing-code">Pairing code</label>
-          <div class="pair-row">
-            <input id="pairing-code" inputmode="numeric" minlength="8" maxlength="8" pattern="[0-9]{8}" required autocomplete="one-time-code" placeholder="8-digit code">
-            <button id="pair-button" class="button primary" type="submit">Connect</button>
-          </div>
-        </form>
-        <a id="settings-link" class="text-link" href="#" target="_blank" rel="noopener" hidden>Open app settings</a>
+        <p id="connection-help" class="help">Open Job Search and approve this extension’s access.</p>
+        <button id="connect-button" class="button primary full" type="button">Connect</button>
+        <button id="reconnect-button" class="button secondary full" type="button" hidden>Check connection again</button>
         <details class="disclosure">
           <summary>Connection settings</summary>
           <label for="api-base">Local app address</label>

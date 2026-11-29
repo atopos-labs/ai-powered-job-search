@@ -62,9 +62,16 @@ globalThis.chrome = {
       callback({ok: false, error: 'Backend unavailable'});
       return;
     }
-    if (message.type === 'pair') {
-      Object.assign(fixture.stored, {apiBase: message.apiBase, token: 'paired-fixture-token'});
-      result = {paired: true};
+    if (message.type === 'beginConnection') {
+      fixture.stored.pendingConnection = {};
+      result = {approvalUrl: 'http://127.0.0.1:8050/extension/connect#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'};
+    }
+    if (message.type === 'finishConnection') {
+      if (fixture.approved) {
+        delete fixture.stored.pendingConnection;
+        fixture.stored.token = 'paired-fixture-token';
+      }
+      result = {status: fixture.approved ? 'approved' : 'pending'};
     }
     if (message.type === 'context') result = {
       default_country: 'UK', default_engine: params.has('codex') ? 'codex' : 'gemini', browser_modes: ['managed', 'current_tab'],
@@ -277,13 +284,15 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         open_popup('?unpaired=1')
         check("!document.querySelector('#connection-section').hidden && document.querySelector('#prepare-section').hidden && !document.querySelector('.disclosure').open")
         screenshot('popup-connect.png')
-        evaluate("document.querySelector('#settings-link').click();")
-        check("fixture.openedTab.url === 'http://127.0.0.1:8050/?view=settings' && fixture.closed === true")
-        evaluate("document.querySelector('#pairing-code').value = '12345678'; document.querySelector('#pair-form').requestSubmit();")
-        check("fixture.messages.some(m=>m.type==='pair') && !fixture.messages.some(m=>m.type==='saveApiBase') && !document.querySelector('#prepare-section').hidden")
+        evaluate("document.querySelector('#connect-button').click();")
+        check("fixture.openedTab.url.startsWith('http://127.0.0.1:8050/extension/connect#') && fixture.closed === true && !document.querySelector('#pairing-code')")
+        evaluate("document.querySelector('#reconnect-button').click();")
+        check("document.querySelector('#connection-indicator').textContent === 'Awaiting approval' && document.querySelector('#prepare-section').hidden")
+        evaluate("fixture.approved = true; document.querySelector('#reconnect-button').click();")
+        check("fixture.messages.some(m=>m.type==='finishConnection') && !document.querySelector('#prepare-section').hidden")
 
         open_popup('?offline=1')
-        check("!document.querySelector('#reconnect-button').hidden && document.querySelector('#pair-form').hidden")
+        check("!document.querySelector('#reconnect-button').hidden && document.querySelector('#connect-button').hidden")
         evaluate("fixture.failContext = false; document.querySelector('#reconnect-button').click();")
         check("!document.querySelector('#prepare-section').hidden && document.querySelector('#connection-section').hidden")
 

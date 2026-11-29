@@ -65,17 +65,19 @@ function isSupportedTab(current) {
     const { protocol, hostname, pathname } = new URL(current.url);
     return Number.isInteger(current.id) && ['https:', 'http:'].includes(protocol)
       && hostname !== 'chromewebstore.google.com'
+      && !(['localhost', '127.0.0.1'].includes(hostname) && pathname === '/extension/connect')
       && !(hostname === 'chrome.google.com' && pathname.startsWith('/webstore'));
   } catch { return false; }
 }
 
-function showConnection(label, message, canReconnect, needsCode) {
+function showConnection(label, message, { canConnect = false, canReconnect = false, waiting = false } = {}) {
   setConnection(label, 'disconnected');
   $('connection-section').hidden = false;
   $('prepare-section').hidden = true;
   $('unsupported-section').hidden = true;
   $('reconnect-button').hidden = !canReconnect;
-  $('pair-form').hidden = !needsCode;
+  $('connect-button').hidden = !canConnect;
+  $('connect-button').textContent = waiting ? 'Open approval page' : 'Connect';
   $('connection-help').textContent = message;
 }
 function setConnection(label, state) {
@@ -84,8 +86,14 @@ function setConnection(label, state) {
   node.className = `connection ${state || ''}`;
 }
 
+function showPendingConnection() {
+  showConnection('Awaiting approval', 'Select Allow on the Job Search approval page, then reopen this popup.', {
+    canConnect: true, canReconnect: true, waiting: true,
+  });
+}
+
 async function loadPopup() {
-  const saved = await chrome.storage.local.get(['apiBase', 'token', 'pipelineOrigin', 'lastClientRequestId', 'lastOperationId', 'lastSourceUrl', 'market', 'browserMode', 'chromeProfileKey']);
+  const saved = await chrome.storage.local.get(['apiBase', 'token', 'pendingConnection', 'lastClientRequestId', 'lastOperationId', 'lastSourceUrl', 'market', 'browserMode', 'chromeProfileKey']);
   const appAddress = saved.apiBase || DEFAULT_API_BASE;
   $('api-base').value = appAddress;
   chromeProfileKey = saved.chromeProfileKey || crypto.randomUUID();
@@ -97,9 +105,22 @@ async function loadPopup() {
     $('page-title').textContent = tab.title || 'Current job posting';
     try { $('page-host').textContent = new URL(tab.url || '').hostname; } catch { $('page-host').textContent = ''; }
   }
-  setLocalLink('settings-link', `${saved.pipelineOrigin || appAddress}/?view=settings`);
+  if (saved.pendingConnection) {
+    try {
+      const { status } = await tellWorker({ type: 'finishConnection' });
+      if (status === 'approved') return loadPopup();
+      if (status === 'pending') {
+        showPendingConnection();
+        return;
+      }
+    } catch (error) {
+      showConnection('Connection unavailable', 'Make sure Job Search is running, then check the connection again.', { canReconnect: true });
+      feedback(error.message, 'error');
+      return;
+    }
+  }
   if (!saved.token) {
-    showConnection('Not paired', 'Generate a pairing code in Job Search Settings.', false, true);
+    showConnection('Not connected', 'Select Connect, then approve access in Job Search.', { canConnect: true });
     return;
   }
   try {
@@ -120,11 +141,11 @@ async function loadPopup() {
     }
     setConnection('Connected', 'connected');
   } catch (error) {
-    const needsCode = [401, 403].includes(error.status);
-    showConnection(needsCode ? 'Pairing required' : 'Connection unavailable',
-      needsCode ? 'Generate a new code in Job Search Settings and pair again.'
+    const needsApproval = error.status === 401;
+    showConnection(needsApproval ? 'Approval required' : 'Connection unavailable',
+      needsApproval ? 'Select Connect to approve this browser again.'
         : 'Make sure Job Search is running, then check the connection again.',
-      !needsCode, needsCode);
+      { canConnect: needsApproval, canReconnect: !needsApproval });
     feedback(error.message, 'error');
   }
 }
@@ -442,14 +463,14 @@ async function changeConnection(action) {
   if (connecting) return;
   connecting = true;
   feedback();
-  for (const id of ['reconnect-button', 'pair-button', 'save-api-base', 'pairing-code', 'api-base']) $(id).disabled = true;
+  for (const id of ['reconnect-button', 'connect-button', 'save-api-base', 'api-base']) $(id).disabled = true;
   try {
     await action();
   } catch (error) {
     feedback(error.message, 'error');
   } finally {
     connecting = false;
-    for (const id of ['reconnect-button', 'pair-button', 'save-api-base', 'pairing-code', 'api-base']) $(id).disabled = false;
+    for (const id of ['reconnect-button', 'connect-button', 'save-api-base', 'api-base']) $(id).disabled = false;
   }
 }
 
@@ -460,14 +481,12 @@ $('save-api-base').addEventListener('click', () => changeConnection(async () => 
   if (!$('feedback').textContent) feedback('Local address saved.');
 }));
 $('reconnect-button').addEventListener('click', () => changeConnection(loadPopup));
-$('pair-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  void changeConnection(async () => {
-    await tellWorker({ type: 'pair', apiBase: $('api-base').value.trim(), code: $('pairing-code').value.trim() });
-    $('pairing-code').value = '';
-    await loadPopup();
-  });
-});
+$('connect-button').addEventListener('click', () => changeConnection(async () => {
+  const { approvalUrl } = await tellWorker({ type: 'beginConnection', apiBase: $('api-base').value.trim() });
+  showPendingConnection();
+  await chrome.tabs.create({ url: approvalUrl, active: true });
+  window.close();
+}));
 
 async function readJob(usePageText = false) {
   if (readingJob || operationInProgress || savingApplied || !supportedTab) return;
@@ -598,15 +617,15 @@ $('browser-mode').addEventListener('change', () => {
 });
 $('disconnect-button').addEventListener('click', async () => {
   try {
-    await chrome.storage.local.remove(['token', 'pairingId', 'pipelineOrigin', 'lastOperationId', 'lastClientRequestId', 'lastSourceUrl']);
+    await chrome.storage.local.remove(['token', 'pairingId', 'pipelineOrigin', 'pendingConnection', 'lastOperationId', 'lastClientRequestId', 'lastSourceUrl']);
     window.location.reload();
   } catch (error) { feedback(error.message, 'error'); }
 });
 
-for (const id of ['pipeline-link', 'settings-link']) $(id).addEventListener('click', async (event) => {
+$('pipeline-link').addEventListener('click', async (event) => {
   event.preventDefault();
   try {
-    await chrome.tabs.create({url: $(id).href, active: true});
+    await chrome.tabs.create({ url: $('pipeline-link').href, active: true });
     window.close();
   } catch (error) {
     feedback(`Could not open Job Search. ${error.message}`, 'error');
@@ -614,6 +633,6 @@ for (const id of ['pipeline-link', 'settings-link']) $(id).addEventListener('cli
 });
 
 void loadPopup().catch((error) => {
-  showConnection('Connection unavailable', 'Check the connection again.', true, false);
+  showConnection('Connection unavailable', 'Check the connection again.', { canReconnect: true });
   feedback(error.message, 'error');
 });

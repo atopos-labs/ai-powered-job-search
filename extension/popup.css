@@ -131,7 +131,7 @@ h2 { font-size: 16px; font-weight: 650; }
 }
 #page-host:empty { display: none; }
 
-.country-row, .applied-controls, .pair-row, .option-grid {
+.country-row, .applied-controls, .option-grid {
   display: grid;
   gap: 8px;
 }
@@ -209,20 +209,8 @@ textarea { resize: vertical; }
 }
 #mark-applied { min-height: 36px; font-size: 12px; }
 
-.pair-row { grid-template-columns: minmax(0, 1fr) auto; }
-#pairing-code { font-variant-numeric: tabular-nums; letter-spacing: .10em; }
 .intro { font-size: 22px; line-height: 1.18; letter-spacing: -.035em; }
 .connection-panel .intro, .empty-state .intro { margin-bottom: 6px; }
-.connection-panel form { margin-top: 12px; }
-.text-link {
-  display: inline-flex;
-  min-height: 32px;
-  align-items: center;
-  margin-top: 4px;
-  color: var(--accent);
-  font-size: 12px;
-  text-underline-offset: 3px;
-}
 .connection-panel .disclosure { border-top: 1px solid var(--line); }
 
 .disclosure { margin-top: 4px; }

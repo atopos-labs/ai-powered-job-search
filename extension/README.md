@@ -4,13 +4,13 @@ Optional unpacked Chrome extension for reviewing a posting, starting application
 preparation and recording an application you submitted yourself.
 
 1. Start your personal workspace and open Settings → Advanced → Chrome extension
-   pairing. Select **Download extension ZIP** and extract the archive to a folder
+   connections. Select **Download extension ZIP** and extract the archive to a folder
    you can keep.
 2. Open `chrome://extensions`, enable **Developer mode**, and select **Load unpacked**.
    Choose the extracted folder that contains `manifest.json`. Use Chrome's
    Extensions menu to open or pin **Job Search Companion**.
-3. Generate a one-use pairing code in app Settings. Enter it in the extension
-   and select **Connect**.
+3. Select **Connect** in the extension, then **Allow** in the Job Search tab.
+   Return to your posting and reopen the extension.
 4. On a posting, read the extracted company, role, location and description.
    Confirm the review before starting preparation. Resume attachment needs its own
    explicit confirmation; a changed resume requires confirmation again.
@@ -18,7 +18,7 @@ preparation and recording an application you submitted yourself.
 
 The default backend is `http://127.0.0.1:8050`; another loopback address/port can be
 entered under Connection settings. Non-local backend addresses are refused.
-Pairing credentials stay in local extension storage and can be revoked in Settings.
+Connection credentials stay in local extension storage and can be revoked in Settings.
 The manifest's public key keeps the ID stable across local installs
 (`ckkbfnhlhiklpnepebgmgblcoeknkgnh`). To update, extract the new ZIP over the
 files in the same folder and select **Reload** on the extension's card.

@@ -255,6 +255,10 @@ class ChromeExtensionPairRequest(BaseModel):
     code: str = Field(..., min_length=8, max_length=8)
 
 
+class ChromeExtensionConnectionDecision(BaseModel):
+    allow: bool = Field(..., strict=True)
+
+
 class ChromeExtensionAppliedRequest(ChromeExtensionPreviewRequest):
     confirmed_submission: bool = False
     reviewed_apply_url: Optional[str] = Field(None, min_length=8, max_length=2048)

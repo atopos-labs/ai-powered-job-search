@@ -12,10 +12,11 @@ No app account, billing or cloud storage. No automatic application submission.
 ## What changed
 
 This history covers the local-first app through **29 November 2026**. The
-version **0.7.0** applies to the optional Chrome extension.
+version **0.8.0** applies to the optional Chrome extension.
 
 | Date | Change | What you can do |
 | --- | --- | --- |
+| 29 Nov 2026 | Job Search Companion 0.8.0 | Select Connect in Chrome and approve access in Job Search. [Installation and updates](#chrome-extension) |
 | 29 Nov 2026 | Job Search Companion 0.7.0 | Use the redesigned Chrome popup to review a posting, prepare an application, and record a submission. [Installation and updates](#chrome-extension) |
 | 29 Nov 2026 | OpenCode and discovery reliability | Select OpenCode for any of the five AI tasks. OpenCode and Codex browse with Chrome DevTools. UK search shows OpenCode analysis progress and counts saved postings separately from eligible roles. [Provider choices](#discovery-preparation-and-privacy) |
 | 27 Nov 2026 | Job Search Prep 0.6.0 | Download the extension from Settings, review a posting in Chrome, opt in to resume attachment, and recover an interrupted preparation. [Installation and updates](#chrome-extension) |
@@ -262,12 +263,12 @@ not proof of an employer receiving an application without evidence.
 a submission from the employer's page. Start your personal workspace with
 `Start.bat` and keep it running while using the extension.
 
-1. In **Settings → Advanced → Chrome extension pairing**, select **Download extension ZIP**
+1. In **Settings → Advanced → Chrome extension connections**, select **Download extension ZIP**
    and extract it to a folder you can keep.
 2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**,
    and select the extracted folder containing `manifest.json`.
-3. Generate a pairing code in Job Search Settings. Enter it in the extension
-   and select **Connect**.
+3. Open Job Search Companion and select **Connect**. Select **Allow** in the
+   Job Search tab, then return to your posting and reopen the extension.
 
 On a posting, select **Read job** and check the role, company, and application site.
 Choose whether to attach your resume, then confirm to start filling. Review the
@@ -277,7 +278,7 @@ record a submission, including one you completed without the extension.
 If a launch is interrupted, use **Check launch status** when offered and check
 for an open agent before retrying. To update the extension, extract the new ZIP
 into the same folder and select **Reload** in Chrome. You can revoke a browser's
-pairing in Job Search Settings. [Browser setup and offline packaging](extension/README.md)
+connection in Job Search Settings. [Browser setup and offline packaging](extension/README.md)
 
 The extension connects to the app on this computer. Keep the backend bound to
 loopback and keep its port private. The public key in the manifest keeps the
