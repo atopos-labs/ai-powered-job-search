@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "npm run lint && vite build",
+    "build": "npm run lint && vite build && node scripts/check-css-budget.mjs",
     "lint": "oxlint",
     "test": "node --test",
     "preview": "vite preview"

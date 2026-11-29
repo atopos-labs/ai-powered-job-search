@@ -31,6 +31,7 @@ import { getJobId, getJobUrl } from '../utils/jobPresentation';
 import { DEFAULT_FILTERS, PRESETS, savePresetFilters } from '../utils/shortlistUrlState';
 import { SIGNAL_OPTIONS } from '../utils/jobSignals';
 import { buildCompaniesQuery, buildShortlistQuery } from '../utils/shortlistQuery';
+import './pipeline.css';
 
 const JOBS_PER_PAGE = 20;
 const EMPTY_COMPANY_KEYS = [];
@@ -79,6 +80,21 @@ const DATE_TYPE_OPTIONS = [
   { value: 'added', label: 'Added date' },
   { value: 'applied', label: 'Applied date' },
 ];
+
+function LedgerHeading({ selection }) {
+  return (
+    <div role="rowgroup">
+      <div className="pipeline-table-heading" role="row">
+        <span className="pipeline-heading-role" role="columnheader">{selection}Role / employer</span>
+        <span role="columnheader">Fit</span>
+        <span role="columnheader">Signal</span>
+        <span role="columnheader">Stage</span>
+        <span role="columnheader">Date</span>
+        <span role="columnheader" aria-label="Actions" />
+      </div>
+    </div>
+  );
+}
 
 export default function ShortlistView({
   countries,
@@ -164,6 +180,7 @@ export default function ShortlistView({
   const shownJobs = jobs;
   const pageCount = Math.max(1, Math.ceil(total / JOBS_PER_PAGE));
   const activePage = Math.min(page, pageCount);
+  const dueCount = (followUpSummary.overdue || 0) + (followUpSummary.dueToday || 0);
   const visibleJobs = shownJobs;
 
   const isSplitActive = Boolean(splitPane && isDesktop);
@@ -173,19 +190,21 @@ export default function ShortlistView({
   const handlePrevJob = () => { if (hasPrevJob) onInspect?.(visibleJobs[selectedIndex - 1]); };
   const handleNextJob = () => { if (hasNextJob) onInspect?.(visibleJobs[selectedIndex + 1]); };
 
-  const allVisibleSelected = visibleJobs.length > 0 && visibleJobs.every((j) => selectedJobIds.includes(getJobId(j)));
-  const someVisibleSelected = visibleJobs.some((j) => selectedJobIds.includes(getJobId(j)));
+  const selectedIds = new Set(selectedJobIds);
+  const allVisibleSelected = visibleJobs.length > 0 && visibleJobs.every((j) => selectedIds.has(getJobId(j)));
+  const someVisibleSelected = visibleJobs.some((j) => selectedIds.has(getJobId(j)));
 
-  const toggleSelectAllVisible = () => {
+  const toggleSelectRoles = (roles) => {
     if (!setSelectedJobIds) return;
-    if (allVisibleSelected) {
-      const visibleIds = new Set(visibleJobs.map(getJobId));
-      setSelectedJobIds((prev) => prev.filter((id) => !visibleIds.has(id)));
-    } else {
-      const visibleIds = visibleJobs.map(getJobId);
-      setSelectedJobIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
-    }
+    const ids = new Set(roles.map(getJobId));
+    setSelectedJobIds((previous) => {
+      const selection = new Set(previous);
+      return [...ids].every((id) => selection.has(id))
+        ? previous.filter((id) => !ids.has(id))
+        : [...new Set([...previous, ...ids])];
+    });
   };
+  const toggleSelectAllVisible = () => toggleSelectRoles(visibleJobs);
 
   const toggleSelectJob = useCallback((id) => {
     if (!setSelectedJobIds) return;
@@ -304,13 +323,14 @@ export default function ShortlistView({
 
       if (visibleJobs.length === 0) return;
       if (viewMode !== 'list') return;
+      const scrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
 
       if (e.key === 'j' || e.key === 'ArrowDown') {
         e.preventDefault();
         setUsingRowShortcuts(true);
         setKeyboardActiveIndex((prev) => {
           const next = Math.min(visibleJobs.length - 1, prev + 1);
-          rowRefs.current[next]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          rowRefs.current[next]?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior });
           if (isSplitActive && selectedJob) {
             onInspect?.(visibleJobs[next]);
           }
@@ -321,7 +341,7 @@ export default function ShortlistView({
         setUsingRowShortcuts(true);
         setKeyboardActiveIndex((prev) => {
           const next = Math.max(0, prev - 1);
-          rowRefs.current[next]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          rowRefs.current[next]?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior });
           if (isSplitActive && selectedJob) {
             onInspect?.(visibleJobs[next]);
           }
@@ -407,21 +427,32 @@ export default function ShortlistView({
     }
   };
 
+  const requestStatusChange = (jobId, nextStatus, job) => {
+    clearStatusMutationError?.();
+    if (nextStatus === 'applied') {
+      setPendingSubmit(job);
+      return;
+    }
+    setPendingStatusChange({ jobId, status: nextStatus, job });
+    setStatusNote('');
+  };
+
   return (
     <Stack gap="md" className="pipeline-workspace">
-      <Group justify="space-between" align="center" wrap="wrap" className="workspace-page-heading">
-        <div><Title order={1} size="h2">My jobs</Title>
-          <Text size="sm" c="dimmed" aria-live="polite">{loading ? 'Loading jobs…' : error ? 'Job list unavailable' : total === 1 ? '1 matching job' : `${total.toLocaleString()} matching jobs`}</Text>
+      <Group component="header" justify="space-between" align="end" wrap="wrap" className="pipeline-header">
+        <div>
+          <Title order={1}>My jobs</Title>
+          <Text size="sm" className="pipeline-match-count" aria-live="polite">{loading ? 'Loading jobs…' : error ? 'Job list unavailable' : total === 1 ? '1 matching job' : `${total.toLocaleString()} matching jobs`}</Text>
         </div>
-        <Group gap="xs" wrap="wrap">
-          {pageCount > 1 && <Pagination size="xs" total={pageCount} value={activePage} onChange={setPage} />}
+        <Group gap="xs" wrap="wrap" className="pipeline-header-actions">
+          {onGoToday && dueCount > 0 && <Button variant="light" size="sm" className="pipeline-due" onClick={onGoToday}>{dueCount} follow-up{dueCount === 1 ? '' : 's'} due</Button>}
           <Button size="sm" leftSection={<Plus size={16} />} disabled={!onAddByLink} onClick={onAddByLink}>{addJobLabel}</Button>
           <Menu position="bottom-end" withinPortal>
             <Menu.Target>
               <ActionIcon size="lg" variant="default" aria-label="More job actions"><MoreHorizontal size={17} /></ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
-              {onGoToday && <Menu.Item onClick={onGoToday}>Follow-ups ({(followUpSummary.overdue || 0) + (followUpSummary.dueToday || 0)} due)</Menu.Item>}
+              {onGoToday && <Menu.Item onClick={onGoToday}>Follow-ups ({dueCount} due)</Menu.Item>}
               <Menu.Item leftSection={<Download size={15} />} onClick={onExport}>Export filtered roles as CSV</Menu.Item>
               <Menu.Item leftSection={<Keyboard size={15} />} onClick={onOpenHelpSheet}>Keyboard shortcuts</Menu.Item>
               <Menu.Item leftSection={<Sparkles size={15} />} onClick={() => setSearchDiffModalOpen(true)}>What's new</Menu.Item>
@@ -472,28 +503,24 @@ export default function ShortlistView({
             {hasFilters && <Button size="compact-xs" variant="subtle" onClick={resetFilters}>Clear filters</Button>}
           </Group>
         </Group>}
-        <Group gap="xs" wrap="nowrap" role="group" aria-label="Filter pipeline by stage" className="pipeline-stage-filters">
+        <div role="group" aria-label="Filter pipeline by stage" className="pipeline-stage-filters">
             {PIPELINE_STAGES.map((stage) => {
               const selected = status === stage.value;
               const count = stage.count(stageCounts);
               return (
-                <Button
+                <button
                   key={stage.value}
-                  size="xs"
-                  variant={selected ? 'light' : 'default'}
-                  color={selected ? 'blue' : undefined}
+                  type="button"
+                  className="pipeline-stage-filter"
                   aria-pressed={selected}
                   onClick={() => onFilterChange({ status: stage.value })}
                 >
-                  {stage.label} {Number.isFinite(count) ? count : '–'}
-                </Button>
+                  <span>{stage.label}</span>
+                  <strong>{Number.isFinite(count) ? count.toLocaleString() : '–'}</strong>
+                </button>
               );
             })}
-        </Group>
-        <Select className="jobs-mobile-stage" label="Application stage" value={status}
-          allowDeselect={false} onChange={value => value && onFilterChange({ status: value })}
-          data={[...PIPELINE_STAGES.map(stage => ({ value: stage.value, label: `${stage.value === 'ALL' ? 'All stages' : stage.label} (${stage.count(stageCounts) ?? '…'})` })),
-            ...(!PIPELINE_STAGES.some(stage => stage.value === status) ? [{ value: status, label: activeFilters.find(([name]) => name === 'Stage')?.[1]?.replaceAll('_', ' ') || status }] : [])]} />
+        </div>
       </Stack>
 
 
@@ -533,6 +560,21 @@ export default function ShortlistView({
         </AppFeedback>
       )}
 
+      {selectedJobIds.length > 0 && (
+        <Group justify="space-between" className="pipeline-bulk-actions">
+          <Group gap="sm">
+            <Text size="sm" fw={700}>{selectedJobIds.length} {selectedJobIds.length === 1 ? 'role' : 'roles'} selected</Text>
+            <Button size="xs" variant="subtle" onClick={() => setSelectedJobIds?.([])}>Clear selection</Button>
+          </Group>
+          <Group gap="xs">
+            <Button size="xs" loading={bulkUpdating} onClick={() => onBulkStatus?.(selectedJobIds, 'shortlisted')}>Save selected</Button>
+            <Button size="xs" variant="default" loading={bulkUpdating} onClick={() => onBulkStatus?.(selectedJobIds, 'archived')}>Archive selected</Button>
+          </Group>
+        </Group>
+      )}
+
+      <div className={`pipeline-results${isSplitActive && selectedJob ? ' pipeline-results--inspecting' : ''}`}>
+      <div className="pipeline-list">
       {viewMode === 'companies' ? (
         <Stack gap="xs">
           <Group justify="space-between" align="center" wrap="wrap">
@@ -561,22 +603,13 @@ export default function ShortlistView({
             </Stack>
           ) : (
           <>
-          {openKeys.length > 0 && (
-            <div className="company-group-column-heading" aria-hidden="true">
-              <span>Role / employer</span>
-              <span>Fit</span>
-              <span>Signal</span>
-              <span>Stage</span>
-              <span>Date</span>
-              <span>Actions</span>
-            </div>
-          )}
           <Accordion className="company-group-list" variant="default" multiple value={openKeys} onChange={(keys) => setOpenCompanyGroups({ queryKey: companiesQueryKey, keys })}>
               {companies.map((entry) => {
                 const key = entry.normalized;
                 const roles = companyJobs[key] || [];
                 const busy = companyJobsLoading[key];
                 const rolesError = companyJobsErrors[key];
+                const selectedInGroup = roles.filter((job) => selectedIds.has(getJobId(job))).length;
                 return (
                   <Accordion.Item key={key} value={key}>
                     <Accordion.Control>
@@ -600,7 +633,12 @@ export default function ShortlistView({
                       ) : roles.length === 0 ? (
                         <Text size="xs" c="dimmed">No matching roles are available. Refresh the pipeline to update this group.</Text>
                       ) : (
-                        <Stack className="company-group-roles" gap={4}>
+                        <>
+                        <Checkbox className="company-group-select-all" size="xs" label={`Select displayed roles at ${entry.company}`}
+                          checked={selectedInGroup === roles.length} indeterminate={selectedInGroup > 0 && selectedInGroup < roles.length}
+                          onChange={() => toggleSelectRoles(roles)} />
+                        <Stack className="company-group-roles" gap={0} role="table" aria-label={`Roles at ${entry.company}`}>
+                          <LedgerHeading />
                           {roles.map((job) => (
                             <JobCard
                               key={job.id || job.job_id || job.canonical_key}
@@ -608,15 +646,11 @@ export default function ShortlistView({
                               shortlistMode
                               onSignalFilter={(value) => onFilterChange({ signal: value })}
                               selectable
-                              selected={selectedJobIds.includes(getJobId(job))}
+                              selected={selectedIds.has(getJobId(job))}
+                              inspected={Boolean(isSplitActive && selectedJob && getJobId(job) === getJobId(selectedJob))}
                               onToggleSelect={toggleSelectJob}
                               onInspect={onInspect}
-                              onStatusChange={(jobId, nextStatus, targetJob) => {
-                                if (nextStatus === 'applied') { clearStatusMutationError?.(); setPendingSubmit(targetJob); return; }
-                                clearStatusMutationError?.();
-                                setPendingStatusChange({ jobId, status: nextStatus, job: targetJob });
-                                setStatusNote('');
-                              }}
+                              onStatusChange={requestStatusChange}
                               onRoleDispositionChange={onRoleDispositionChange}
                               onOutreach={onOutreach}
                               onPrepareAlternate={onPrepareAlternate}
@@ -626,10 +660,11 @@ export default function ShortlistView({
                               onTrackApplication={onTrackApplication}
                               preparationLoading={autofillLoadingJobIds.includes(getJobId(job))}
                               preparationDisabled={autofillLoadingJobIds.includes(getJobId(job))}
-                              onMarkSubmitted={setPendingSubmit}
+                              onMarkSubmitted={(role) => requestStatusChange(getJobId(role), 'applied', role)}
                             />
                           ))}
                         </Stack>
+                        </>
                       )}
                     </Accordion.Panel>
                   </Accordion.Item>
@@ -652,57 +687,14 @@ export default function ShortlistView({
         </Card>
       ) : (
         <>
-          {selectedJobIds.length > 0 && (
-            <Card withBorder radius="md" padding="xs">
-              <Group justify="space-between" align="center" wrap="wrap">
-                <Group gap="sm" align="center">
-                  <Badge size="md" variant="filled" color="blue">
-                    {selectedJobIds.length} {selectedJobIds.length === 1 ? 'role' : 'roles'} selected
-                  </Badge>
-                  <Button size="xs" variant="subtle" onClick={() => setSelectedJobIds?.([])}>Clear selection</Button>
-                </Group>
-                <Group gap="xs">
-                  <Button
-                    size="xs"
-                    color="blue"
-                    loading={bulkUpdating}
-                    onClick={() => onBulkStatus?.(selectedJobIds, 'shortlisted')}
-                  >
-                    Save selected
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="default"
-                    color="orange"
-                    loading={bulkUpdating}
-                    onClick={() => onBulkStatus?.(selectedJobIds, 'archived')}
-                  >
-                    Archive selected
-                  </Button>
-                </Group>
-              </Group>
-            </Card>
-          )}
-
-          <div className={`pipeline-results${isSplitActive && selectedJob ? ' pipeline-results--inspecting' : ''}`}>
-            <div className="pipeline-list">
               <Checkbox className="pipeline-mobile-select-all" size="xs" label="Select all visible roles"
                 checked={allVisibleSelected} indeterminate={someVisibleSelected && !allVisibleSelected}
                 onChange={toggleSelectAllVisible} aria-label="Select all visible roles" />
               <div className="pipeline-table" role="table" aria-label="Pipeline roles">
-                <div role="rowgroup">
-                  <div className="pipeline-table-heading" role="row">
-                    <span className="pipeline-heading-role" role="columnheader"><Checkbox size="xs"
+                <LedgerHeading selection={<Checkbox size="xs"
                       checked={allVisibleSelected} indeterminate={someVisibleSelected && !allVisibleSelected}
-                      onChange={toggleSelectAllVisible} aria-label="Select all visible roles" />Role / employer</span>
-                    <span role="columnheader">Fit</span>
-                    <span role="columnheader">Signal</span>
-                    <span role="columnheader">Stage</span>
-                    <span role="columnheader">Date</span>
-                    <span role="columnheader" aria-label="Actions" />
-                  </div>
-                </div>
-                <Stack gap={4} role="rowgroup">
+                      onChange={toggleSelectAllVisible} aria-label="Select all visible roles" />} />
+                <Stack gap={0} role="rowgroup">
                   {visibleJobs.map((job, idx) => (
                     <div key={job.id || job.job_id || job.canonical_key} ref={(el) => (rowRefs.current[idx] = el)} role="presentation">
                       <JobCard
@@ -710,21 +702,12 @@ export default function ShortlistView({
                         shortlistMode
                         onSignalFilter={(value) => onFilterChange({ signal: value })}
                         selectable
-                        selected={selectedJobIds.includes(getJobId(job))}
+                        selected={selectedIds.has(getJobId(job))}
+                        inspected={Boolean(isSplitActive && selectedJob && getJobId(job) === getJobId(selectedJob))}
                         isKeyboardActive={usingRowShortcuts && idx === keyboardActiveIndex}
                         onToggleSelect={toggleSelectJob}
                         onInspect={onInspect}
-                        onStatusChange={(jobId, nextStatus, targetJob) => {
-                          if (nextStatus === 'applied') {
-                            clearStatusMutationError?.();
-                            setPendingSubmit(targetJob);
-                            return;
-                          }
-                          clearStatusMutationError?.();
-                          setPendingStatusChange({ jobId, status: nextStatus, job: targetJob });
-                          setStatusNote('');
-                          clearStatusMutationError?.();
-                        }}
+                        onStatusChange={requestStatusChange}
                         onRoleDispositionChange={onRoleDispositionChange}
                         onOutreach={onOutreach}
                         onPrepareAlternate={onPrepareAlternate}
@@ -734,39 +717,45 @@ export default function ShortlistView({
                         onTrackApplication={onTrackApplication}
                         preparationLoading={autofillLoadingJobIds.includes(getJobId(job))}
                         preparationDisabled={autofillLoadingJobIds.includes(getJobId(job))}
-                        onMarkSubmitted={setPendingSubmit}
+                        onMarkSubmitted={(role) => requestStatusChange(getJobId(role), 'applied', role)}
                       />
                     </div>
                   ))}
                 </Stack>
               </div>
-            </div>
-            {isSplitActive && selectedJob && (
-              <aside className="pipeline-inspector">
-                <JobInspectorDrawer
-                  key={getJobId(selectedJob) || 'empty-split-role'}
-                  job={selectedJob}
-                  onClose={onCloseInspector || (() => onInspect?.(null))}
-                  onUpdateStatus={onStatusChange}
-                  onRoleDispositionChange={onRoleDispositionChange}
-                  onOutreach={onOutreach}
-                  onVerificationSaved={onVerificationSaved}
-                      preparationSessions={preparationSessions}
-                      onClosePreparation={onClosePreparation}
-                      onPrepare={onPrepareApplication}
-                  layoutMode="split"
-                  onPrevJob={handlePrevJob}
-                  onNextJob={handleNextJob}
-                  hasPrevJob={hasPrevJob}
-                  hasNextJob={hasNextJob}
-                  jobIndex={selectedIndex >= 0 ? selectedIndex : undefined}
-                  totalJobs={visibleJobs.length}
-                />
-              </aside>
-            )}
-          </div>
+              {pageCount > 1 && (
+                <Group component="nav" aria-label="Job pages" justify="space-between" gap="xs" className="pipeline-pagination">
+                  <Text size="sm" c="dimmed">{((activePage - 1) * JOBS_PER_PAGE + 1).toLocaleString()}–{Math.min(activePage * JOBS_PER_PAGE, total).toLocaleString()} of {total.toLocaleString()}</Text>
+                  <Pagination size="sm" total={pageCount} value={activePage} onChange={setPage} siblings={0} />
+                </Group>
+              )}
         </>
       )}
+      </div>
+        {isSplitActive && selectedJob && (
+          <aside className="pipeline-inspector" aria-label="Role file">
+            <JobInspectorDrawer
+              key={getJobId(selectedJob) || 'empty-split-role'}
+              job={selectedJob}
+              onClose={onCloseInspector || (() => onInspect?.(null))}
+              onUpdateStatus={onStatusChange}
+              onRoleDispositionChange={onRoleDispositionChange}
+              onOutreach={onOutreach}
+              onVerificationSaved={onVerificationSaved}
+              preparationSessions={preparationSessions}
+              onClosePreparation={onClosePreparation}
+              onPrepare={onPrepareApplication}
+              layoutMode="split"
+              onPrevJob={handlePrevJob}
+              onNextJob={handleNextJob}
+              hasPrevJob={hasPrevJob}
+              hasNextJob={hasNextJob}
+              jobIndex={selectedIndex >= 0 ? selectedIndex : undefined}
+              totalJobs={visibleJobs.length}
+            />
+          </aside>
+        )}
+      </div>
 
       <Modal opened={Boolean(pendingStatusChange)} onClose={() => { if (!savingStatus) { setPendingStatusChange(null); clearStatusMutationError?.(); } }} centered size="sm" title="Update application status?">
         <Stack gap="md">

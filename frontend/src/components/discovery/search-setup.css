@@ -1,13 +1,17 @@
 .search-setup {
-  --setup-ink: #16213a;
-  --setup-muted: #526078;
-  --setup-accent: #3255de;
-  --setup-active: #a53d25;
-  --setup-border: #d4d9e3;
-  --setup-field-border: #8995aa;
-  --setup-surface: #fdfdfe;
-  --setup-hover: #eef1fb;
-  --setup-focus: #3255de;
+  --setup-ink: #172c25;
+  --setup-muted: #4d6258;
+  --setup-accent: #126354;
+  --setup-active: #775200;
+  --setup-border: #cbd2c3;
+  --setup-field-border: #73897d;
+  --setup-surface: #fffdf6;
+  --setup-hover: #dfede1;
+  --setup-focus: #126354;
+  --setup-button: #126354;
+  --setup-button-hover: #0e5144;
+  --setup-button-pressed: #0c453b;
+  --setup-button-ink: white;
   min-width: 0;
   container: search-setup / inline-size;
   color: var(--setup-ink);
@@ -15,15 +19,19 @@
 }
 
 [data-mantine-color-scheme="dark"] .search-setup {
-  --setup-ink: #e8edfb;
-  --setup-muted: #b3c0db;
-  --setup-accent: #a7b8ff;
-  --setup-active: #ffae94;
-  --setup-border: #3f4a63;
-  --setup-field-border: #7886a5;
-  --setup-surface: #212b40;
-  --setup-hover: #293653;
-  --setup-focus: #a7b8ff;
+  --setup-ink: #ecf4e9;
+  --setup-muted: #afc3b8;
+  --setup-accent: #91dfbf;
+  --setup-active: #ffda72;
+  --setup-border: #3d544a;
+  --setup-field-border: #799286;
+  --setup-surface: #192922;
+  --setup-hover: #263d32;
+  --setup-focus: #91dfbf;
+  --setup-button: #a4e8c9;
+  --setup-button-hover: #b6f0d5;
+  --setup-button-pressed: #91dfbf;
+  --setup-button-ink: #102b22;
 }
 
 .search-setup .search-setup__main h2 {
@@ -86,6 +94,11 @@
 
 .search-setup .mantine-Textarea-input {
   padding: 10px 12px;
+}
+
+.search-setup :is(.mantine-Select-input, .mantine-Textarea-input)::placeholder {
+  color: var(--setup-muted);
+  opacity: 1;
 }
 
 .search-setup__choice {
@@ -175,8 +188,8 @@
   padding: 10px 20px;
   border: 1px solid transparent;
   border-radius: 5px;
-  color: #fff;
-  background: #3255de;
+  color: var(--setup-button-ink);
+  background: var(--setup-button);
   cursor: pointer;
   font: inherit;
   font-size: 14px;
@@ -184,8 +197,8 @@
   transition: background-color 150ms ease, transform 150ms ease;
 }
 
-.search-setup__button:hover { background: #2848c7; }
-.search-setup__button:active { background: #233cac; }
+.search-setup__button:hover { background: var(--setup-button-hover); }
+.search-setup__button:active { background: var(--setup-button-pressed); }
 
 @media (hover: hover) {
   .search-setup__button:hover { transform: translateY(-1px); }

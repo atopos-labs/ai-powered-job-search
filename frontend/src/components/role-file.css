@@ -1,0 +1,66 @@
+.role-file,
+.application-tracker-form { color: var(--app-text); overflow-wrap: anywhere; }
+
+.role-file-identity,
+.application-tracker-identity {
+  padding: 14px 16px;
+  border: 1px solid var(--app-divider);
+  border-radius: 9px;
+  background: var(--app-canvas);
+}
+
+.role-file-company { color: var(--app-primary); }
+
+.role-file-identity h2,
+.application-tracker-role {
+  margin: 4px 0 9px;
+  font-size: clamp(21px, 3vw, 28px);
+  line-height: 1.13;
+  font-weight: 720;
+  letter-spacing: -.035em;
+}
+
+.role-file-pane-header { border-bottom: 1px solid var(--app-divider); }
+.role-file-pane-header .mantine-ActionIcon-root { min-width: 32px; min-height: 32px; }
+.role-file .mantine-Tabs-tab { min-height: 44px; }
+.role-file .mantine-Tabs-tab[data-active] { color: var(--app-primary); font-weight: 650; }
+.role-file .mantine-Tabs-panel { padding-top: 16px; }
+.role-file-identity svg { flex: none; }
+
+.role-file-facts {
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--app-divider);
+  border-radius: 9px;
+  background: var(--app-divider);
+}
+
+.role-file-facts > div { min-width: 0; padding: 10px 12px; background: var(--app-surface); }
+
+.application-tracker-next {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.application-tracker-form .mantine-Divider-label {
+  color: var(--app-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.application-tracker-form .mantine-Group-root > div { min-width: 0; }
+
+.application-tracker-footer {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  padding: 12px 0 5px;
+  border-top: 1px solid var(--app-divider);
+  background: var(--app-surface);
+}
+
+@media (max-width: 480px) {
+  .application-tracker-next { grid-template-columns: minmax(0, 1fr); }
+  .application-tracker-form .mantine-Group-root[data-grow] > .mantine-TextInput-root { min-width: 100%; }
+}

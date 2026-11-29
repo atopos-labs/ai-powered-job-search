@@ -27,7 +27,7 @@ function drawSignal(canvas, position, pulse) {
   context.clearRect(0, 0, width, height);
   const at = (x, row) => traceY(x, row) * height;
   for (let row = 0; row < strands; row++) {
-    context.strokeStyle = row % 4 === 0 ? '#cbdbff' : 'rgba(178,202,255,.61)';
+    context.strokeStyle = row % 4 === 0 ? '#c4eedc' : 'rgba(157,222,195,.65)';
     context.lineWidth = row % 4 === 0 ? 1.25 : .85;
     context.beginPath();
     for (let i = 0; i <= 100; i++) {
@@ -42,12 +42,12 @@ function drawSignal(canvas, position, pulse) {
   const ry = Math.max(21, centerY - Math.min(...ys), Math.max(...ys) - centerY) + 9;
   const rx = Math.min(18, width * .037);
   context.beginPath(); context.ellipse(centerX, centerY, rx, ry, -.12, 0, Math.PI * 2);
-  context.strokeStyle = '#ffc195'; context.lineWidth = 1.8; context.stroke();
+  context.strokeStyle = '#ffda72'; context.lineWidth = 1.8; context.stroke();
   context.beginPath(); context.moveTo(centerX, centerY + ry + 6);
   context.lineTo(centerX, Math.min(height - 12, centerY + ry + 23));
-  context.strokeStyle = '#ffb183'; context.lineWidth = 1; context.stroke();
+  context.strokeStyle = '#ffcf57'; context.lineWidth = 1; context.stroke();
   for (let row = 0; row < strands; row += 4) {
-    context.fillStyle = '#ffcc9c';
+    context.fillStyle = '#ffe6a0';
     context.beginPath(); context.arc(centerX, at(position, row), 2, 0, 2 * Math.PI); context.fill();
   }
   if (pulse < 1) {

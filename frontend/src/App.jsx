@@ -16,14 +16,13 @@ import {
   Stack,
   Tabs,
   Text,
-  ThemeIcon,
   Tooltip,
   Menu,
   useMantineColorScheme,
   localStorageColorSchemeManager,
 } from '@mantine/core';
 import { useDisclosure, useMediaQuery, useSetState } from '@mantine/hooks';
-import { Bookmark, Briefcase, CalendarCheck, Compass, Keyboard, Moon, MoreHorizontal, Plus, RefreshCw, Search, Sparkles, Sun, UserRound } from 'lucide-react';
+import { Bookmark, Briefcase, CalendarCheck, ChevronDown, Keyboard, Moon, MoreHorizontal, Plus, RefreshCw, Search, Sparkles, Sun, Settings2 } from 'lucide-react';
 import FindJobsHeader from './components/discovery/FindJobsHeader';
 import SearchWorkflowGuide from './components/discovery/SearchWorkflowGuide';
 const SearchSetup = lazy(() => import('./components/discovery/SearchSetup'));
@@ -51,7 +50,7 @@ import { useQueryRequest, useRequestMutation, useResourceQuery } from './hooks/u
 import { parseUrlState, serializeUrlState, PRESETS, DEFAULT_FILTERS, presetFilters } from './utils/shortlistUrlState';
 
 const colorSchemeManager = localStorageColorSchemeManager({ key: 'foreign-job-search-theme-v2' });
-const WORKSPACE_ACCENT = ['#f5f1ff', '#ebe4ff', '#d6c9ff', '#c1adfc', '#ac90f2', '#8d6ddd', '#684abb', '#583da5', '#47338a', '#39296d'];
+const WORKSPACE_ACCENT = ['#edf8ee', '#d6f0df', '#acdfc5', '#85caad', '#4da68a', '#21866b', '#006855', '#005947', '#074a3d', '#083d32'];
 const NEUTRAL_GRAY = ['#fafafa', '#f2f2f2', '#e5e5e5', '#d4d4d4', '#b8b8b8', '#969696', '#767676', '#616161', '#404040', '#262626'];
 const SURFACE_EASING = 'cubic-bezier(.16, 1, .3, 1)';
 const DIALOG_TRANSITION = {
@@ -81,14 +80,14 @@ const NAV_ITEMS = [
   { id: 'today', label: 'Today', icon: CalendarCheck },
   { id: 'find', label: 'Find jobs', icon: Sparkles },
   { id: 'jobs', label: 'My jobs', icon: Briefcase },
-  { id: 'settings', label: 'Settings', icon: UserRound },
+  { id: 'settings', label: 'Settings', icon: Settings2 },
 ];
 
 export default function App() {
-  return <MantineProvider colorSchemeManager={colorSchemeManager} defaultColorScheme="dark" theme={{
+  return <MantineProvider colorSchemeManager={colorSchemeManager} defaultColorScheme="light" theme={{
     fontFamily: '"Segoe UI Variable", "Segoe UI", system-ui, sans-serif',
     headings: { fontFamily: 'inherit', fontWeight: '600' },
-    primaryColor: 'violet',
+    primaryColor: 'teal',
     primaryShade: 6,
     respectReducedMotion: true,
     components: {
@@ -100,15 +99,14 @@ export default function App() {
     defaultRadius: 'md',
     radius: { xs: '4px', sm: '5px', md: '7px', lg: '10px', xl: '14px' },
     colors: {
+      teal: WORKSPACE_ACCENT,
       violet: WORKSPACE_ACCENT,
       blue: WORKSPACE_ACCENT,
-      indigo: NEUTRAL_GRAY,
+      indigo: WORKSPACE_ACCENT,
       grape: NEUTRAL_GRAY,
       cyan: NEUTRAL_GRAY,
-      teal: NEUTRAL_GRAY,
-      green: NEUTRAL_GRAY,
       gray: NEUTRAL_GRAY,
-      dark: ['#f3f3f3', '#d5d6d7', '#b5b7b9', '#95989b', '#6f7376', '#424547', '#303234', '#232526', '#1b1d1e', '#171819'],
+      dark: ['#eff4ec', '#dae4d9', '#b0c4b2', '#8ba48f', '#647d68', '#425a47', '#293e31', '#213328', '#192a21', '#142219'],
     },
   }}><Workspace /></MantineProvider>;
 }
@@ -200,6 +198,7 @@ function Workspace() {
   const fetchPresets = presetsQuery.refresh;
   const actionQueueQuery = useResourceQuery('Follow-up queue request failed', '/api/applications/action-queue', { strictJson: true, statusOnly: true, initialOnlyLoading: true });
   const actionQueue = {
+    as_of: actionQueueQuery.data?.as_of,
     items: Array.isArray(actionQueueQuery.data?.items) ? actionQueueQuery.data.items : [],
     overdue_count: Number(actionQueueQuery.data?.overdue_count || 0),
     due_today_count: Number(actionQueueQuery.data?.due_today_count || 0),
@@ -651,7 +650,7 @@ function Workspace() {
     if (targetView && currentView === 'settings' && settingsDirty && targetView !== 'settings' && !window.confirm('You have unsaved settings. Leave without saving?')) return false;
     startTransition(() => {
       if (targetView) setCurrentView(targetView);
-      if (view || tab) setMyJobsTab(isHistory ? 'history' : 'pipeline');
+      if (view || tab) setMyJobsTab(isHistory ? 'history' : tab === 'activity' ? 'activity' : 'pipeline');
       if (preset) handleApplyPreset(preset);
     });
     return true;
@@ -1179,7 +1178,7 @@ function Workspace() {
         setCurrentView('find');
       } else {
         setCurrentView(view === 'shortlist' ? 'jobs' : view);
-        if (view === 'find') setMyJobsTab('pipeline');
+        if (view === 'find') setMyJobsTab(searchIsRunning ? 'activity' : 'pipeline');
       }
     });
     mobileNav.close();
@@ -1195,8 +1194,12 @@ function Workspace() {
   };
 
   const navigation = (
-    <Stack h="100%" gap={4}>
-      <Button className="workspace-new-job" variant="subtle" justify="flex-start" leftSection={<Plus size={18} />} onClick={() => {
+    <Stack h="100%" gap={4} className="workspace-rail">
+      <div className="workspace-identity">
+        <img src="/favicon.svg" alt="" width="37" height="37" />
+        <span>Job Search</span>
+      </div>
+      <Button className="workspace-new-job" variant="filled" justify="center" leftSection={<Plus size={18} />} onClick={() => {
         if (!handleCommandPaletteNavigate('jobs')) return;
         setManualLinkOpened(true);
         mobileNav.close();
@@ -1207,17 +1210,19 @@ function Workspace() {
           key={id}
           className="app-nav-link"
           label={label}
-          aria-label={label}
+          aria-label={id === 'find' && searchIsRunning ? 'Find jobs, search in progress' : label}
           leftSection={<Icon size={18} />}
+          rightSection={id === 'find' && searchIsRunning ? <span className="rail-search-running" title="Search in progress" /> : undefined}
           active={currentView === id}
           aria-current={currentView === id ? 'page' : undefined}
           component="a"
-          href={id === 'find' ? '?view=find' : id === 'today' ? '?view=today' : '/'}
+          href={`?view=${id}`}
           onClick={(event) => { event.preventDefault(); switchView(id); }}
         />
       ))}
-      <Text className="workspace-nav-label" mt="lg">Saved views</Text>
-      {presets.slice(0, 5).map((preset) => (
+      {presets.length > 0 && <details className="workspace-bookmarks" open>
+        <summary>Saved views<ChevronDown size={15} aria-hidden="true" /></summary>
+        {presets.map((preset) => (
         <NavLink
           key={preset.id}
           className="app-saved-view"
@@ -1229,11 +1234,12 @@ function Workspace() {
           onClick={() => { if (handleCommandPaletteNavigate('jobs', undefined, preset)) mobileNav.close(); }}
         />
       ))}
+      </details>}
       <NavLink
         className="app-nav-link workspace-settings-link"
         label="Settings"
         aria-label="Settings"
-        leftSection={<UserRound size={18} />}
+        leftSection={<Settings2 size={18} />}
         active={currentView === 'settings'}
         aria-current={currentView === 'settings' ? 'page' : undefined}
         component="a"
@@ -1246,21 +1252,19 @@ function Workspace() {
   return (
     <>
       <a className="skip-link" href="#workspace-main">Skip to content</a>
-      <AppShell
-
+      <AppShell layout="alt"
         padding={0}
         className="workspace-shell"
         header={{ height: 64 }}
-        navbar={{ width: 213, breakpoint: 'sm', collapsed: { mobile: !mobileNavOpened } }}
+        navbar={{ width: { sm: 202, lg: 232 }, breakpoint: 'sm', collapsed: { mobile: true } }}
       >
         <AppShell.Header className="workspace-header">
-          <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+          <div className="workspace-topbar">
             <Group gap="sm" wrap="nowrap">
               <Burger opened={mobileNavOpened} onClick={mobileNav.toggle} hiddenFrom="sm" size="sm" aria-label={mobileNavOpened ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpened} aria-controls={mobileNavOpened ? 'mobile-navigation' : undefined} />
-              <ThemeIcon size={32} radius="xl" variant="filled" className="workspace-mark"><Compass size={21} strokeWidth={1.8} /></ThemeIcon>
-              <Text fw={600} className="workspace-brand">Job Search</Text>
+              <WorkspaceSetup workspace={workspaceInfo} markets={marketSelectOptions} settingsDirty={currentView === 'settings' && settingsDirty} />
             </Group>
-            <Group gap="xs" wrap="nowrap" justify="flex-end">
+            <div className="workspace-utilities">
               <Button
                 variant="subtle"
                 className="workspace-search"
@@ -1292,20 +1296,19 @@ function Workspace() {
                   <Menu.Item leftSection={<Keyboard size={16} />} onClick={() => setShortcutsHelpOpen(true)}>Keyboard shortcuts</Menu.Item>
                 </Menu.Dropdown>
               </Menu>
-            </Group>
-          </Group>
+            </div>
+          </div>
         </AppShell.Header>
 
-        <AppShell.Navbar className="app-nav" p="md" visibleFrom="sm" aria-label="Workspace navigation">
+        <AppShell.Navbar className="app-nav" p={0} visibleFrom="sm" aria-label="Workspace navigation">
           {navigation}
         </AppShell.Navbar>
-        <Drawer opened={mobileNavOpened && !desktopNav} onClose={mobileNav.close} position="left" size="min(19rem, 90vw)" title="Workspace" classNames={{ body: 'navigation-drawer-body' }}>
+        <Drawer opened={mobileNavOpened && !desktopNav} onClose={mobileNav.close} position="left" size="min(19rem, 90vw)" title="Workspace" classNames={{ content: 'navigation-drawer', body: 'navigation-drawer-body' }}>
           <nav id="mobile-navigation" aria-label="Workspace navigation">{navigation}</nav>
         </Drawer>
 
         <AppShell.Main className="app-main" id="workspace-main" tabIndex={-1}>
           <Container fluid className="workspace-view">
-            <WorkspaceSetup workspace={workspaceInfo} markets={marketSelectOptions} settingsDirty={currentView === 'settings' && settingsDirty} />
             <div className="workspace-content" ref={contentRef}>
             <Suspense fallback={<Alert role="status" aria-live="polite" color="gray">Loading this workspace view…</Alert>}>
             {actionFeedback && (
@@ -1535,6 +1538,7 @@ function Workspace() {
       </AppShell>
 
       <CommandPaletteModal
+        presets={presets}
         opened={commandPaletteOpen}
         onClose={() => setCommandPaletteOpen(false)}
         onSelectJob={inspectJob}

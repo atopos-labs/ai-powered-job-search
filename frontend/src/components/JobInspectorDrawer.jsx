@@ -25,6 +25,7 @@ import {
   Tabs,
   Tooltip,
 } from '@mantine/core';
+import './role-file.css';
 import { Camera, ChevronLeft, ChevronRight, ExternalLink, Lock, MapPin, MessageSquareText, ShieldCheck } from 'lucide-react';
 import AppFeedback from './AppFeedback';
 import JobDescription, { jobDescriptionAsText } from './JobDescription';
@@ -219,8 +220,17 @@ export default function JobInspectorDrawer({
   );
 
   const inspectorContent = job ? (
+    <Stack className="role-file" gap="md">
+      <div className="role-file-identity">
+        <Text size="sm" fw={600} className="role-file-company">{job.company || 'Employer unlisted'}</Text>
+        <Title order={2}>{job.title || 'Untitled role'}</Title>
+        <Group gap={6} c="dimmed" wrap="nowrap">
+          <MapPin size={15} aria-hidden="true" />
+          <Text size="sm">{formatJobLocation(job, 'Location unverified')}</Text>
+        </Group>
+      </div>
     <Tabs value={detailTab} onChange={(value) => value && setDetailTab(value)} keepMounted={false}>
-      <Tabs.List grow>
+      <Tabs.List grow aria-label="Role file sections">
         <Tabs.Tab value="overview">Overview</Tabs.Tab>
         <Tabs.Tab value="evidence">Evidence</Tabs.Tab>
         <Tabs.Tab value="activity">Activity</Tabs.Tab>
@@ -233,7 +243,7 @@ export default function JobInspectorDrawer({
               {job.fit_assessed === false || (job.fit_assessed == null && !(Number(fit.score ?? job.fit_score) > 0 || Object.keys(fit.components || {}).length > 0)) ? (
                 <Badge color="gray" variant="light">Fit not assessed</Badge>
               ) : (
-                <Badge color={Number(fit.score ?? job.fit_score ?? 0) >= 80 ? 'gray' : 'gray'} variant="light">
+                <Badge color="gray" variant="light">
                   Fit {fit.score ?? job.fit_score}/100
                 </Badge>
               )}
@@ -243,8 +253,6 @@ export default function JobInspectorDrawer({
                 <Badge variant="outline" color="cyan">Advertised: {job.advertised_level.replaceAll('_', ' ')}</Badge>
               )}
             </Group>
-            <Title order={2} size="h3">{job.title || 'Untitled role'}</Title>
-            <Text fw={600}>{job.company || 'Employer unlisted'}</Text>
             {implicitSponsor && (
               <Stack gap={2}>
                 <Text size="sm">{implicitSponsor.employer_name} · {implicitSponsor.evidence_date}</Text>
@@ -255,13 +263,9 @@ export default function JobInspectorDrawer({
                 </Group>
               </Stack>
             )}
-            <Group gap={6} c="dimmed">
-              <MapPin size={15} />
-              <Text size="sm">{formatJobLocation(job, 'Location unverified')}</Text>
-            </Group>
           </Stack>
 
-          <SimpleGrid cols={2}>
+          <SimpleGrid cols={2} className="role-file-facts">
             <Metric label="Compensation" value={formatJobPay(job) || 'Not listed'} />
             <Metric label="Work mode" value={job.work_mode || 'Not specified'} />
             <Metric label="Posting" value={job.posting_status || 'Unverified'} />
@@ -589,13 +593,14 @@ export default function JobInspectorDrawer({
         </Stack>
       </Tabs.Panel>
     </Tabs>
+    </Stack>
   ) : null;
 
   if (layoutMode === 'split') {
     if (!job) return null;
     return (
-      <Card withBorder radius="lg" padding="md">
-        <Group justify="space-between" align="center" mb="md" pb="xs">
+      <Card withBorder radius="lg" padding="md" className="role-file-pane">
+        <Group justify="space-between" align="center" mb="md" pb="xs" className="role-file-pane-header">
           <Text fw={700}>Role file</Text>
           {navControls}
         </Group>
@@ -631,7 +636,7 @@ function Metric({ label, value }) {
   return (
     <Stack gap={2}>
       <Text size="xs" c="dimmed" tt="uppercase" fw={700}>{label}</Text>
-      <Text size="sm" fw={600} lineClamp={2}>{String(value ?? '—')}</Text>
+      <Text size="sm" fw={600}>{String(value ?? '—')}</Text>
     </Stack>
   );
 }

@@ -1,150 +1,126 @@
 import { useState } from 'react';
-import { ActionIcon, Badge, Button, Group, Loader, SegmentedControl, Stack, Text, Menu, Accordion } from '@mantine/core';
-import { Check, Clock, ExternalLink, ListTodo } from 'lucide-react';
+import { Accordion, ActionIcon, Button, Loader, Menu } from '@mantine/core';
+import { ArrowUpRight, Check, Clock, ListTodo } from 'lucide-react';
 
 const DEFAULT_ACTIONS = new Set([
   'Review the job and record the next concrete application step.',
   'Track employer response and update the application stage when it changes.',
 ]);
 
-function formatLocalDateTime(dueStr) {
-  if (!dueStr) return 'Unscheduled';
-  const clean = String(dueStr).slice(0, 10);
-  const dateObj = new Date(`${clean}T00:00:00`);
-  return dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const PAGE_SIZE = 5;
+
+function dateKey(value) {
+  return value ? String(value).slice(0, 10) : '';
 }
 
-function queueDueLabel(item) {
-  if (!item.next_action_due_at) return 'Unscheduled';
-  const due = String(item.next_action_due_at).slice(0, 10);
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  if (due < today) return `Overdue · ${formatLocalDateTime(due)}`;
-  if (due === today) return 'Due today';
-  return `Due ${formatLocalDateTime(due)}`;
+function getDueCategory(item, today) {
+  const due = dateKey(item.next_action_due_at);
+  if (!due) return 'unscheduled';
+  if (due < today) return 'overdue';
+  return due === today ? 'today' : 'upcoming';
 }
 
-function dueColor(item) {
-  if (!item.next_action_due_at) return 'gray';
-  const due = String(item.next_action_due_at).slice(0, 10);
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  return due < today ? 'red' : due === today ? 'orange' : 'blue';
+function dueLabel(item, category) {
+  if (category === 'unscheduled') return 'Unscheduled';
+  if (category === 'today') return 'Due today';
+  const date = new Date(`${dateKey(item.next_action_due_at)}T00:00:00`)
+    .toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return category === 'overdue' ? `Overdue · ${date}` : `Due ${date}`;
 }
 
-export default function FollowUpQueue({ queue, loading, onEdit, onComplete, onSnooze, defaultOpen = false }) {
+export default function FollowUpQueue({ queue, asOf, loading, open, onOpenChange, filter, onFilterChange, onEdit, onComplete, onSnooze }) {
   const [showAll, setShowAll] = useState(false);
-  const [filter, setFilter] = useState('all');
-
   const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const allItems = Array.isArray(queue?.items) ? queue.items : [];
-
-  const filteredItems = allItems.filter((item) => {
-    if (filter === 'all') return true;
-    const due = item.next_action_due_at ? String(item.next_action_due_at).slice(0, 10) : null;
-    if (filter === 'overdue') return due && due < today;
-    if (filter === 'today') return due && due === today;
-    if (filter === 'upcoming') return due && due > today;
-    if (filter === 'unscheduled') return !due;
-    return true;
+  const today = asOf || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const items = Array.isArray(queue?.items) ? queue.items : [];
+  const categories = { overdue: [], today: [], upcoming: [], unscheduled: [] };
+  const taggedItems = items.map((item) => {
+    const category = getDueCategory(item, today);
+    const entry = { item, category };
+    categories[category].push(entry);
+    return entry;
   });
-
-  const visibleItems = showAll ? filteredItems : filteredItems.slice(0, 5);
+  const filters = [
+    { key: 'all', label: 'All', count: items.length },
+    { key: 'overdue', label: 'Overdue', count: categories.overdue.length },
+    { key: 'today', label: 'Today', count: categories.today.length },
+    { key: 'upcoming', label: 'Upcoming', count: categories.upcoming.length },
+    { key: 'unscheduled', label: 'Unscheduled', count: categories.unscheduled.length },
+  ];
+  const filteredItems = filter === 'all' ? taggedItems : categories[filter];
+  const visibleItems = showAll ? filteredItems : filteredItems.slice(0, PAGE_SIZE);
 
   return (
-    <Accordion className="agenda" variant="default" defaultValue={defaultOpen ? 'follow-ups' : undefined}>
+    <Accordion className="daily-agenda" variant="default" order={2} value={open ? 'follow-ups' : null} onChange={(value) => onOpenChange(value === 'follow-ups')}>
       <Accordion.Item value="follow-ups">
-        <Accordion.Control>
-          <Group justify="space-between" wrap="wrap">
-            <Group gap="sm">
-              <ListTodo size={18} aria-hidden="true" />
-              <Stack gap={2}>
-                <Text component="span" className="agenda-title">Follow-ups</Text>
-              </Stack>
-            </Group>
-            <Text component="span" size="sm" c="dimmed">{loading ? 'Loading' : `${allItems.length} open`}</Text>
-          </Group>
+        <Accordion.Control icon={<ListTodo size={18} aria-hidden="true" />}>
+          <span className="daily-agenda-title">Follow-ups</span>
+          <span className="daily-section-count">{loading ? 'Loading' : `${items.length} open`}</span>
         </Accordion.Control>
         <Accordion.Panel>
-        {loading ? (
-          <Group py="sm"><Loader size="xs" /><Text size="sm" c="dimmed">Loading follow-ups…</Text></Group>
-        ) : allItems.length === 0 ? (
-          <Text size="sm" c="dimmed">No open follow-ups. Add a next action from a saved role.</Text>
-        ) : (
-          <Stack gap="xs">
-            <Group className="follow-up-filters" justify="space-between" align="center" wrap="wrap" gap="xs">
-              <SegmentedControl
-                aria-label="Filter follow-ups by due date"
-                size="xs"
-                value={filter}
-                onChange={setFilter}
-                data={[
-                  { label: `All (${allItems.length})`, value: 'all' },
-                  { label: `Overdue (${queue?.overdue_count || 0})`, value: 'overdue' },
-                  { label: `Today (${queue?.due_today_count || 0})`, value: 'today' },
-                  { label: `Upcoming (${queue?.upcoming_count || 0})`, value: 'upcoming' },
-                ]}
-              />
-            </Group>
-
-            {filteredItems.length === 0 ? (
-              <Text size="sm" c="dimmed" py="xs">No follow-ups matching “{filter}”.</Text>
-            ) : (
-              <div className="follow-up-list" role="list" aria-label="Open follow-ups">
-                {visibleItems.map((item) => {
-                  const action = String(item.next_action || '').trim();
-                  const showAction = action && !DEFAULT_ACTIONS.has(action);
-                  return (
-                    <div className="follow-up-row" key={item.job_id} role="listitem">
-                      <div className="follow-up-copy">
-                        <Stack gap={2}>
-                          <Group className="follow-up-title" gap={4} wrap="nowrap">
-                            <Text size="sm" fw={600} lineClamp={2}>{item.title || item.job_id}</Text>
-                            {item.apply_url && (
-                              <ActionIcon component="a" href={item.apply_url} target="_blank" rel="noreferrer" variant="subtle" size="md" aria-label="Open job posting">
-                                <ExternalLink size={14} />
-                              </ActionIcon>
-                            )}
-                          </Group>
-                          <Text size="xs" c="dimmed">
-                            {[item.company, item.country_code].filter(Boolean).join(' · ')}
-                          </Text>
-                          {showAction && <Text size="xs" mt={4}>{action}</Text>}
-                        </Stack>
-                      </div>
-                      <Group className="follow-up-actions" gap="xs" wrap="nowrap">
-                        <Badge color={dueColor(item)} variant="light">{queueDueLabel(item)}</Badge>
-                        <Button size="xs" variant="default" onClick={(event) => onEdit(item, event.currentTarget)}>Edit</Button>
-                        <Menu shadow="md" width={140}>
-                          <Menu.Target>
-                            <Button size="xs" variant="subtle" leftSection={<Clock size={12} />}>Snooze</Button>
-                          </Menu.Target>
-                          <Menu.Dropdown>
-                            <Menu.Item onClick={() => onSnooze(item, 1)}>+1 day</Menu.Item>
-                            <Menu.Item onClick={() => onSnooze(item, 3)}>+3 days</Menu.Item>
-                            <Menu.Item onClick={() => onSnooze(item, 7)}>+7 days</Menu.Item>
-                            <Menu.Item onClick={() => onSnooze(item, 14)}>+14 days</Menu.Item>
-                          </Menu.Dropdown>
-                        </Menu>
-                        <Button size="xs" color="blue" variant="light" leftSection={<Check size={13} />} onClick={() => onComplete(item)}>Done</Button>
-                      </Group>
-                    </div>
-                  );
-                })}
+          {loading ? (
+            <p className="daily-empty daily-loading" role="status"><Loader size="xs" /> Loading follow-ups…</p>
+          ) : items.length === 0 ? (
+            <p className="daily-empty">No open follow-ups. Add a next action from a saved role.</p>
+          ) : (
+            <>
+              <div className="daily-filters" role="group" aria-label="Filter follow-ups by due date">
+                {filters.map(({ key, label, count }) => (
+                  <button key={key} type="button" aria-pressed={filter === key} onClick={() => onFilterChange(key)}>
+                    {label} <span>{count}</span>
+                  </button>
+                ))}
               </div>
-            )}
 
-            {filteredItems.length > 5 && (
-              <Group justify="space-between" align="center">
-                <Text size="xs" c="dimmed">{showAll ? `Showing all ${filteredItems.length}` : `Showing 5 of ${filteredItems.length}`}</Text>
-                <Button size="xs" variant="subtle" onClick={() => setShowAll((value) => !value)}>
-                  {showAll ? 'Show fewer' : `Show all ${filteredItems.length}`}
-                </Button>
-              </Group>
-            )}
-          </Stack>
-        )}
+              {filteredItems.length === 0 ? (
+                <p className="daily-empty" role="status">No follow-ups match this filter.</p>
+              ) : (
+                <ul className="daily-follow-ups" aria-label="Open follow-ups">
+                  {visibleItems.map(({ item, category }) => {
+                    const action = String(item.next_action || '').trim();
+                    const showAction = action && !DEFAULT_ACTIONS.has(action);
+                    const roleTitle = item.title || item.job_id;
+                    return (
+                      <li className="daily-follow-up" key={item.job_id}>
+                        <div className="daily-follow-up-heading">
+                          <span className="daily-due" data-category={category}>{dueLabel(item, category)}</span>
+                          {item.apply_url && (
+                            <ActionIcon component="a" href={item.apply_url} target="_blank" rel="noreferrer" variant="subtle" aria-label={`Open job posting for ${roleTitle}`}>
+                              <ArrowUpRight size={16} />
+                            </ActionIcon>
+                          )}
+                        </div>
+                        <h3>{roleTitle}</h3>
+                        <p className="daily-follow-up-meta">{[item.company, item.country_code].filter(Boolean).join(' · ')}</p>
+                        {showAction && <p className="daily-follow-up-action">{action}</p>}
+                        <div className="daily-follow-up-buttons">
+                          <Button size="xs" variant="default" onClick={(event) => onEdit(item, event.currentTarget)}>Edit</Button>
+                          <Menu shadow="md" width={140}>
+                            <Menu.Target>
+                              <Button size="xs" variant="subtle" leftSection={<Clock size={13} />}>Snooze</Button>
+                            </Menu.Target>
+                            <Menu.Dropdown>
+                              {[1, 3, 7, 14].map((days) => <Menu.Item key={days} onClick={() => onSnooze(item, days)}>+{days} {days === 1 ? 'day' : 'days'}</Menu.Item>)}
+                            </Menu.Dropdown>
+                          </Menu>
+                          <Button size="xs" variant="light" leftSection={<Check size={15} />} onClick={() => onComplete(item)}>Done</Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {filteredItems.length > PAGE_SIZE && (
+                <div className="daily-queue-footer">
+                  <span>{showAll ? `Showing all ${filteredItems.length}` : `Showing ${PAGE_SIZE} of ${filteredItems.length}`}</span>
+                  <Button size="xs" variant="subtle" onClick={() => setShowAll((value) => !value)}>
+                    {showAll ? 'Show fewer' : `Show all ${filteredItems.length}`}
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
         </Accordion.Panel>
       </Accordion.Item>
     </Accordion>

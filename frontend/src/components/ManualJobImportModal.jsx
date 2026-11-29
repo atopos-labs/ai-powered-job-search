@@ -1,3 +1,4 @@
+import IntakeSteps from './IntakeSteps';
 import { useState } from 'react';
 import {
   Accordion,
@@ -147,6 +148,7 @@ export default function ManualJobImportModal({ opened, onClose, countries, defau
   return (
     <Modal opened={opened} onClose={close} title="Upload job CSV" size="xl" centered>
       <Stack gap="md">
+        <IntakeSteps source="Choose file" review="Review rows" reviewing={Boolean(preview)} />
         <Text size="sm" c="dimmed">
           One selected market applies to every row. Use one job per row. The downloaded template has the exact headers; open the column guide for formats, limits, and examples.
         </Text>
@@ -177,7 +179,7 @@ export default function ManualJobImportModal({ opened, onClose, countries, defau
           leftSection={<FileUp size={15} />}
           clearable
         />
-        <Accordion variant="separated" defaultValue="columns">
+        <Accordion variant="separated">
           <Accordion.Item value="columns">
             <Accordion.Control>Column guide · all {COLUMN_GUIDE.length} columns</Accordion.Control>
             <Accordion.Panel>

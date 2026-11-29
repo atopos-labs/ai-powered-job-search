@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { useQueryRequest, useRequestMutation, useResourceQuery } from '../hooks/useRequests';
 import ProviderModelField from '../components/ProviderModelField';
+import { SearchPreferenceFields } from '../components/WorkspaceSetup';
+import { useMediaQuery } from '@mantine/hooks';
+import './ConfigView.css';
 import { browserDiscoveryOptions, postingAnalysisOptions } from '../utils/discoveryPresentation';
 import {
   Accordion,
@@ -32,12 +35,14 @@ import {
   Check,
   ChevronDown,
   Download,
-  FileCheck,
   FileCode2,
   FileText,
   FileUp,
   Save,
   ShieldCheck,
+  Search,
+  SlidersHorizontal,
+  Workflow,
   Trash2,
   UploadCloud,
   UserRound,
@@ -119,6 +124,10 @@ const AI_PROVIDER_TASKS = [
 ];
 
 export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOpenSourceHealth, onOpenOutcomeFunnel, onOpenPreferenceFeedback }) {
+  const compactLayout = useMediaQuery('(max-width: 70em)');
+  const [section, setSection] = useState('candidate');
+  const [advancedItems, setAdvancedItems] = useState([]);
+  const workPreferencesControl = useRef(null);
   const [documents, setDocuments] = useState(null);
   const [jsonDrafts, setJsonDrafts] = useState({});
   const [loading, setLoading] = useState(true);
@@ -302,43 +311,54 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
   }
 
   return (
-    <Stack gap="md" className="config-workspace">
-      <Group justify="space-between" align="flex-end" wrap="wrap" className="config-save-bar">
+    <Stack gap="lg" className="config-workspace">
+      <header className="settings-header">
         <div>
-          <Title order={1} size="h2">Settings {hasUnsavedChanges && <Text component="span" size="xs" c="orange">· Unsaved changes</Text>}</Title>
-          <Text size="sm" c="dimmed" mt={4}>Manage your profile, search defaults and AI providers.</Text>
+          <Title order={1}>Settings</Title>
+          <Text c="dimmed">Manage your profile, job search, and AI providers.</Text>
         </div>
+      </header>
+
+      <Group component="section" aria-label="Settings actions" justify="space-between" className="config-save-bar">
+        <Text size="sm" role="status" className="settings-save-status" data-dirty={hasUnsavedChanges}>
+          <span aria-hidden="true" />{hasUnsavedChanges ? 'Unsaved changes' : 'All changes saved'}
+        </Text>
         <Group gap="xs">
           <Menu position="bottom-end" withinPortal>
-            <Menu.Target><Button variant="default" size="xs" leftSection={<Activity size={14} />}>Diagnostics & feedback</Button></Menu.Target>
+            <Menu.Target><Button variant="default" leftSection={<Activity size={15} />}>Diagnostics & feedback</Button></Menu.Target>
             <Menu.Dropdown>
               <Menu.Item onClick={onOpenSourceHealth}>Source health</Menu.Item>
               <Menu.Item onClick={onOpenOutcomeFunnel}>Application outcomes</Menu.Item>
               <Menu.Item onClick={onOpenPreferenceFeedback}>Preference feedback</Menu.Item>
             </Menu.Dropdown>
           </Menu>
-          <Button size="xs" onClick={save} disabled={!hasUnsavedChanges} loading={saving} leftSection={saving ? undefined : <Save size={15} />}>Save changes</Button>
+          <Button onClick={save} disabled={!hasUnsavedChanges} loading={saving} leftSection={<Save size={15} />}>Save changes</Button>
         </Group>
       </Group>
 
-      {error && <Alert color="red" title="Not saved" icon={<AlertCircle size={16} />} withCloseButton onClose={() => setError('')}>{error}</Alert>}
-      {notice && <Alert color="blue" title="Saved locally" icon={<Check size={16} />} withCloseButton onClose={() => setNotice('')}>{notice}</Alert>}
+      {error && <Alert color="red" title="Could not save settings" icon={<AlertCircle size={16} />} withCloseButton onClose={() => setError('')}>{error}</Alert>}
+      {notice && <Alert color="blue" icon={<Check size={16} />} withCloseButton onClose={() => setNotice('')}>{notice}</Alert>}
 
-      <p className="storage-note"><ShieldCheck size={16} />Your profile is stored on this device. AI tasks may send relevant posting or profile details to your chosen provider.</p>
-
-      <Tabs defaultValue="candidate" keepMounted={false}>
-        <Tabs.List aria-label="Settings sections">
-          <Tabs.Tab value="candidate" leftSection={<UserRound size={15} />}>Profile & resume</Tabs.Tab>
-          <Tabs.Tab value="scout">Search defaults</Tabs.Tab>
-          <Tabs.Tab value="ai-providers">AI providers</Tabs.Tab>
-          <Tabs.Tab value="preferences">Preferences</Tabs.Tab>
-          <Tabs.Tab value="advanced" leftSection={<FileCode2 size={15} />}>Advanced</Tabs.Tab>
+      <Tabs
+        value={section}
+        onChange={setSection}
+        orientation={compactLayout ? 'horizontal' : 'vertical'}
+        keepMounted={false}
+        variant="unstyled"
+        className="settings-layout"
+      >
+        <Tabs.List aria-label="Settings sections" className="settings-nav">
+          <Tabs.Tab value="candidate" leftSection={<UserRound size={17} />}>Profile & resume</Tabs.Tab>
+          <Tabs.Tab value="scout" leftSection={<Search size={17} />}>Search defaults</Tabs.Tab>
+          <Tabs.Tab value="preferences" leftSection={<SlidersHorizontal size={17} />}>Preferences</Tabs.Tab>
+          <Tabs.Tab value="ai-providers" leftSection={<Workflow size={17} />}>AI providers</Tabs.Tab>
+          <Tabs.Tab value="advanced" leftSection={<FileCode2 size={17} />}>Advanced</Tabs.Tab>
         </Tabs.List>
 
-        <Tabs.Panel value="candidate" pt="md">
+        <Tabs.Panel value="candidate" className="settings-panel">
           <Stack gap="md">
             <Card withBorder>
-              <Stack gap="sm">
+              <Stack gap="md">
                 <SectionTitle title="Personal details" detail="Used to assess location eligibility and personalize application material." />
                 <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
                   <TextInput label="Full name" value={identity.full_name || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'full_name'], event.currentTarget.value)} />
@@ -362,15 +382,21 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
                       <TextInput label="Gender" value={identity.gender || ''} onChange={(event) => updateProfile(['candidate', 'identity', 'gender'], event.currentTarget.value)} />
                   </SimpleGrid>
                 </details>
-                {demo ? <Text size="sm" c="dimmed">Resume uploads are available in your personal workspace.</Text> : <ResumeDropzone
-                  resumePath={identity.resume_path || ''}
-                  onPathChange={(val) => updateProfile(['candidate', 'identity', 'resume_path'], val)}
-                />}
                 <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
                   <TextInput label="LinkedIn" value={links.linkedin || ''} onChange={(event) => updateProfile(['candidate', 'links', 'linkedin'], event.currentTarget.value)} />
                   <TextInput label="GitHub" value={links.github || ''} onChange={(event) => updateProfile(['candidate', 'links', 'github'], event.currentTarget.value)} />
                   <TextInput label="Portfolio" value={links.portfolio || ''} onChange={(event) => updateProfile(['candidate', 'links', 'portfolio'], event.currentTarget.value)} />
                 </SimpleGrid>
+              </Stack>
+            </Card>
+
+            <Card withBorder>
+              <Stack gap="md">
+                <SectionTitle title="Resume" detail="Keep a local PDF ready for application preparation." />
+                {demo ? <Text size="sm" c="dimmed">Resume uploads are available in your personal workspace.</Text> : <ResumeDropzone
+                  resumePath={identity.resume_path || ''}
+                  onPathChange={(val) => updateProfile(['candidate', 'identity', 'resume_path'], val)}
+                />}
               </Stack>
             </Card>
 
@@ -436,18 +462,28 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
           </Stack>
         </Tabs.Panel>
 
-        <Tabs.Panel value="preferences" pt="md">
+        <Tabs.Panel value="preferences" className="settings-panel">
           <Stack gap="md">
             <Card withBorder>
-              <Stack gap="sm">
-                <SectionTitle title="Work preferences" detail="Controls locations, work modes, relocation timing, and ATS screening defaults." />
-                <Text size="sm" c="dimmed">Edit matching skills and search preferences under Profile & resume → Technical profile. The detailed work-preferences document is available in Advanced.</Text>
+              <Stack gap="md">
+                <SectionTitle title="Work preferences" detail="Choose the jobs, locations, and arrangements you want to pursue." />
+                <SearchPreferenceFields candidate={candidate} markets={markets} onChange={(group, key, value) => updateProfile(['candidate', group, key], value)} />
               </Stack>
+            </Card>
+            <Card withBorder>
+              <Group justify="space-between" align="center">
+                <SectionTitle title="Detailed work preferences" detail="Edit relocation timing and the full work-preferences document." />
+                <Button variant="default" onClick={() => {
+                  setAdvancedItems((items) => items.includes('work-preferences-json') ? items : [...items, 'work-preferences-json']);
+                  setSection('advanced');
+                  requestAnimationFrame(() => workPreferencesControl.current?.focus());
+                }}>Open work preferences JSON</Button>
+              </Group>
             </Card>
           </Stack>
         </Tabs.Panel>
 
-        <Tabs.Panel value="scout" pt="md">
+        <Tabs.Panel value="scout" className="settings-panel">
           <Card withBorder>
             <Stack gap="md">
               <SectionTitle title="Search defaults" detail="Used by Find jobs unless you change a setting for one run." />
@@ -465,13 +501,13 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
           </Card>
         </Tabs.Panel>
 
-        <Tabs.Panel value="ai-providers" pt="md">
+        <Tabs.Panel value="ai-providers" className="settings-panel">
           <AIProviderSettings settings={settings} onChange={updateSettings} />
         </Tabs.Panel>
 
-        <Tabs.Panel value="advanced" pt="md">
+        <Tabs.Panel value="advanced" className="settings-panel">
           <Stack gap="md">
-            <Accordion variant="separated">
+            <Accordion variant="separated" multiple value={advancedItems} onChange={setAdvancedItems}>
               <Accordion.Item value="chrome-preparation">
                 <Accordion.Control>Chrome extension pairing</Accordion.Control>
                 <Accordion.Panel>
@@ -510,7 +546,7 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
                 <Accordion.Panel><JsonEditor title="Complete candidate profile" description="Edit candidate_profile.json. Keep verified claims evidence-backed." value={jsonDrafts.candidate_profile} onChange={(value) => setJsonDrafts((current) => ({ ...current, candidate_profile: value }))} onApply={() => applyJsonDraft('candidate_profile')} /></Accordion.Panel>
               </Accordion.Item>
               <Accordion.Item value="work-preferences-json">
-                <Accordion.Control>Detailed work preferences JSON</Accordion.Control>
+                <Accordion.Control ref={workPreferencesControl}>Detailed work preferences JSON</Accordion.Control>
                 <Accordion.Panel><JsonEditor title="Complete work preferences" description="Edit work_preferences.json. Arrays are JSON arrays; booleans must be true or false." value={jsonDrafts.work_preferences} onChange={(value) => setJsonDrafts((current) => ({ ...current, work_preferences: value }))} onApply={() => applyJsonDraft('work_preferences')} /></Accordion.Panel>
               </Accordion.Item>
             </Accordion>
@@ -532,12 +568,13 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
           </Stack>
         </Tabs.Panel>
       </Tabs>
+      <p className="settings-privacy"><ShieldCheck size={16} />Your profile is stored on this device. AI tasks may send relevant posting or profile details to your chosen provider.</p>
     </Stack>
   );
 }
 
-function SectionTitle({ title, detail }) {
-  return <div className="settings-section-title"><Title order={2} size="h4">{title}</Title><Text size="sm" c="dimmed" mt={3}>{detail}</Text></div>;
+function SectionTitle({ id, title, detail }) {
+  return <div className="settings-section-title"><Title id={id} order={2} size="h4">{title}</Title><Text size="sm" c="dimmed" mt={3}>{detail}</Text></div>;
 }
 
 function AIProviderSettings({ settings, onChange }) {
@@ -548,7 +585,7 @@ function AIProviderSettings({ settings, onChange }) {
 
   return (
     <section className="ai-provider-settings" aria-labelledby="ai-provider-heading">
-      <Title id="ai-provider-heading" order={2} size="h4">Default providers by task</Title>
+      <SectionTitle id="ai-provider-heading" title="Default providers by task" detail="Choose which provider each job search task uses." />
       <div className="ai-provider-list">
         {AI_PROVIDER_TASKS.map(({ key, label, description, options, defaultValue }) => (
           <div className="ai-provider-row" key={key}>
@@ -574,7 +611,7 @@ function AIProviderSettings({ settings, onChange }) {
         <Stack gap="md" pb="md">
           <Text size="sm" c="dimmed">Sign in to the selected CLI on the computer running Job Search. Leave executable paths blank for automatic detection.</Text>
           <div>
-            <Title order={3} size="h6">Google Gemini CLI</Title>
+            <Title order={3} size="h5">Google Gemini CLI</Title>
             <Text size="sm" c="dimmed">Uses the <code>gemini</code> command for posting analysis, saved link checks and repost matching.</Text>
             <SimpleGrid cols={{ base: 1, sm: 2 }} mt="xs">
               <ProviderModelField label="Google Gemini model" options={modelOptions?.gemini} value={settings.gemini_analysis_model} allowDefault onChange={(value) => onChange('gemini_analysis_model', value)} />
@@ -582,7 +619,7 @@ function AIProviderSettings({ settings, onChange }) {
             </SimpleGrid>
           </div>
           <div>
-            <Title order={3} size="h6">Gemini Antigravity</Title>
+            <Title order={3} size="h5">Gemini Antigravity</Title>
             <Text size="sm" c="dimmed">Uses the <code>agy</code> command for additional web discovery and application preparation.</Text>
             <SimpleGrid cols={{ base: 1, sm: 2 }} mt="xs">
               <ProviderModelField label="Antigravity model" options={modelOptions?.antigravity} value={settings.gemini_model} onChange={(value) => onChange('gemini_model', value)} />
@@ -600,7 +637,7 @@ function AIProviderSettings({ settings, onChange }) {
             </SimpleGrid>
           </div>
           <div>
-            <Title order={3} size="h6">Codex CLI</Title>
+            <Title order={3} size="h5">Codex CLI</Title>
             <Text size="sm" c="dimmed">These settings apply to every task that uses Codex.</Text>
             <SimpleGrid cols={{ base: 1, sm: 2 }} mt="xs">
               <ProviderModelField label="Codex model" options={modelOptions?.codex} value={settings.codex_model} onChange={(value) => onChange('codex_model', value)} />
@@ -608,7 +645,7 @@ function AIProviderSettings({ settings, onChange }) {
             </SimpleGrid>
           </div>
           <div>
-            <Title order={3} size="h6">OpenCode CLI</Title>
+            <Title order={3} size="h5">OpenCode CLI</Title>
             <Text size="sm" c="dimmed">Connect a provider in OpenCode, then choose a model ID from <code>opencode models</code>. These settings apply to all five tasks.</Text>
             <SimpleGrid cols={{ base: 1, sm: 2 }} mt="xs">
               <TextInput label="OpenCode model ID" placeholder="Use CLI default" value={settings.opencode_model || ''} onChange={(event) => onChange('opencode_model', event.currentTarget.value)} />
@@ -616,7 +653,7 @@ function AIProviderSettings({ settings, onChange }) {
             </SimpleGrid>
           </div>
           <div>
-            <Title order={3} size="h6">JEV (Typesafe)</Title>
+            <Title order={3} size="h5">JEV (Typesafe)</Title>
             <Text size="sm" c="dimmed">Set <code>TYPESAFE_API_KEY</code> in the environment that starts Job Search for posting analysis, saved link checks and repost matching.</Text>
             {Object.hasOwn(settings, 'jev_model') && (
               <SimpleGrid cols={{ base: 1, sm: 2 }} mt="xs">
@@ -625,7 +662,7 @@ function AIProviderSettings({ settings, onChange }) {
             )}
           </div>
           <div>
-            <Title order={3} size="h6">Browser discovery</Title>
+            <Title order={3} size="h5">Browser discovery</Title>
             <Text size="sm" c="dimmed">Codex and OpenCode use their selected model with Chrome DevTools. Antigravity uses JEV Browser MCP.</Text>
           </div>
         </Stack>
@@ -781,21 +818,7 @@ function ResumeDropzone({ resumePath, onPathChange }) {
   const hasResume = resumeInfo?.exists || Boolean(resumePath);
 
   return (
-    <Stack gap="xs" mt="xs">
-      <Group justify="space-between" align="baseline">
-        <div>
-          <Text size="sm" fw={600}>Resume (PDF)</Text>
-          <Text size="xs" c="dimmed">
-            Files dropped from Downloads or other folders are automatically copied into the local application folder: <code>workspace/resumes/</code>
-          </Text>
-        </div>
-        {hasResume && (
-          <Badge color="blue" variant="light" size="sm" leftSection={<FileCheck size={13} />}>
-            Copied to App Folder
-          </Badge>
-        )}
-      </Group>
-
+    <Stack gap="xs" className="settings-resume">
       {error && <Alert color="red" size="xs" icon={<AlertCircle size={14} />} withCloseButton onClose={() => setError('')}>{error}</Alert>}
       {success && <Alert color="blue" size="xs" icon={<Check size={14} />} withCloseButton onClose={() => setSuccess('')}>{success}</Alert>}
 
@@ -837,7 +860,7 @@ function ResumeDropzone({ resumePath, onPathChange }) {
             handleUploadFile(e.dataTransfer.files[0]);
           }
         }}
-        withBorder p="md" bg={isDragging ? 'var(--mantine-primary-color-light)' : undefined}
+        withBorder p="md" className="settings-resume-dropzone" data-dragging={isDragging} bg={isDragging ? 'var(--mantine-primary-color-light)' : undefined}
         onClick={(e) => {
           if (!hasResume && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') {
             inputRef.current?.click();
@@ -852,13 +875,13 @@ function ResumeDropzone({ resumePath, onPathChange }) {
         ) : uploading ? (
           <Group justify="center" py="xs" gap="sm">
             <Loader size="sm" />
-            <Text size="sm">Copying file to application folder (workspace/resumes/)...</Text>
+            <Text size="sm">Copying resume…</Text>
           </Group>
         ) : isDragging ? (
           <Stack align="center" gap={4} py="xs">
             <UploadCloud size={34} color="var(--mantine-color-blue-6)" />
             <Text size="sm" fw={700} c="blue">
-              Drop resume PDF to copy into application folder (workspace/resumes/)
+              Drop the PDF to copy it into your workspace
             </Text>
           </Stack>
         ) : hasResume ? (
@@ -917,10 +940,10 @@ function ResumeDropzone({ resumePath, onPathChange }) {
           <Stack align="center" gap={6} py="xs">
             <UploadCloud size={32} color="var(--mantine-color-blue-6)" />
             <Text size="sm" fw={600}>
-              Drag and drop your resume PDF from Downloads or any folder, or <Anchor component="span">browse</Anchor>
+              Drop a resume PDF here or <Anchor component="button" type="button" onClick={(event) => { event.stopPropagation(); inputRef.current?.click(); }}>browse</Anchor>
             </Text>
             <Text size="xs" c="dimmed">
-              Automatically copies the file into the application folder: <code>workspace/resumes/</code>
+              Files are copied to <code>workspace/resumes/</code>.
             </Text>
           </Stack>
         )}

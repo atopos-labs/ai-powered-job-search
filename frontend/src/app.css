@@ -1,17 +1,20 @@
 :root {
-  --app-canvas: #fdfcfe;
-  --app-surface: #f5f3f8;
+  --app-canvas: #fbfaf3;
+  --app-sun: #ffcc55;
+  --app-on-sun: #233a25;
+  --app-cta: #006855;
+  --app-surface: #f3f3e8;
   --app-raised: #ffffff;
   --app-chrome: var(--app-canvas);
-  --app-sidebar: #f5f3f8;
-  --app-text: #292532;
-  --app-muted: #655f70;
-  --app-divider: #dedbe4;
-  --app-input-line: #8f899b;
-  --app-primary: #6246a9;
-  --app-hover: #ece8f1;
-  --app-accent-wash: #eee9f8;
-  --app-shadow-floating: 0 12px 38px rgb(35 24 57 / .15);
+  --app-sidebar: #f3f3e8;
+  --app-text: #193c33;
+  --app-muted: #52675b;
+  --app-divider: #cdd7c8;
+  --app-input-line: #7c907f;
+  --app-primary: #006855;
+  --app-hover: #e6efdd;
+  --app-accent-wash: #dceee0;
+  --app-shadow-floating: 0 12px 38px rgb(39 64 44 / .16);
   --motion-fast: 160ms;
   --motion-panel: 220ms;
   --motion-ease: cubic-bezier(.16, 1, .3, 1);
@@ -43,10 +46,8 @@ body {
 
 .workspace-header { z-index: 20; border-bottom: 1px solid var(--app-divider); }
 .app-nav { background: var(--app-sidebar); border-inline-end: 1px solid var(--app-divider); }
-.workspace-brand { letter-spacing: -.025em; font-size: 17px; }
 .workspace-search { font-weight: 400; }
 .workspace-new-job { min-height: 42px; color: var(--app-text); font-weight: 500; }
-.workspace-nav-label { padding: 16px 10px 7px; color: var(--app-muted); font-size: 12px; }
 .app-saved-view { border-radius: 9px; min-height: 36px; font-size: 13px; color: var(--app-muted); }
 .app-saved-view:hover, .app-saved-view[data-active] { background: var(--app-hover); color: var(--app-text); }
 .workspace-settings-link { margin-top: auto; }
@@ -382,18 +383,18 @@ body {
 }
 
 [data-mantine-color-scheme="dark"] {
-  --app-canvas: #1a1920;
-  --app-surface: #26242e;
-  --app-raised: #23212a;
+  --app-canvas: #17251f;
+  --app-surface: #26392e;
+  --app-raised: #203229;
   --app-chrome: var(--app-canvas);
-  --app-sidebar: #17161d;
-  --app-text: #f2eff7;
-  --app-muted: #b7b1c1;
-  --app-divider: #3b3845;
-  --app-input-line: #787381;
-  --app-primary: #c6b4fe;
-  --app-hover: #302c3a;
-  --app-accent-wash: #332b43;
+  --app-sidebar: #17261f;
+  --app-text: #f3f5e9;
+  --app-muted: #b7c9b9;
+  --app-divider: #425948;
+  --app-input-line: #8ea492;
+  --app-primary: #8fe5bc;
+  --app-hover: #344c3c;
+  --app-accent-wash: #304c3d;
   --app-shadow-floating: 0 12px 38px rgb(0 0 0 / .36);
 }
 
@@ -425,13 +426,13 @@ body {
   --mantine-color-body: var(--app-canvas);
   --mantine-color-dimmed: var(--app-muted);
   --mantine-color-default: var(--app-surface);
-  --mantine-color-default-hover: #2c2f31;
+  --mantine-color-default-hover: #344b3c;
   --mantine-color-default-color: var(--app-text);
   --mantine-color-default-border: var(--app-divider);
-  --mantine-color-dark-6: #303234;
-  --mantine-color-dark-7: #242628;
-  --mantine-color-dark-8: #202223;
-  --mantine-color-dark-9: #181818;
+  --mantine-color-dark-6: #293e31;
+  --mantine-color-dark-7: #213328;
+  --mantine-color-dark-8: #192a21;
+  --mantine-color-dark-9: #142219;
 }
 
 .mantine-Card-root,
@@ -525,7 +526,7 @@ body {
 .mantine-NumberInput-input,
 .mantine-Textarea-input,
 .mantine-Input-input {
-  border-color: var(--app-divider);
+  border-color: var(--app-input-line);
   background: var(--app-surface);
   color: var(--app-text);
 }
@@ -592,7 +593,6 @@ body {
 @media (max-width: 47.99em) {
 
   .app-main > .mantine-Container-root { padding: 16px 18px 36px; }
-  .workspace-brand { font-size: 14px; }
 }
 
 .follow-up-list {
@@ -832,7 +832,6 @@ body {
 }
 .workspace-context > span { display: inline-flex; align-items: center; gap: 7px; }
 .workspace-context svg { flex-shrink: 0; }
-.workspace-header .workspace-mark { color: white; background: #684abb; }
 .app-nav-link[data-active] {
   color: var(--app-primary);
   background: var(--app-accent-wash);
@@ -915,9 +914,7 @@ body {
   font: 600 clamp(32px, 3.4vw, 52px)/1.08 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   letter-spacing: -.055em;
 }
-.workspace-brand { font-size: 19px; font-weight: 650; white-space: nowrap; }
 .workspace-new-job { margin: 6px 0 18px; }
-.workspace-nav-label { font-weight: 600; }
 .workspace-context { margin-bottom: 20px; }
 .workspace-header .mantine-ActionIcon-root { border: 0; background: transparent; }
 .workspace-header .workspace-search { gap: 8px; }

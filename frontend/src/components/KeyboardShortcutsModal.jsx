@@ -1,4 +1,4 @@
-import { Group, Kbd, Modal, Stack, Table, Text, Title } from '@mantine/core';
+import { Group, Kbd, Modal, Stack, Table, Text } from '@mantine/core';
 
 const SHORTCUT_GROUPS = [
   {
@@ -27,7 +27,7 @@ export default function KeyboardShortcutsModal({ opened, onClose }) {
     <Modal
       opened={opened}
       onClose={onClose}
-      title={<Title order={3} size="h4">Keyboard Shortcuts</Title>}
+      title="Keyboard shortcuts"
       centered
       size="md"
       radius="lg"

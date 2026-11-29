@@ -9,16 +9,13 @@ import {
   Table,
   SimpleGrid,
   Loader,
-  Alert,
   Tooltip,
 } from '@mantine/core';
 import {
-  Activity,
   CheckCircle,
   AlertTriangle,
   XCircle,
   RefreshCw,
-  Info,
 } from 'lucide-react';
 import { useResourceQuery } from '../hooks/useRequests';
 import { ModalError } from '../hooks/useModal';
@@ -35,29 +32,19 @@ export default function SourceHealthModal({ opened, onClose }) {
     <Modal
       opened={opened}
       onClose={onClose}
-      title={
-        <Group gap="xs">
-          <Activity size={20} />
-          <Text fw={700} size="lg">Source Health & Connector Dashboard</Text>
-        </Group>
-      }
+      title="Source health"
+      classNames={{ content: 'workspace-report' }}
       size="xl"
       centered
     >
       <Stack gap="md">
         <Text size="sm" c="dimmed">
-          Real-time measurement of ATS sources and job board connectors. Distinguishes unreachable host/network failures from normal closed job postings before expanding coverage.
+          Check which employers’ job sites responded and when they were last checked.
         </Text>
-
-        <Alert color="blue" icon={<Info size={16} />} p="xs">
-          <Text size="xs">
-            <b>Unreachable vs Closed:</b> A posting returning 404 or inactive is tracked as a <b>Closed role</b> (normal hiring turnover). Only persistent connection timeouts, DNS drops, and 5xx server errors are tracked as <b>Unreachable</b>.
-          </Text>
-        </Alert>
 
         <ModalError error={error} title="Error loading health report" />
 
-        <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
+        <SimpleGrid className="report-totals" cols={{ base: 2, sm: 4 }} spacing={0}>
           <Card withBorder radius="md" padding="xs">
             <Text size="xs" c="dimmed">Monitored Sources</Text>
             <Text fw={700} size="xl">{summary.total_sources ?? '—'}</Text>
@@ -88,7 +75,7 @@ export default function SourceHealthModal({ opened, onClose }) {
         </SimpleGrid>
 
         <Group justify="space-between" align="center">
-          <Text fw={650} size="sm">Connectors & Host Health</Text>
+          <Text fw={650} size="sm">Sources</Text>
           <Button
             size="xs"
             variant="default"
@@ -105,7 +92,7 @@ export default function SourceHealthModal({ opened, onClose }) {
             <Loader size="sm" />
           </Group>
         ) : (
-          <Table striped highlightOnHover withTableBorder withColumnBorders fz="sm">
+          <Table.ScrollContainer minWidth={820}><Table highlightOnHover fz="sm">
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Source / Host</Table.Th>
@@ -188,9 +175,13 @@ export default function SourceHealthModal({ opened, onClose }) {
                 })
               )}
             </Table.Tbody>
-          </Table>
+          </Table></Table.ScrollContainer>
         )}
 
+        <details className="report-note">
+          <summary>How source health is measured</summary>
+          <p>Closed roles include inactive postings and 404 responses. Repeated connection failures, timeouts and server errors count as unreachable.</p>
+        </details>
         <Group justify="flex-end">
           <Button variant="default" size="sm" onClick={onClose}>Close</Button>
         </Group>

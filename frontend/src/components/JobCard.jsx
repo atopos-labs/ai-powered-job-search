@@ -75,6 +75,7 @@ export default function JobCard({
   shortlistMode = false,
   selectable = false,
   selected = false,
+  inspected = false,
   onToggleSelect,
   isKeyboardActive = false,
 }) {
@@ -132,7 +133,7 @@ export default function JobCard({
         statusMeta={statusMeta} roleDisposition={roleDisposition} alreadyApplied={alreadyApplied}
         hasRecordedApplication={hasRecordedApplication} canPrepare={canPrepare}
         remote={remote} location={location} compensation={compensation} pipelineDate={pipelineDate} displayDate={displayDate}
-        needsPostingRecheck={needsPostingRecheck} selected={selected} selectable={selectable}
+        needsPostingRecheck={needsPostingRecheck} selected={selected} inspected={inspected} selectable={selectable}
         isKeyboardActive={isKeyboardActive} onToggleSelect={onToggleSelect} onInspect={onInspect}
         onSignalFilter={onSignalFilter} onStatusChange={onStatusChange} onRoleDispositionChange={onRoleDispositionChange}
         onOutreach={onOutreach} onPrepareAlternate={onPrepareAlternate} onPrepareDefault={onPrepareDefault}
@@ -318,7 +319,7 @@ export default function JobCard({
 function PipelineRoleRow({
   job, id, url, score, fitAssessed, currentStatus, statusMeta, roleDisposition, alreadyApplied,
   hasRecordedApplication, canPrepare, location, compensation, pipelineDate, displayDate,
-  needsPostingRecheck, selected, selectable, isKeyboardActive, onToggleSelect, onInspect,
+  needsPostingRecheck, selected, inspected, selectable, isKeyboardActive, onToggleSelect, onInspect,
   onSignalFilter, onStatusChange, onRoleDispositionChange, onOutreach, onPrepareAlternate,
   onPrepareDefault, onTrackApplication, preparationLoading, preparationDisabled,
   onMarkSubmitted, defaultAutofillLabel, alternateAutofillOptions,
@@ -330,23 +331,23 @@ function PipelineRoleRow({
       : { label: 'Review role', color: JOB_ACTION_COLORS.review, run: () => onInspect?.(job) };
 
   return (
-    <div role="row" className={`pipeline-role-row${selected ? ' is-selected' : ''}${isKeyboardActive ? ' is-keyboard-active' : ''}`}>
+    <div role="row" className={`pipeline-role-row${selected ? ' is-selected' : ''}${inspected ? ' is-inspected' : ''}${isKeyboardActive ? ' is-keyboard-active' : ''}`}>
       <div className="pipeline-role-identity" role="cell">
         {selectable && <Checkbox size="xs" checked={selected} onChange={() => onToggleSelect?.(id)} aria-label={`Select ${job.title || 'role'} at ${job.company || 'company'}`} />}
         <div className="pipeline-role-copy">
           <Group gap={5} wrap="nowrap" className="pipeline-role-title-line">
-            <Anchor id={`pipeline-role-title-${encodeURIComponent(id)}`} component="button" type="button" onClick={() => onInspect?.(job)} className="pipeline-role-title">{job.title || 'Untitled role'}</Anchor>
+            <Anchor id={`pipeline-role-title-${encodeURIComponent(id)}`} component="button" type="button" aria-current={inspected || undefined} onClick={() => onInspect?.(job)} className="pipeline-role-title">{job.title || 'Untitled role'}</Anchor>
             {url && <Tooltip label="Open exact job posting"><ActionIcon component="a" href={url} target="_blank" rel="noreferrer" variant="subtle" color="gray" size="xs" aria-label="Open exact job posting"><ExternalLink size={13} /></ActionIcon></Tooltip>}
           </Group>
-          <Text size="xs" c="dimmed" lineClamp={1}>
-            <Building2 size={11} className="inline-icon" /> {job.company || 'Employer unlisted'}
-            {' · '}<MapPin size={11} className="inline-icon" /> {location}
+          <Text size="xs" className="pipeline-role-meta">
+            <strong>{job.company || 'Employer unlisted'}</strong>
+            {` · ${location}`}
             {compensation ? ` · ${compensation}` : ''}
           </Text>
         </div>
       </div>
       <div className="pipeline-fit-cell" role="cell" aria-label={fitAssessed ? `Fit score ${score} out of 100` : 'Fit not assessed'}>
-        <Badge color={fitAssessed && score >= 65 && score < 80 ? 'yellow' : 'gray'} variant="light">{fitAssessed ? score : '—'}</Badge>
+        <span className="pipeline-fit-label" aria-hidden="true">Fit </span><strong data-high-fit={fitAssessed && score >= 80}>{fitAssessed ? score : '—'}</strong>
       </div>
       <div className="pipeline-signal-cell" role="cell">
         <Badge color={sponsorshipColor(job)} variant="light" size="sm" className="pipeline-signal"
@@ -355,7 +356,7 @@ function PipelineRoleRow({
           aria-label={onSignalFilter ? `Filter by signal: ${jobSignalLabel(job)}` : undefined}>
           {jobSignalLabel(job)}
         </Badge>
-        {needsPostingRecheck && <Text size="xs" c="orange">Check needed</Text>}
+        {needsPostingRecheck && <Text size="xs" className="pipeline-check-needed">Check posting</Text>}
         {roleDisposition !== 'ACTIVE' && <Badge size="xs" variant="light" color={roleDisposition === 'EXPIRED' ? JOB_ACTION_COLORS.review : JOB_ACTION_COLORS.verify}>{roleDisposition === 'EXPIRED' ? 'Expired role' : 'Invalid role'}</Badge>}
       </div>
       <div className="pipeline-stage-cell" role="cell">

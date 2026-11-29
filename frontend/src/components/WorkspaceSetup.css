@@ -1,0 +1,66 @@
+.preferences-form {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.preferences-form .preferences-intro {
+  margin: 0;
+}
+
+.search-preference-fields .preferences-targets {
+  display: grid;
+  gap: 16px;
+}
+
+.search-preference-fields .mantine-Input-input,
+.search-preference-fields .mantine-PillsInput-input {
+  min-height: 44px;
+}
+
+.search-preference-fields .preferences-eligibility .mantine-Accordion-item {
+  margin: 0;
+  border: 1px solid var(--app-divider);
+  border-radius: 10px;
+  background: var(--app-canvas);
+}
+
+.search-preference-fields .preferences-eligibility .mantine-Accordion-control,
+.search-preference-fields .preferences-eligibility .mantine-Accordion-content {
+  padding-inline: 14px;
+}
+
+.search-preference-fields .preferences-eligibility .mantine-Accordion-control {
+  min-height: 48px;
+  color: var(--app-text);
+  font-weight: 600;
+}
+
+.search-preference-fields .preferences-eligibility .mantine-Accordion-icon {
+  color: var(--app-primary);
+}
+
+.preferences-modal .preferences-modal-body {
+  padding-top: 12px;
+}
+
+.preferences-form .preferences-actions {
+  margin-top: 4px;
+  padding: 14px 0 4px;
+  background: var(--app-surface);
+}
+
+.preferences-actions .mantine-Button-root {
+  min-height: 44px;
+}
+
+@media (max-width: 36em) {
+  .preferences-form .preferences-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .preferences-actions .mantine-Button-root {
+    padding-inline: 8px;
+  }
+}

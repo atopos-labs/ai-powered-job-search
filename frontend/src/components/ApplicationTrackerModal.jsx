@@ -211,10 +211,11 @@ export default function ApplicationTrackerModal({ opened, job, onClose, onFocusR
 
   return (
     <Modal opened={opened} onClose={() => !saving && onClose()} onExitTransitionEnd={onFocusReturn} returnFocus={false} centered size="lg" title="Application follow-through">
-      <Stack gap="md">
-        <div>
-          <Text fw={700}>{job?.title || tracking?.title || 'Tracked role'}</Text>
-          <Text size="sm" c="dimmed">{job?.company || tracking?.company || ''}{tracking?.status ? ` · ${getApplicationStatusMeta(tracking.status).label}` : ''}</Text>
+      <Stack gap="md" className="application-tracker-form">
+        <div className="application-tracker-identity">
+          <Text size="sm" fw={600} className="role-file-company">{job?.company || tracking?.company || 'Employer unlisted'}</Text>
+          <Text component="h2" className="application-tracker-role">{job?.title || tracking?.title || 'Tracked role'}</Text>
+          {tracking?.status && <Badge color={getApplicationStatusMeta(tracking.status).color} variant="light">{getApplicationStatusMeta(tracking.status).label}</Badge>}
         </div>
         <ModalError error={error} title="Could not save tracking" />
         {hasRestoredDraft && (
@@ -234,6 +235,7 @@ export default function ApplicationTrackerModal({ opened, job, onClose, onFocusR
         )}
         {loading ? <Group justify="center" py="lg"><Loader size="sm" /><Text size="sm" c="dimmed">Loading application history…</Text></Group> : (
           <>
+            <div className="application-tracker-next">
             <TextInput
               label="Next action"
               placeholder="For example: Follow up with recruiter"
@@ -246,6 +248,7 @@ export default function ApplicationTrackerModal({ opened, job, onClose, onFocusR
               maxLength={500}
             />
             <TextInput label="Due date" type="date" value={dueAt} onChange={(event) => setField('dueAt', event.currentTarget.value)} disabled={!nextAction.trim()} />
+            </div>
 
             <Group grow align="flex-start">
               <TextInput label="Contact / referral route" placeholder="Recruiter, referral, employer ATS…" value={contactRoute} onChange={(event) => setField('contactRoute', event.currentTarget.value)} maxLength={300} />
@@ -287,7 +290,7 @@ export default function ApplicationTrackerModal({ opened, job, onClose, onFocusR
                       {iv.location_or_link && <Text size="xs" c="dimmed">Link: {iv.location_or_link}</Text>}
                       {iv.notes && <Text size="xs" mt={2}>{iv.notes}</Text>}
                     </div>
-                    <Button size="compact-xs" color="red" variant="subtle" onClick={() => handleRemoveInterview(idx)}><Trash2 size={13} /></Button>
+                    <Button size="compact-xs" color="red" variant="subtle" aria-label={`Remove interview round ${iv.round}`} onClick={() => handleRemoveInterview(idx)}><Trash2 size={13} /></Button>
                   </Group>
                 ))
               )}
@@ -325,7 +328,7 @@ export default function ApplicationTrackerModal({ opened, job, onClose, onFocusR
                       {c.email && <Text size="xs" c="dimmed"><Mail size={10} style={{ marginRight: 3, verticalAlign: 'middle' }} />{c.email}</Text>}
                       {c.phone && <Text size="xs" c="dimmed"><Phone size={10} style={{ marginRight: 3, verticalAlign: 'middle' }} />{c.phone}</Text>}
                     </div>
-                    <Button size="compact-xs" color="red" variant="subtle" onClick={() => handleRemoveContact(idx)}><Trash2 size={13} /></Button>
+                    <Button size="compact-xs" color="red" variant="subtle" aria-label={`Remove contact ${c.name}`} onClick={() => handleRemoveContact(idx)}><Trash2 size={13} /></Button>
                   </Group>
                 ))
               )}
@@ -413,7 +416,7 @@ export default function ApplicationTrackerModal({ opened, job, onClose, onFocusR
             )}
           </>
         )}
-        <Group justify="flex-end">
+        <Group justify="flex-end" className="application-tracker-footer">
           <Button variant="default" onClick={onClose} disabled={saving}>Cancel</Button>
           <Button color={JOB_ACTION_COLORS.track} onClick={save} loading={saving} disabled={loading}>Save tracking</Button>
         </Group>

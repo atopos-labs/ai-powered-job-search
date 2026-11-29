@@ -1,3 +1,4 @@
+import IntakeSteps from './IntakeSteps';
 import { useEffect, useState } from 'react';
 import { Button, Checkbox, Group, Modal, Select, Stack, Text, TextInput, Textarea, SegmentedControl } from '@mantine/core';
 import { Link2 } from 'lucide-react';
@@ -126,7 +127,7 @@ export default function ManualJobLinkModal({ opened, onClose, countries, default
   return (
     <Modal opened={opened} onClose={close} title="Add a job" centered size="lg">
       <Stack gap="md">
-        <Text size="sm" c="dimmed">Use a posting link or paste the job description. You’ll review the details before saving.</Text>
+        <IntakeSteps source="Add posting" review="Review details" reviewing={Boolean(fields || bulkResults)} />
         <SegmentedControl aria-label="How to add a job" value={intakeMode} onChange={(value) => { cancelPreview(); setIntakeMode(value); setFields(null); setBulkResults(null); setError(''); }} data={[{ label: 'One link', value: 'single' }, { label: 'Paste job text', value: 'text' }, { label: 'Multiple links', value: 'bulk' }]} />
         {hasRestoredDraft && (
           <AppFeedback tone="info" title="Restored unsaved draft">

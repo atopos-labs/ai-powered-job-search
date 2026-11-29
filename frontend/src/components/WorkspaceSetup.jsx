@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Accordion, Alert, Button, Group, Modal, MultiSelect, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
-import { FlaskConical, HardDrive, SlidersHorizontal } from 'lucide-react';
+import { Accordion, Alert, Button, Group, Modal, MultiSelect, Select, SimpleGrid, Stack, TagsInput, Text, TextInput } from '@mantine/core';
+import { FlaskConical, HardDrive, MapPin, SlidersHorizontal } from 'lucide-react';
 import { useQueryRequest, useRequestMutation } from '../hooks/useRequests';
+import './WorkspaceSetup.css';
 
 const levels = [
   ['SDE_I', 'Entry level'], ['SDE_II', 'Mid-level'], ['SENIOR', 'Senior'],
@@ -31,10 +32,17 @@ export default function WorkspaceSetup({ workspace, markets, settingsDirty }) {
         {info.demo ? 'Offline demo · fictional jobs' : 'Local workspace'}
       </span>
       {!info.demo && <Button size="compact-sm" variant="subtle" leftSection={<SlidersHorizontal size={14} />}
-        disabled={settingsDirty} onClick={() => setOpened(true)}>Search preferences</Button>}
+        aria-label="Search preferences" disabled={settingsDirty} onClick={() => setOpened(true)}>Search preferences</Button>}
       {!info.demo && settingsDirty && <Text size="xs">Save your settings to edit search preferences.</Text>}
     </div>
-    <Modal opened={opened} onClose={close} title="Search preferences" size="lg" centered>
+    <Modal
+      opened={opened}
+      onClose={close}
+      title="Search preferences"
+      size={660}
+      centered
+      classNames={{ content: 'preferences-modal', body: 'preferences-modal-body' }}
+    >
       {opened && <PreferencesForm onClose={close} onBusy={setBusy} firstRun={info.setup_required} markets={markets} />}
     </Modal>
   </>;
@@ -64,8 +72,6 @@ function PreferencesForm({ onClose, onBusy, firstRun, markets }) {
 
   const candidate = config.candidate_profile.candidate;
   const prefs = candidate.search_preferences;
-  const identity = candidate.identity;
-  const assertions = candidate.ats_screening_assertions;
   function update(section, key, value) {
     setConfig(current => {
       const profile = current.candidate_profile;
@@ -90,17 +96,42 @@ function PreferencesForm({ onClose, onBusy, firstRun, markets }) {
     }, { setBusy: onBusy, onSuccess: () => window.location.reload() });
   }
 
-  return <form onSubmit={save}><Stack gap="md">
-    <Text size="sm" c="dimmed">All fields are optional. You can start tracking jobs now and change these preferences later.</Text>
-    <TextInput label="Desired roles" description="Separate job titles with commas." placeholder="Platform engineer, Data engineer"
-      value={roles} onChange={event => setRoles(event.currentTarget.value)} />
-    <MultiSelect label="Target markets" placeholder="Choose markets" data={markets} value={prefs.target_markets || []} onChange={v => update('search_preferences', 'target_markets', v)} />
-    <SimpleGrid cols={{ base: 1, xs: 2 }}>
-      <MultiSelect label="Seniority" placeholder="Choose levels" data={levels} value={candidate.employment.target_levels || []} onChange={v => update('employment', 'target_levels', v)} />
-      <MultiSelect label="Work arrangements" placeholder="Choose arrangements" data={workModes} value={prefs.work_modes || []} onChange={v => update('search_preferences', 'work_modes', v)} />
-    </SimpleGrid>
-    <Accordion variant="separated">
-      <Accordion.Item value="eligibility"><Accordion.Control>Location and work authorization</Accordion.Control>
+  return <form onSubmit={save} className="preferences-form">
+    <Text size="sm" c="dimmed" className="preferences-intro">Set a starting point for your search. All fields are optional.</Text>
+    <SearchPreferenceFields candidate={candidate} markets={markets} onChange={update} roleField={(
+      <TextInput label="Desired roles" description="Separate job titles with commas."
+        placeholder="Platform engineer, Data engineer"
+        value={roles} onChange={event => setRoles(event.currentTarget.value)} />
+    )} />
+    {error && <Alert color="red" role="alert" title="Preferences could not be saved">{error}</Alert>}
+    <Group justify="flex-end" className="preferences-actions">
+      <Button variant="default" onClick={onClose} disabled={busy}>{firstRun ? 'Browse now' : 'Cancel'}</Button>
+      <Button type="submit" loading={busy}>Save preferences</Button>
+    </Group>
+  </form>;
+}
+
+export function SearchPreferenceFields({ candidate, markets, onChange: update, roleField }) {
+  const prefs = candidate.search_preferences || {};
+  const identity = candidate.identity || {};
+  const assertions = candidate.ats_screening_assertions || {};
+
+  return <Stack gap="lg" className="search-preference-fields">
+    <div className="preferences-targets">
+      {roleField ?? (
+        <TagsInput label="Desired roles" description="Press Enter after each job title."
+          placeholder="Add a job title" value={prefs.desired_roles || []}
+          onChange={value => update('search_preferences', 'desired_roles', value)} />
+      )}
+      <MultiSelect label="Target markets" placeholder="Choose markets" data={markets} value={prefs.target_markets || []} onChange={v => update('search_preferences', 'target_markets', v)} />
+      <SimpleGrid cols={{ base: 1, xs: 2 }}>
+        <MultiSelect label="Seniority" placeholder="Choose levels" data={levels} value={candidate.employment?.target_levels || []} onChange={v => update('employment', 'target_levels', v)} />
+        <MultiSelect label="Work arrangements" placeholder="Choose arrangements" data={workModes} value={prefs.work_modes || []} onChange={v => update('search_preferences', 'work_modes', v)} />
+      </SimpleGrid>
+    </div>
+    <Accordion variant="separated" className="preferences-eligibility">
+      <Accordion.Item value="eligibility">
+        <Accordion.Control icon={<MapPin size={17} />}>Location and work authorization</Accordion.Control>
         <Accordion.Panel><Stack gap="sm">
           <TextInput label="Country of residence" description="Enter your country code for remote eligibility checks." placeholder="e.g. CA"
             value={identity.current_country || ''} onChange={e => update('identity', 'current_country', e.currentTarget.value.toUpperCase())} />
@@ -116,10 +147,5 @@ function PreferencesForm({ onClose, onBusy, firstRun, markets }) {
         </Stack></Accordion.Panel>
       </Accordion.Item>
     </Accordion>
-    {error && <Alert color="red" role="alert" title="Preferences could not be saved">{error}</Alert>}
-    <Group justify="flex-end" className="preferences-actions">
-      <Button variant="default" onClick={onClose} disabled={busy}>{firstRun ? 'Browse now' : 'Cancel'}</Button>
-      <Button type="submit" loading={busy}>Save preferences</Button>
-    </Group>
-  </Stack></form>;
+  </Stack>;
 }

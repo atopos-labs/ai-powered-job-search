@@ -12,6 +12,7 @@ import {
   ScrollArea,
 } from '@mantine/core';
 import {
+  Activity,
   Briefcase,
   CalendarCheck,
   Compass,
@@ -28,22 +29,24 @@ const NAVIGATION_ACTIONS = [
   { id: 'nav-today', title: 'Today', subtitle: 'View follow-ups and priorities', icon: CalendarCheck, view: 'today' },
   { id: 'nav-pipeline', title: 'My jobs', subtitle: 'View saved jobs and application stages', icon: Briefcase, view: 'jobs', tab: 'pipeline' },
   { id: 'nav-scout', title: 'Find jobs', subtitle: 'Search for new roles', icon: Compass, view: 'find' },
+  { id: 'nav-activity', title: 'Run status', subtitle: 'See progress and results for the latest search', icon: Activity, view: 'find', tab: 'activity' },
   { id: 'nav-history', title: 'Search history', subtitle: 'Review jobs from previous searches', icon: History, view: 'find', tab: 'history' },
   { id: 'nav-profile', title: 'Settings', subtitle: 'Manage your profile and preferences', icon: UserRound, view: 'settings' },
 ];
 
-const PRESET_ACTIONS = PRESETS.map((preset) => ({
+const presetAction = (preset) => ({
   id: `preset-${preset.id}`,
-  title: `Preset: ${preset.label}`,
+  title: preset.label,
   subtitle: 'Switch pipeline filters to this preset',
   icon: SlidersHorizontal,
   view: 'jobs',
   tab: 'pipeline',
   preset,
-}));
+});
 
 export default function CommandPaletteModal({
   opened,
+  presets = PRESETS,
   onClose,
   onSelectJob,
   onNavigate,
@@ -101,7 +104,7 @@ export default function CommandPaletteModal({
     return item.title.toLowerCase().includes(q) || item.subtitle.toLowerCase().includes(q);
   });
 
-  const filteredPresets = PRESET_ACTIONS.filter((item) => {
+  const filteredPresets = presets.map(presetAction).filter((item) => {
     if (!query.trim()) return true;
     const q = query.toLowerCase();
     return item.title.toLowerCase().includes(q) || item.subtitle.toLowerCase().includes(q);
@@ -145,7 +148,7 @@ export default function CommandPaletteModal({
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} size="lg" centered title="Search roles and commands">
+    <Modal opened={opened} onClose={onClose} size="lg" centered title="Search workspace" classNames={{ content: 'workspace-command-dialog' }}>
       <Stack gap="sm">
         <TextInput
           ref={inputRef}
@@ -193,10 +196,9 @@ export default function CommandPaletteModal({
           </Stack>
         </ScrollArea.Autosize>
         <Group gap="xs" c="dimmed">
-          <Text size="xs"><Kbd size="xs">↑</Kbd> <Kbd size="xs">↓</Kbd> Navigate</Text>
+          <Text size="xs"><Kbd size="xs">↑</Kbd> <Kbd size="xs">↓</Kbd> Move</Text>
           <Text size="xs"><Kbd size="xs">↵</Kbd> Select</Text>
           <Text size="xs"><Kbd size="xs">Esc</Kbd> Close</Text>
-          <Text size="xs">Read-only navigation</Text>
         </Group>
       </Stack>
     </Modal>

@@ -12,7 +12,6 @@ import {
   Card,
   Group,
 } from '@mantine/core';
-import { TrendingUp } from 'lucide-react';
 import { useQueryRequest } from '../hooks/useRequests';
 import { ModalError } from '../hooks/useModal';
 
@@ -51,7 +50,7 @@ export default function OutcomeFunnelModal({ opened, onClose, markets }) {
   const segmentLabel = { market: 'Market', source: 'Job source', resume: 'Resume variant' }[activeTab];
 
   return (
-    <Modal opened={opened} onClose={onClose} centered size="xl" title={<Group gap="xs"><TrendingUp size={18} /><Text fw={700}>Application outcomes</Text></Group>}>
+    <Modal opened={opened} onClose={onClose} centered size="xl" title="Application outcomes" classNames={{ content: 'workspace-report' }}>
       <Stack gap="md">
         <Text size="sm" c="dimmed">
           Distinct roles submitted in the selected period. Later status events are counted only when they remain valid after corrections.
@@ -63,7 +62,7 @@ export default function OutcomeFunnelModal({ opened, onClose, markets }) {
         <ModalError error={error} title="Outcome data unavailable" />
         {loading && !result ? <Group justify="center" py="xl"><Loader /></Group> : summary && (
           <>
-            <SimpleGrid cols={{ base: 2, sm: 4 }}>
+            <SimpleGrid className="report-totals" cols={{ base: 2, sm: 4 }} spacing={0}>
               <SummaryCard label="Submitted" value={summary.submitted} />
               <SummaryCard label="Responses logged" value={summary.response_count} />
               <SummaryCard label="Interviews logged" value={summary.interview_count} />
@@ -96,7 +95,7 @@ export default function OutcomeFunnelModal({ opened, onClose, markets }) {
 }
 
 function SummaryCard({ label, value }) {
-  return <Card withBorder padding="sm" radius="md"><Text size="xs" c="dimmed">{label}</Text><Text fw={700} size="lg">{Number(value || 0).toLocaleString()}</Text></Card>;
+  return <Card withBorder padding="sm" radius="md"><Text size="xs" c="dimmed">{label}</Text><Text fw={700} size="lg">{value == null ? '—' : Number(value).toLocaleString()}</Text></Card>;
 }
 
 function SegmentTable({ rows, dimension, minimum }) {

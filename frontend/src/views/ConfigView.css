@@ -1,0 +1,222 @@
+.config-workspace {
+  width: 100%;
+  max-width: 1200px;
+}
+
+.config-workspace .settings-header h1 {
+  margin: 0;
+  font-size: clamp(2.15rem, 4vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -.055em;
+}
+
+.settings-header p {
+  margin: 8px 0 0;
+}
+
+.config-workspace .config-save-bar {
+  padding: 10px 0;
+  border-block: 1px solid var(--app-divider);
+}
+
+.settings-save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--app-muted);
+}
+
+.settings-save-status span {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--app-primary);
+}
+
+.settings-save-status[data-dirty="true"] span {
+  background: var(--mantine-color-orange-6);
+}
+
+.settings-layout {
+  align-items: flex-start;
+  gap: clamp(20px, 4vw, 56px);
+  min-width: 0;
+}
+
+.settings-layout[data-orientation="vertical"] .settings-nav {
+  flex: 0 0 188px;
+  display: flex;
+  gap: 4px;
+  align-self: stretch;
+  border-inline-end: 1px solid var(--app-divider);
+  padding-inline-end: 16px;
+}
+
+.settings-layout .settings-nav [role="tab"] {
+  display: inline-flex;
+  min-height: 44px;
+  justify-content: flex-start;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--app-muted);
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.settings-layout .settings-nav [role="tab"]:hover {
+  background: var(--app-hover);
+  color: var(--app-text);
+}
+
+.settings-layout .settings-nav .mantine-Tabs-tabLabel {
+  text-align: left;
+}
+
+.settings-layout .settings-nav [role="tab"][aria-selected="true"] {
+  color: var(--app-primary);
+  background: var(--app-accent-wash);
+  border-color: color-mix(in srgb, var(--app-primary) 22%, transparent);
+}
+
+.settings-layout .settings-nav [role="tab"]:focus-visible,
+.config-workspace summary:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+.settings-layout .settings-panel {
+  width: 100%;
+  min-width: 0;
+}
+
+.settings-layout[data-orientation="vertical"] .settings-panel {
+  flex: 1 1 0;
+}
+
+.settings-panel .mantine-Card-root,
+.settings-panel .ai-provider-settings {
+  max-width: none;
+  border: 1px solid var(--app-divider);
+  border-radius: 12px;
+  padding: clamp(16px, 2.3vw, 28px);
+  background: var(--app-surface);
+  color: var(--app-text);
+}
+
+.config-workspace .settings-panel .mantine-Card-root:first-child {
+  border-top: 1px solid var(--app-divider);
+}
+
+.config-workspace .settings-section-title h2 {
+  line-height: 1.2;
+  font-size: 1.25rem;
+  letter-spacing: -.025em;
+}
+
+.settings-panel .mantine-Input-input,
+.settings-panel .mantine-PillsInput-input {
+  min-height: 42px;
+}
+
+.settings-panel textarea.mantine-Input-input {
+  min-height: initial;
+}
+
+.settings-panel .mantine-Accordion-item {
+  border: 1px solid var(--app-divider);
+  border-radius: 10px;
+  background: var(--app-surface);
+}
+
+.settings-panel .mantine-Accordion-item + .mantine-Accordion-item {
+  margin-top: 8px;
+}
+
+.settings-panel .mantine-Accordion-control,
+.settings-panel .mantine-Accordion-content {
+  padding-inline: 16px;
+}
+
+.settings-panel .mantine-Accordion-control {
+  min-height: 48px;
+}
+
+.settings-panel .mantine-Accordion-content .mantine-Card-root {
+  border: 0;
+  padding: 0;
+}
+
+.settings-panel .ai-provider-setup > summary {
+  min-height: 48px;
+}
+
+.settings-panel .ai-provider-setup > .mantine-Stack-root > div + div {
+  border-top: 1px solid var(--app-divider);
+  padding-top: 16px;
+}
+
+.settings-panel .settings-resume-dropzone {
+  border: 1px dashed var(--app-input-line, var(--app-divider));
+  background: var(--app-canvas);
+  overflow-wrap: anywhere;
+}
+
+.settings-panel .settings-resume-dropzone[data-dragging="true"] {
+  border-color: var(--app-primary);
+  background: var(--app-accent-wash);
+}
+
+.settings-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border-top: 1px solid var(--app-divider);
+  margin: 0;
+  padding: 12px 0 0;
+  color: var(--app-muted);
+  font-size: 13px;
+}
+
+.settings-privacy svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+@media (max-width: 70em) {
+  .settings-layout[data-orientation="horizontal"] .settings-nav {
+    width: 100%;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--app-divider);
+  }
+}
+
+@media (max-width: 36em) {
+  .config-workspace .config-save-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .config-save-bar > .mantine-Group-root {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .config-save-bar .mantine-Button-root {
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+
+  .config-save-bar .mantine-Button-label {
+    white-space: normal;
+  }
+
+  .settings-layout .settings-nav [role="tab"] {
+    padding-inline: 8px;
+  }
+}
