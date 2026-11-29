@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Search Companion",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Review job postings, prepare applications and track submissions with your local Job Search workspace.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxb/h0KtuCwqrlNS1F6pq/myloNkrbw8MWMr1cZ4ucDzV/a3ty3tfE62H7Ts7OnxFV2Omz88W8Z20Rnu9Lmauj3F8kAbBGXYZv0OTmJRTgibAPeJnrIIkkps8i6xm9z+MBF0nGPJP/VVHwMv3B+m1kaIi2WOtCiHB6enOlZPtXSNwEQjU4rEMdFSOEzk9ts8UIriarAoPYY0aHGHuak72Ya2rfjdu5Nn3UI9HxUsxKd3qULMCt17BkeQPVecLWteDyjGbX2LL3AP1kfkEVMqtxhXcQ9FceFlTwzihYRDkKLpx6TLz1LbjVWlszFYMxA+OClwm8t2KRgaC7hKR5XYYQQIDAQAB",
   "permissions": ["activeTab", "storage", "scripting"],

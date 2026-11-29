@@ -12,10 +12,11 @@ No app account, billing or cloud storage. No automatic application submission.
 ## What changed
 
 This history covers the local-first app through **29 November 2026**. The
-version **0.8.2** applies to the optional Chrome extension.
+version **0.8.3** applies to the optional Chrome extension.
 
 | Date | Change | What you can do |
 | --- | --- | --- |
+| 29 Nov 2026 | Job Search Companion 0.8.3 | Select **This tab** with OpenCode to fill the application in the Chrome tab you already have open. [Installation and updates](#chrome-extension) |
 | 29 Nov 2026 | Job Search Companion 0.8.2 | Use the Newsprint palette in the Chrome popup in light or dark mode. [Installation and updates](#chrome-extension) |
 | 29 Nov 2026 | Job Search Companion 0.8.1 | Use a compact popup that fits the browser toolbar at narrow widths and high zoom. [Installation and updates](#chrome-extension) |
 | 29 Nov 2026 | Job Search Companion 0.8.0 | Select Connect in Chrome and approve access in Job Search. [Installation and updates](#chrome-extension) |
