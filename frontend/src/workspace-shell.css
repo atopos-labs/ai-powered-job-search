@@ -117,6 +117,7 @@
 }
 .workspace-search .mantine-Button-label { font-weight: 480; }
 .workspace-utilities .mantine-ActionIcon-root { width: 40px; height: 40px; }
+.workspace-palette-swatch { display: block; width: 14px; height: 14px; border-radius: 50%; }
 .workspace-utilities .mantine-Kbd-root { background: transparent; color: var(--app-muted); }
 .app-main > .workspace-view {
   width: 100%; max-width: 1400px; padding: clamp(23px,3.1vw,48px) clamp(22px,3.5vw,56px) 64px;

@@ -1,0 +1,106 @@
+:root[data-app-palette] {
+  --app-primary-hover: color-mix(in srgb, var(--app-primary) 88%, var(--app-text));
+  --app-hover: color-mix(in srgb, var(--app-primary) 8%, var(--app-surface));
+  --app-shadow-floating: 0 12px 38px rgb(0 0 0 / .22);
+  --rail-ground: var(--app-sidebar);
+  --rail-edge: var(--app-divider);
+  --rail-text: var(--app-text);
+  --rail-muted: var(--app-muted);
+  --rail-hover: var(--app-hover);
+  --rail-active: var(--app-accent-wash);
+  --rail-current: var(--app-primary);
+}
+
+[data-app-palette] .workspace-rail .workspace-new-job:enabled {
+  background: var(--app-primary);
+  color: var(--app-on-primary);
+}
+[data-app-palette] .workspace-rail .workspace-new-job:enabled:hover { background: var(--app-primary-hover); }
+[data-app-palette] .workspace-rail .workspace-new-job:focus-visible { outline-color: var(--app-on-primary); }
+[data-app-palette] .intake-steps [aria-current] span {
+  background: var(--app-primary);
+  border-color: var(--app-primary);
+  color: var(--app-on-primary);
+}
+
+/* Keep each view's existing Forest styling and share tokens across the other palettes. */
+:root[data-app-palette] .daily-workspace {
+  --daily-hero: var(--palette-art-dark);
+  --daily-cream: #fff;
+  --daily-hero-muted: color-mix(in srgb, white 78%, var(--palette-art-light));
+  --daily-surface: var(--app-raised);
+  --daily-hover: var(--app-hover);
+  --daily-primary: var(--app-primary);
+  --daily-primary-hover: var(--app-primary-hover);
+  --daily-focus: var(--app-primary);
+}
+[data-app-palette] .daily-nav-actions .mantine-Button-root[data-variant="filled"] { color: var(--app-on-primary); }
+[data-app-palette] .daily-priority .mantine-Button-root[data-variant="default"] { color: var(--palette-art-dark); }
+[data-app-palette] .daily-priority .mantine-Button-root[data-variant="default"]:hover {
+  background: color-mix(in srgb, white 85%, var(--palette-art-light));
+}
+
+:root[data-app-palette] .find-workspace {
+  --find-ink: var(--app-text);
+  --find-muted: var(--app-muted);
+  --find-line: var(--app-divider);
+  --find-accent: var(--app-primary);
+  --find-tint: var(--app-hover);
+  --find-button-active: var(--app-primary);
+  --find-button-type: var(--app-on-primary);
+  --find-paper: var(--app-raised);
+  --find-focus-ring: var(--app-primary);
+}
+
+:root[data-app-palette] .search-setup {
+  --setup-ink: var(--app-text);
+  --setup-muted: var(--app-muted);
+  --setup-accent: var(--app-primary);
+  --setup-border: var(--app-divider);
+  --setup-field-border: var(--app-input-line);
+  --setup-surface: var(--app-raised);
+  --setup-hover: var(--app-hover);
+  --setup-focus: var(--app-primary);
+  --setup-button: var(--app-primary);
+  --setup-button-hover: var(--app-primary-hover);
+  --setup-button-pressed: var(--app-primary-hover);
+  --setup-button-ink: var(--app-on-primary);
+}
+
+:root[data-app-palette] .search-history {
+  --history-ink: var(--app-text);
+  --history-muted: var(--app-muted);
+  --history-accent: var(--app-primary);
+  --history-line: var(--app-divider);
+  --history-paper: var(--app-raised);
+  --history-selected: var(--app-accent-wash);
+}
+
+:root[data-app-palette] .discovery-activity {
+  --sa-ink: var(--app-text);
+  --sa-muted: var(--app-muted);
+  --sa-accent: var(--app-primary);
+  --sa-line: var(--app-divider);
+  --sa-paper: var(--app-raised);
+  --sa-wash: var(--app-accent-wash);
+}
+
+[data-app-palette] .find-workflow-guide {
+  border-color: color-mix(in srgb, var(--palette-art-dark) 66%, var(--palette-art-light));
+  background: radial-gradient(ellipse at 14% 55%, color-mix(in srgb, var(--palette-art-dark) 82%, var(--palette-art-light)), transparent 63%), var(--palette-art-dark);
+}
+[data-app-palette] .search-activity-instrument {
+  background: linear-gradient(90deg, var(--palette-art-dark) 24%, transparent),
+    repeating-linear-gradient(90deg, transparent 0 31px, rgb(255 255 255 / .06) 31px 32px),
+    color-mix(in srgb, var(--palette-art-dark) 83%, var(--palette-art-light));
+}
+[data-app-palette] .find-guide-steps { border-bottom-color: rgb(255 255 255 / .38); }
+[data-app-palette] .find-guide-node { border-color: var(--palette-art-light); }
+[data-app-palette] :is(.find-guide-steps button, .find-guide-controls p, .search-flow-toggle, .search-instrument-label, .search-instrument-meta) {
+  color: color-mix(in srgb, white 72%, var(--palette-art-light));
+}
+[data-app-palette] .search-instrument-track { background: color-mix(in srgb, var(--palette-art-dark) 65%, var(--palette-art-light)); }
+[data-app-palette] .search-instrument-track::after {
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--palette-art-dark) calc(10% - 1px) 10%);
+}
+[data-app-palette] .search-instrument-fill { background: var(--palette-art-light); }

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useMantineTheme } from '@mantine/core';
 
 // The paths illustrate the search plan. Their number and motion never represent posting counts.
 const strands = 33;
@@ -13,7 +14,7 @@ function traceY(x, strand) {
     + .12 * offset * Math.sin(x * 1.7 * Math.PI + offset * 2.2);
 }
 
-function drawSignal(canvas, position, pulse) {
+function drawSignal(canvas, position, pulse, artwork) {
   const { width, height } = canvas.getBoundingClientRect();
   if (width < 1 || height < 1) return;
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -27,7 +28,9 @@ function drawSignal(canvas, position, pulse) {
   context.clearRect(0, 0, width, height);
   const at = (x, row) => traceY(x, row) * height;
   for (let row = 0; row < strands; row++) {
-    context.strokeStyle = row % 4 === 0 ? '#c4eedc' : 'rgba(157,222,195,.65)';
+    const highlight = row % 4 === 0;
+    context.strokeStyle = highlight ? (artwork?.[1] ?? '#c4eedc') : (artwork?.[3] ?? 'rgba(157,222,195,.65)');
+    context.globalAlpha = artwork && !highlight ? .65 : 1;
     context.lineWidth = row % 4 === 0 ? 1.25 : .85;
     context.beginPath();
     for (let i = 0; i <= 100; i++) {
@@ -37,6 +40,7 @@ function drawSignal(canvas, position, pulse) {
     }
     context.stroke();
   }
+  context.globalAlpha = 1;
   const centerX = width * position, centerY = at(position, 16);
   const ys = Array.from({ length: strands }, (_, i) => at(position, i));
   const ry = Math.max(21, centerY - Math.min(...ys), Math.max(...ys) - centerY) + 9;
@@ -61,6 +65,7 @@ function drawSignal(canvas, position, pulse) {
 }
 
 export default function SignalDiagram({ position, className, paused = false }) {
+  const { workspaceArtwork } = useMantineTheme().other;
   const canvas = useRef(null);
   const last = useRef(null);
   useEffect(() => {
@@ -73,13 +78,13 @@ export default function SignalDiagram({ position, className, paused = false }) {
     function paint(now) {
       const t = paused || reduce.matches ? 1 : clamp((now - start) / 760, 0, 1);
       last.current = from + (target - from) * (1 - (1 - t) ** 3);
-      drawSignal(element, last.current, t);
+      drawSignal(element, last.current, t, workspaceArtwork);
       if (t < 1) frame = requestAnimationFrame(paint);
     }
     paint(start);
-    const resize = new ResizeObserver(() => drawSignal(element, last.current, 1));
+    const resize = new ResizeObserver(() => drawSignal(element, last.current, 1, workspaceArtwork));
     resize.observe(element);
     return () => { resize.disconnect(); cancelAnimationFrame(frame); };
-  }, [position, paused]);
+  }, [position, paused, workspaceArtwork]);
   return <canvas className={className} ref={canvas} aria-hidden="true" />;
 }

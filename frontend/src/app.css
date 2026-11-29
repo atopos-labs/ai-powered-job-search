@@ -429,10 +429,6 @@ body {
   --mantine-color-default-hover: #344b3c;
   --mantine-color-default-color: var(--app-text);
   --mantine-color-default-border: var(--app-divider);
-  --mantine-color-dark-6: #293e31;
-  --mantine-color-dark-7: #213328;
-  --mantine-color-dark-8: #192a21;
-  --mantine-color-dark-9: #142219;
 }
 
 .mantine-Card-root,

@@ -21,7 +21,7 @@ import {
   useMantineColorScheme,
   localStorageColorSchemeManager,
 } from '@mantine/core';
-import { useDisclosure, useMediaQuery, useSetState } from '@mantine/hooks';
+import { useDisclosure, useLocalStorage, useMediaQuery, useSetState } from '@mantine/hooks';
 import { Bookmark, Briefcase, CalendarCheck, ChevronDown, Keyboard, Moon, MoreHorizontal, Plus, RefreshCw, Search, Sparkles, Sun, Settings2 } from 'lucide-react';
 import FindJobsHeader from './components/discovery/FindJobsHeader';
 import SearchWorkflowGuide from './components/discovery/SearchWorkflowGuide';
@@ -48,9 +48,9 @@ import { patchLoadedJobs } from './utils/jobWorkspace';
 import { buildShortlistQuery } from './utils/shortlistQuery';
 import { useQueryRequest, useRequestMutation, useResourceQuery } from './hooks/useRequests';
 import { parseUrlState, serializeUrlState, PRESETS, DEFAULT_FILTERS, presetFilters } from './utils/shortlistUrlState';
+import { DEFAULT_PALETTE, WORKSPACE_PALETTES, getWorkspaceAccentColors, workspacePaletteVariables, workspaceVariantColors } from './utils/workspaceThemes';
 
 const colorSchemeManager = localStorageColorSchemeManager({ key: 'foreign-job-search-theme-v2' });
-const WORKSPACE_ACCENT = ['#edf8ee', '#d6f0df', '#acdfc5', '#85caad', '#4da68a', '#21866b', '#006855', '#005947', '#074a3d', '#083d32'];
 const NEUTRAL_GRAY = ['#fafafa', '#f2f2f2', '#e5e5e5', '#d4d4d4', '#b8b8b8', '#969696', '#767676', '#616161', '#404040', '#262626'];
 const SURFACE_EASING = 'cubic-bezier(.16, 1, .3, 1)';
 const DIALOG_TRANSITION = {
@@ -84,11 +84,36 @@ const NAV_ITEMS = [
 ];
 
 export default function App() {
-  return <MantineProvider colorSchemeManager={colorSchemeManager} defaultColorScheme="light" theme={{
+  const [storedPalette, setPalette] = useLocalStorage({
+    key: 'job-search-workspace-palette',
+    defaultValue: DEFAULT_PALETTE,
+    getInitialValueInEffect: false,
+  });
+  const paletteId = typeof storedPalette === 'string' && Object.hasOwn(WORKSPACE_PALETTES, storedPalette)
+    ? storedPalette : DEFAULT_PALETTE;
+  const palette = WORKSPACE_PALETTES[paletteId];
+  const customPalette = paletteId !== DEFAULT_PALETTE;
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (customPalette) root.dataset.appPalette = paletteId;
+    else delete root.dataset.appPalette;
+    return () => { delete root.dataset.appPalette; };
+  }, [customPalette, paletteId]);
+
+  const cssVariablesResolver = useMemo(
+    () => customPalette ? () => workspacePaletteVariables(palette) : undefined,
+    [customPalette, palette],
+  );
+  const theme = useMemo(() => ({
     fontFamily: '"Segoe UI Variable", "Segoe UI", system-ui, sans-serif',
     headings: { fontFamily: 'inherit', fontWeight: '600' },
     primaryColor: 'teal',
     primaryShade: 6,
+    ...(customPalette && {
+      variantColorResolver: workspaceVariantColors,
+      other: { workspaceArtwork: palette.accentRamp },
+    }),
     respectReducedMotion: true,
     components: {
       Modal: { defaultProps: { closeButtonProps: { 'aria-label': 'Close dialog' }, transitionProps: { transition: DIALOG_TRANSITION, duration: 220, exitDuration: 140, timingFunction: SURFACE_EASING } } },
@@ -99,19 +124,26 @@ export default function App() {
     defaultRadius: 'md',
     radius: { xs: '4px', sm: '5px', md: '7px', lg: '10px', xl: '14px' },
     colors: {
-      teal: WORKSPACE_ACCENT,
-      violet: WORKSPACE_ACCENT,
-      blue: WORKSPACE_ACCENT,
-      indigo: WORKSPACE_ACCENT,
+      ...getWorkspaceAccentColors(palette),
       grape: NEUTRAL_GRAY,
       cyan: NEUTRAL_GRAY,
       gray: NEUTRAL_GRAY,
-      dark: ['#eff4ec', '#dae4d9', '#b0c4b2', '#8ba48f', '#647d68', '#425a47', '#293e31', '#213328', '#192a21', '#142219'],
+      dark: customPalette
+        ? [palette.dark.text, palette.dark.text, palette.dark.muted, palette.dark.inputLine, palette.dark.divider,
+          palette.dark.wash, palette.dark.surface, palette.dark.raised, palette.dark.canvas, palette.dark.canvas]
+        : ['#eff4ec', '#dae4d9', '#b0c4b2', '#8ba48f', '#647d68', '#425a47', '#293e31', '#213328', '#192a21', '#142219'],
     },
-  }}><Workspace /></MantineProvider>;
+  }), [customPalette, palette]);
+
+  return (
+    <MantineProvider colorSchemeManager={colorSchemeManager} defaultColorScheme="light"
+      cssVariablesResolver={cssVariablesResolver} theme={theme}>
+      <Workspace paletteId={paletteId} setPalette={setPalette} />
+    </MantineProvider>
+  );
 }
 
-function Workspace() {
+function Workspace({ paletteId, setPalette }) {
   const initialUrlState = useMemo(() => parseUrlState(window.location.search), []);
   const urlSyncMountedRef = useRef(false);
   const restoringUrlRef = useRef(false);
@@ -130,8 +162,13 @@ function Workspace() {
   const workspaceInfo = useResourceQuery('Could not load workspace information', '/api/workspace');
   const demo = workspaceInfo.data?.demo === true;
   const addJobLabel = demo ? 'Import CSV' : 'Add a job';
-  const { colorScheme, toggleColorScheme } = useMantineColorScheme();
+  const { colorScheme, setColorScheme, toggleColorScheme } = useMantineColorScheme();
   const isDarkMode = colorScheme === 'dark';
+  function changePalette(nextId) {
+    const mode = WORKSPACE_PALETTES[nextId].preferredMode;
+    setPalette(nextId);
+    if (mode) setColorScheme(mode);
+  }
   const [mobileNavOpened, mobileNav] = useDisclosure(false);
   const desktopNav = useMediaQuery('(min-width: 48em)');
   const closeMobileNav = mobileNav.close;
@@ -1306,6 +1343,16 @@ function Workspace() {
                   <ActionIcon variant="default" size="lg" aria-label="Workspace tools"><MoreHorizontal size={17} /></ActionIcon>
                 </Menu.Target>
                 <Menu.Dropdown>
+                  <Menu.Label>Color theme</Menu.Label>
+                  <Menu.RadioGroup value={paletteId} onChange={changePalette}>
+                    {Object.entries(WORKSPACE_PALETTES).map(([id, palette]) => (
+                      <Menu.RadioItem key={id} value={id} closeMenuOnClick rightSection={
+                        <span className="workspace-palette-swatch" aria-hidden="true"
+                          style={{ backgroundColor: palette.accentRamp[palette.preferredMode === 'dark' ? 3 : 6] }} />
+                      }>{palette.label}</Menu.RadioItem>
+                    ))}
+                  </Menu.RadioGroup>
+                  <Menu.Divider />
                   <Menu.Item leftSection={<RefreshCw size={16} />} onClick={refreshWorkspace}>Refresh saved data</Menu.Item>
                   <Menu.Divider />
                   <Menu.Item leftSection={<Keyboard size={16} />} onClick={() => setShortcutsHelpOpen(true)}>Keyboard shortcuts</Menu.Item>

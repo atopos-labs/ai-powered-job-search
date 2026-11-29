@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
+import { useMantineTheme } from '@mantine/core';
 import { drawSearchFlow } from './drawSearchFlow';
 
 export default function LiveSearchFlow({ percent, stage, paused }) {
+  const { workspaceArtwork } = useMantineTheme().other;
   const canvas = useRef(null);
   const scene = useRef({ percent, stage, paused });
   const refresh = useRef(null);
@@ -15,6 +17,12 @@ export default function LiveSearchFlow({ percent, stage, paused }) {
     const element = canvas.current;
     const ctx = element.getContext('2d');
     if (!ctx) return;
+    const skin = workspaceArtwork && {
+      bands: [4, 3, 5].map(index => workspaceArtwork[index].slice(1).match(/../g).map(channel => Number.parseInt(channel, 16))),
+      light: workspaceArtwork[0],
+      highlight: workspaceArtwork[1] + 'a3',
+      detail: workspaceArtwork[3] + '5c',
+    };
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let visible = false;
     let width = 0, height = 0, frame = 0, lastPaint = 0, time = 0;
@@ -25,7 +33,7 @@ export default function LiveSearchFlow({ percent, stage, paused }) {
       const target = value == null ? null : value / 100;
       if (target == null || displayed == null || !moving()) displayed = target;
       else displayed += (target - displayed) * (1 - Math.exp(-delta * 8));
-      drawSearchFlow(ctx, width, height, time, displayed, step);
+      drawSearchFlow(ctx, width, height, time, displayed, step, skin);
     }
     function tick(now) {
       if (!moving()) return;
@@ -70,6 +78,6 @@ export default function LiveSearchFlow({ percent, stage, paused }) {
       motion.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);
     };
-  }, []);
+  }, [workspaceArtwork]);
   return <canvas ref={canvas} className="search-live-signal" aria-hidden="true" />;
 }

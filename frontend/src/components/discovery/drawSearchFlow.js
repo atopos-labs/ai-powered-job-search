@@ -1,11 +1,16 @@
 const TAU = Math.PI * 2;
 const slices = 48;
 const stages = { collect: .78, gate: 1.12, audit: .94, agent: 1.35, finalize: .68 };
-const skins = [[64, 184, 153], [149, 230, 201], [42, 153, 140]];
+const forestSkin = {
+  bands: [[64, 184, 153], [149, 230, 201], [42, 153, 140]],
+  light: '#ebffe6',
+  highlight: 'rgba(215,255,231,.64)',
+  detail: 'rgba(152,221,195,.36)',
+};
 
 // Project the bands, collar and travelling lights through the same oblique camera.
 // Depth sorting lets the near wall of the gold collar actually cross in front of the flow.
-export function drawSearchFlow(ctx, w, h, time, progress, stage) {
+export function drawSearchFlow(ctx, w, h, time, progress, stage, skin = forestSkin) {
   const radius = Math.min(h * .255, w * .095);
   const project = (u, angle, distance) => {
     const z = Math.cos(angle) * distance;
@@ -35,10 +40,10 @@ export function drawSearchFlow(ctx, w, h, time, progress, stage) {
       const right = offsets.map(offset => surface(u, band, offset));
       if (left) {
         const light = .58 + .36 * (right[2].z / radius + 1) / 2;
-        const color = 'rgb(' + skins[band].map(c => Math.round(c * light)).join(',') + ')';
+        const color = 'rgb(' + skin.bands[band].map(c => Math.round(c * light)).join(',') + ')';
         const lines = [0, 1, 3].map(j => [left[j], right[j]]);
         panel([left[0], right[0], right[4], left[4]], color, lines,
-          right[2].z > 0 ? 'rgba(215,255,231,.64)' : 'rgba(152,221,195,.36)', .75);
+          right[2].z > 0 ? skin.highlight : skin.detail, .75);
       }
       left = right;
     }
@@ -71,9 +76,11 @@ export function drawSearchFlow(ctx, w, h, time, progress, stage) {
     if (piece.light) {
       const { x, y, z } = piece.light;
       const size = z > 0 ? 2 : 1.25;
-      ctx.fillStyle = 'rgba(201,255,222,.22)';
+      ctx.globalAlpha = .22;
+      ctx.fillStyle = skin === forestSkin ? '#c9ffde' : skin.light;
       ctx.beginPath(); ctx.arc(x, y, size * 2.4, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#ebffe6';
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = skin.light;
       ctx.beginPath(); ctx.arc(x, y, size, 0, TAU); ctx.fill();
       continue;
     }
