@@ -626,7 +626,7 @@ def analyze_postings(postings: list[dict], *, provider: str, model: str | None =
                 # An explicit UNKNOWN is cacheable; an omitted verdict remains retryable.
                 questions = {**questions, "seniority": {
                     **questions["seniority"],
-                    "UNKNOWN": "The posting gives no clear minimum years of experience or explicit level in the title.",
+                    "UNKNOWN": "No grounded minimum experience, employer-specific level, or clear responsibility scope establishes a band.",
                 }}
             report = (lambda done: progress(len(cached) + done, total)) if progress else None
             verdicts = _analyze_opencode_batches(list(pending.values()), cli, model, questions, preferences,

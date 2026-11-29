@@ -1,5 +1,6 @@
 import io
 import json
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -54,6 +55,15 @@ def test_workday_skips_foreign_page_before_applying_role_limit(monkeypatch):
     role, = discovery.fetch_workday_roles("https://example.wd1.myworkdayjobs.com/careers", "Example", "UK", 1)
     assert offsets == [0, 20]
     assert role["apply_url"].endswith("/careers/job/uk-role")
+
+
+def test_workday_rate_limit_reports_unresolved_coverage(monkeypatch):
+    def open_url(request, timeout):
+        raise HTTPError(request.full_url, 429, "Too Many Requests", {}, None)
+
+    monkeypatch.setattr(discovery, "open_url", open_url)
+    with pytest.raises(BrowserRequired, match="Workday refused HTTP access"):
+        discovery.fetch_workday_roles("https://example.wd1.myworkdayjobs.com/careers", "Example", "DE", 1)
 
 
 def test_unread_career_detail_cannot_report_a_checked_empty_country(monkeypatch):

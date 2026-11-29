@@ -569,7 +569,7 @@ def _jev_candidate_profile(profile: dict | None) -> dict:
 _SENIORITY_CRITERIA = {
     "SDE_I": "Requires less than 2 years of experience; if years are unstated, use explicit SDE I / Engineer I, junior, graduate, or entry-level titles.",
     "SDE_II": "Requires at least 2 but less than 5 years of experience; if years are unstated, use explicit SDE II / Engineer II, intermediate, or mid-level titles.",
-    "SENIOR": "Requires at least 5 but less than 8 years of experience; if years are unstated, use explicit Senior / Sr. Engineer or Senior SDE titles.",
+    "SENIOR": "Requires at least 5 but less than 8 years of relevant experience, regardless of title. Without required years, use an explicit Senior level, an employer-defined equivalent, or clearly senior individual-contributor scope combining independent technical design, delivery ownership and guiding other engineers. Engineer III, Systems Engineer and Member of Technical Staff are leads; do not infer an employer-specific level from a neutral title alone.",
     "STAFF": "Requires at least 8 but less than 12 years of experience; if years are unstated, use explicit Lead or Staff Engineer titles.",
     "PRINCIPAL": "Requires at least 12 years of experience; if years are unstated, use explicit Principal or Distinguished Engineer titles.",
 }

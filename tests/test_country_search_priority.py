@@ -7,6 +7,24 @@ from pipeline.scripts import discover_country_jobs as discovery
 from pipeline.scripts.ingest import collect_isolated
 
 
+def test_neutral_engineering_titles_use_required_experience_before_source_cap():
+    priority = SearchPriority(("Software Engineer",), "SENIOR")
+    jobs = [
+        {"title": "Software Engineer III", "description": "Minimum of 2 years of software development experience."},
+        {"title": "Software Engineer", "description": "Preferred: 6 years of professional experience."},
+        {"title": "Member of Technical Staff", "description": "6+ years of systems software engineering experience."},
+    ]
+    for job in jobs:
+        job["location"] = "London"
+    result = collect_isolated([{"fetch": lambda: jobs}], country_code="UK", max_per_source=1, search_priority=priority)
+    assert [job["title"] for job in result["leads"]] == ["Member of Technical Staff"]
+    staff = SearchPriority(("Software Engineer",), "STAFF")
+    assert staff.rank("Member of Technical Staff")[3] is False
+    assert staff.rank("Staff Member of Technical Staff")[3] is True
+    assert priority.rank("Engineer III", "2 years of experience.") < priority.rank("Engineer", "6 years of experience.")
+    assert priority.rank("Software Engineer", "7 years of experience or 3 with a PhD.") == priority.rank("Software Engineer")
+
+
 def test_profile_order_applies_before_country_cap_and_does_not_admit_foreign_leads():
     profile = {"candidate": {"search_preferences": {"desired_roles": ["Senior Software Engineer"],
                                                      "primary_levels": ["Senior Platform Engineer"]}}}

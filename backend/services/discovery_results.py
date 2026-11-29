@@ -30,6 +30,10 @@ def browser_prompt(country, level, guidance, *, engine, pending_employers=(), ru
     )
     if role_titles:
         mission += " Prioritize these target roles: " + ", ".join(role_titles) + "."
+    if level == "SENIOR":
+        mission += (" Inspect engineering roles with neutral or employer-specific titles such as Systems Engineer, "
+                    "Engineer III and Member of Technical Staff. Record the exact minimum experience or "
+                    "senior responsibilities in the description.")
     if avoid_relocation_office:
         mission += " Prefer postings compatible with cross-border remote work. Capture any explicit office, residency or relocation requirement."
     start = "https://app.usebraintrust.com/jobs/" if country == "REMOTE" else f"https://relocate.me/search?query=software&countries[]={country}"

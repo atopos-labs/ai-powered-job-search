@@ -452,7 +452,7 @@ def fetch_amazon_roles(country_iso3: str, country_code: str, maximum: int, searc
         if len(data["jobs"]) < 20:
             break
     if search_priority:
-        results.sort(key=lambda job: search_priority.rank(job["title"]), reverse=True)
+        results.sort(key=lambda job: search_priority.rank(job["title"], job.get("description")), reverse=True)
     return results[:maximum]
 
 
@@ -542,6 +542,7 @@ def fetch_workday_roles(
     """
     import json as _json
     import urllib.request as _request
+    from urllib.error import HTTPError
 
     bits = tenant_url.rstrip("/").rsplit("/", 1)
     if len(bits) != 2:
@@ -563,6 +564,10 @@ def fetch_workday_roles(
         try:
             with open_url(req, timeout=25) as resp:
                 payload = _json.loads(resp.read().decode("utf-8", errors="replace"))
+        except HTTPError as exc:
+            if exc.code in {403, 429}:
+                raise BrowserRequired(f"Workday refused HTTP access ({exc.code}); verify the official career board") from exc
+            raise RuntimeError(f"Workday tenant unreachable: {str(exc)[:150]}") from exc
         except Exception as exc:
             raise RuntimeError(f"Workday tenant unreachable: {str(exc)[:150]}")
         if not isinstance(payload, dict) or not isinstance(payload.get("jobPostings"), list):
@@ -600,7 +605,7 @@ def fetch_workday_roles(
     if not results and has_unknown_location:
         raise BrowserRequired("Workday listing locations need review to establish country coverage")
     if search_priority:
-        results.sort(key=lambda lead: search_priority.rank(lead["title"]), reverse=True)
+        results.sort(key=lambda lead: search_priority.rank(lead["title"], lead.get("description")), reverse=True)
     return results[:maximum]
 
 

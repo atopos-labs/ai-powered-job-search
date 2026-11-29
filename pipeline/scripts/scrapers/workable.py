@@ -31,10 +31,16 @@ def _workable_location(job):
 
 
 def fetch_workable_roles(tenant, company, legal_name):
-    url = f"https://www.workable.com/api/accounts/{tenant}?details=true"
+    url = f"https://apply.workable.com/api/v1/widget/accounts/{tenant}"
     body, _, error = fetch_public_url(
-        url, accept="application/json", retries=0, max_bytes=_MAX_WIDGET_RESPONSE_BYTES,
+        f"{url}?details=true", accept="application/json", retries=0,
+        timeout_seconds=10, max_bytes=_MAX_WIDGET_RESPONSE_BYTES,
     )
+    if error == "TIMEOUT":
+        body, _, error = fetch_public_url(
+            f"{url}?details=false", accept="application/json", retries=0,
+            timeout_seconds=6, max_bytes=_MAX_WIDGET_RESPONSE_BYTES,
+        )
     if error or body is None:
         raise RuntimeError(f"Workable board {tenant} unavailable: {error or 'empty response'}")
     try:
@@ -44,7 +50,7 @@ def fetch_workable_roles(tenant, company, legal_name):
     if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
         raise RuntimeError(f"Workable board {tenant} unavailable: unexpected response")
 
-    roles = []
+    roles = {}
     for job in data["jobs"]:
         if not isinstance(job, dict):
             continue
@@ -56,15 +62,24 @@ def fetch_workable_roles(tenant, company, legal_name):
             continue
         sections = (job.get("description"), job.get("requirements"), job.get("benefits"))
         description = " ".join(strip_html(section) for section in sections if isinstance(section, str) and section)
-        roles.append({
+        location = _workable_location(job)
+        if shortcode in roles:
+            if description and not roles[shortcode]["description"]:
+                roles[shortcode]["description"] = description
+            merged = filter(None, (roles[shortcode]["location"], location))
+            roles[shortcode]["location"] = " / ".join(dict.fromkeys(
+                label for locations in merged for label in locations.split(" / ")
+            )) or None
+            continue
+        roles[shortcode] = {
             "company": company,
             "legal_employer_name": legal_name,
             "title": title,
             "requisition_id": shortcode,
-            "location": _workable_location(job),
+            "location": location,
             "apply_url": f"https://apply.workable.com/{tenant}/j/{shortcode}/",
             "description": description or None,
             "posted_at": job.get("published_on"),
             "source_name": f"{company} Careers",
-        })
-    return roles
+        }
+    return list(roles.values())

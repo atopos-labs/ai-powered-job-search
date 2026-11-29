@@ -312,7 +312,7 @@ def collect_isolated(
                 fetched = []
             raw_items = [item for item in fetched if isinstance(item, dict)]
             if search_priority and max_per_source is not None and len(raw_items) > max_per_source:
-                raw_items.sort(key=lambda item: search_priority.rank(item.get("title")), reverse=True)
+                raw_items.sort(key=lambda item: search_priority.rank(item.get("title"), item.get("description")), reverse=True)
             for item in raw_items:
                 item.setdefault("_emitter", name)
             scoped = scope_leads_to_country(

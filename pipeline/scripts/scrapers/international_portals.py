@@ -29,6 +29,7 @@ _EMPLOYER_DETAIL_PATHS = {
     "careers.aiven.io": re.compile(r"/openings/[0-9]+/?"),
     "jobs.picnic.app": re.compile(r"/[a-z]{2}/vacancies/J[A-Z0-9]+(?:/[a-z0-9-]+){2,5}/?"),
     "optiver.com": re.compile(r"/join-us/jobs/[a-z0-9-]+/[a-z0-9-]+/[a-z0-9-]+/?"),
+    "riga.swisscom.com": re.compile(r"/o/[a-z0-9]+(?:-[a-z0-9]+)*/?"),
     "shopify.com": re.compile(r"/careers/[a-z0-9-]+_[0-9a-f-]{36}/?"),
 }
 _JSON_STRING = r'"(?:[^"\\]|\\.)*"'
@@ -265,6 +266,14 @@ def fetch_career_site(target: dict, country_code: str, maximum: int, *, search_p
     url = target.get("careers_url")
     if not isinstance(url, str) or not _same_site(url, url):
         raise BrowserRequired("No public HTTPS career page is configured")
+    if urlsplit(url).hostname == "jobs.bendingspoons.com":
+        from .bending_spoons import fetch_bending_spoons_roles
+
+        return fetch_bending_spoons_roles(url, target["company"], country_code, maximum, search_priority=search_priority)
+    from .google_careers import fetch_google_roles, is_google_search
+
+    if is_google_search(url):
+        return fetch_google_roles(url, country_code, maximum, fetch=fetch_url, search_priority=search_priority)
     parser, page_url = _parse_page(url)
     observed = dict(_structured_postings(parser, page_url))
     matches = [lead for lead in observed.values() if classify_location_country(lead["location"], country_code) == "MATCH"]
@@ -316,5 +325,5 @@ def fetch_career_site(target: dict, country_code: str, maximum: int, *, search_p
     if not matches and unresolved_details:
         raise BrowserRequired("Some career posting details could not be read to establish country coverage")
     if search_priority:
-        matches.sort(key=lambda lead: search_priority.rank(lead["title"]), reverse=True)
+        matches.sort(key=lambda lead: search_priority.rank(lead["title"], lead.get("description")), reverse=True)
     return matches[:maximum]
