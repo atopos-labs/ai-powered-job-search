@@ -32,6 +32,7 @@ def resolve_opencode(executable: str = "") -> str | None:
 def configure_opencode(workspace: Path, *, browser: tuple[str, list[str]] | None = None,
                        browser_tools: Iterable[str] = (), read_paths: Iterable[Path] = ()) -> dict[str, str]:
     """Prepare a private workspace using the user's existing provider sign-in."""
+    workspace = workspace.resolve()
     permissions = [{"action": "*", "resource": "*", "effect": "deny"}]
     policies = [
         {"action": "mcp.use", "resource": "*", "effect": "deny"},
@@ -51,7 +52,12 @@ def configure_opencode(workspace: Path, *, browser: tuple[str, list[str]] | None
             policies.append({"action": "tool.use", "resource": f"{action}:*", "effect": "allow"})
     for path in read_paths:
         path = path.resolve()
-        for action, resource in (("external_directory", f"{path.parent.as_posix()}/*"), ("read", path.as_posix())):
+        resources = [("external_directory", f"{path.parent.as_posix()}/*"), ("read", path.as_posix())]
+        # OpenCode authorizes files in the same Git worktree relative to the session directory.
+        if path.anchor.casefold() == workspace.anchor.casefold():
+            relative = Path(os.path.relpath(path, workspace)).as_posix()
+            resources.append(("read", relative))
+        for action, resource in resources:
             permissions.append({"action": action, "resource": resource, "effect": "allow"})
             policies.append({"action": "tool.use", "resource": f"{action}:{resource}", "effect": "allow"})
     workspace.mkdir(parents=True, exist_ok=True)
