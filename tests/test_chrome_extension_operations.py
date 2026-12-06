@@ -59,7 +59,6 @@ def make_service(tmp_path, autofill):
     return ChromeExtensionService(
         tmp_path,
         pipeline_api,
-        "fixture-extension-id",
         manual_import=object(),
         autofill=autofill,
         job_lookup=lambda _job_id: {},
@@ -290,7 +289,7 @@ def test_reviewed_request_imports_once_and_reaches_shared_launcher(tmp_path, mon
                     if record["job_id"] == job_id)
 
     service = ChromeExtensionService(
-        tmp_path, pipeline_api, "fixture-extension-id", importer, autofill,
+        tmp_path, pipeline_api, importer, autofill,
         lookup, main._launch_application_for_job,
     )
     payload = request(engine=engine).model_copy(update={"browser_mode": browser_mode})

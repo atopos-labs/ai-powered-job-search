@@ -23,6 +23,7 @@ class ChromeExtensionAccessTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(main.app, base_url="http://127.0.0.1:8050")
         self.addCleanup(self.client.close)
+        self.extension_origin = f"chrome-extension://{main.CHROME_EXTENSION_ID}"
         self.headers = {
             "X-Mission-Control-Extension-Id": main.CHROME_EXTENSION_ID,
             "Authorization": "Bearer disposable-fixture-token",
@@ -44,7 +45,7 @@ class ChromeExtensionAccessTests(unittest.TestCase):
             main.chrome_extension_service, "context", return_value={},
         ):
             response = self.client.get("/api/extension/context", headers={
-                "Origin": main.CHROME_EXTENSION_ORIGIN,
+                "Origin": self.extension_origin,
                 "Authorization": self.headers["Authorization"],
             })
         self.assertEqual(200, response.status_code)
@@ -54,7 +55,7 @@ class ChromeExtensionAccessTests(unittest.TestCase):
         store_origin = f"chrome-extension://{store_id}"
         with (
             patch.object(main, "CHROME_EXTENSION_IDS", {main.CHROME_EXTENSION_ID, store_id}),
-            patch.object(main, "CHROME_EXTENSION_ORIGINS", {main.CHROME_EXTENSION_ORIGIN, store_origin}),
+            patch.object(main, "CHROME_EXTENSION_ORIGINS", {self.extension_origin, store_origin}),
             patch.object(main.chrome_extension_service, "authenticate", return_value={"pairing_id": "fixture"}) as auth,
             patch.object(main.chrome_extension_service, "context", return_value={}),
         ):
@@ -81,7 +82,7 @@ class ChromeExtensionAccessTests(unittest.TestCase):
         for headers in (
             {"Authorization": self.headers["Authorization"]},
             {**self.headers, "X-Mission-Control-Extension-Id": "wrong-id"},
-            {**self.headers, "Origin": main.CHROME_EXTENSION_ORIGIN, "X-Mission-Control-Extension-Id": "wrong-id"},
+            {**self.headers, "Origin": self.extension_origin, "X-Mission-Control-Extension-Id": "wrong-id"},
         ):
             with self.subTest(headers=list(headers)), patch.object(main.chrome_extension_service, "authenticate") as auth:
                 response = self.client.get("/api/extension/context", headers=headers)
@@ -98,28 +99,46 @@ class ChromeExtensionAccessTests(unittest.TestCase):
         self.assertEqual(401, revoked.status_code)
         self.assertEqual("pairing_required", revoked.json()["detail"]["code"])
 
-    def test_pairing_without_origin_still_requires_one_use_code(self):
-        with patch.object(main.chrome_extension_service, "exchange_pairing_code", return_value={"pairing_id": "fixture"}) as exchange:
-            response = self.client.post("/api/extension/pair", headers={
-                "X-Mission-Control-Extension-Id": main.CHROME_EXTENSION_ID,
-            }, json={"code": "12345678"})
-        self.assertEqual(200, response.status_code)
-        self.assertEqual("12345678", exchange.call_args.args[0])
-        with patch.object(main.chrome_extension_service, "exchange_pairing_code", side_effect=ValueError("Invalid code")):
-            invalid = self.client.post("/api/extension/pair", headers=self.headers, json={"code": "87654321"})
-        self.assertEqual(401, invalid.status_code)
-
     def _isolated_connection_service(self):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         service = ChromeExtensionService(
-            Path(folder.name), main.chrome_extension_service.pipeline_api, main.CHROME_EXTENSION_ID,
+            Path(folder.name), main.chrome_extension_service.pipeline_api,
             None, None, None, None,
         )
         service_patch = patch.object(main, "chrome_extension_service", service)
         service_patch.start()
         self.addCleanup(service_patch.stop)
         return service
+
+    def test_retired_code_routes_do_not_invalidate_existing_pairings(self):
+        service = self._isolated_connection_service()
+        token = "A" * 43
+        pairing_id = "b" * 32
+        origin = "http://127.0.0.1:8050"
+        service.pairings_path.parent.mkdir(parents=True, exist_ok=True)
+        service.pairings_path.write_text(json.dumps({
+            "version": 1,
+            "codes": {"expired": {"code_hash": hashlib.sha256(b"12345678").hexdigest()}},
+            "pairings": {pairing_id: {
+                "token_hash": hashlib.sha256(token.encode("ascii")).hexdigest(),
+                "app_origin": origin,
+                "revoked_at": None,
+            }},
+        }), encoding="utf-8")
+
+        retired_code = self.client.post("/api/extension/pairing-codes", headers={
+            "Origin": origin, "X-Requested-With": "Mission-Control",
+        })
+        retired_exchange = self.client.post("/api/extension/pair", headers=self.headers, json={"code": "12345678"})
+        self.assertIn(retired_code.status_code, (404, 405))
+        self.assertIn(retired_exchange.status_code, (404, 405))
+
+        auth = {**self.headers, "Authorization": f"Bearer {token}"}
+        status_path = f"/api/extension/connection-requests/{pairing_id}/status"
+        self.assertEqual({"status": "approved", "app_origin": origin}, self.client.post(status_path, headers=auth).json())
+        self.assertEqual({"revoked": True}, self.client.delete("/api/extension/connection", headers=auth).json())
+        self.assertEqual({"status": "ended"}, self.client.post(status_path, headers=auth).json())
 
     def test_connection_only_grants_access_after_explicit_local_approval(self):
         service = self._isolated_connection_service()
@@ -161,7 +180,7 @@ class ChromeExtensionAccessTests(unittest.TestCase):
         path = "/api/extension/connection"
         auth = {**self.headers, "Authorization": f"Bearer {first['token']}"}
         self.assertEqual(403, self.client.delete(path, headers={"Authorization": auth["Authorization"]}).status_code)
-        self.assertEqual(401, self.client.delete(path, headers={"Origin": main.CHROME_EXTENSION_ORIGIN}).status_code)
+        self.assertEqual(401, self.client.delete(path, headers={"Origin": self.extension_origin}).status_code)
         self.assertEqual({"revoked": True}, self.client.delete(path, headers=auth).json())
         self.assertIsNone(service.authenticate(first["token"]))
         self.assertEqual(second["request_id"], service.authenticate(second["token"])["pairing_id"])
@@ -202,13 +221,13 @@ class ChromeExtensionAccessTests(unittest.TestCase):
 
     def test_preflight_allows_identity_header_only_for_approved_origin(self):
         headers = {
-            "Origin": main.CHROME_EXTENSION_ORIGIN,
+            "Origin": self.extension_origin,
             "Access-Control-Request-Method": "GET",
             "Access-Control-Request-Headers": "authorization,x-mission-control-extension-id",
         }
         allowed = self.client.options("/api/extension/context", headers=headers)
         self.assertEqual(200, allowed.status_code)
-        self.assertEqual(main.CHROME_EXTENSION_ORIGIN, allowed.headers["access-control-allow-origin"])
+        self.assertEqual(self.extension_origin, allowed.headers["access-control-allow-origin"])
         denied = self.client.options("/api/extension/context", headers={**headers, "Origin": "https://employer.example"})
         self.assertEqual(403, denied.status_code)
         self.assertNotIn("access-control-allow-origin", denied.headers)

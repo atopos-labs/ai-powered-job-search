@@ -25,7 +25,7 @@ def tracker(tmp_path, monkeypatch):
     fetch = Mock(return_value=(DETAILS['title'], DETAILS['description'], POSTING, None))
     importer = ManualJobImportService(repository, job_pipeline, fetch)
     launch = Mock(side_effect=AssertionError("Recording must not launch an agent"))
-    service = ChromeExtensionService(tmp_path, job_pipeline, main.CHROME_EXTENSION_ID, importer, object(), lambda _: {}, launch)
+    service = ChromeExtensionService(tmp_path, job_pipeline, importer, object(), lambda _: {}, launch)
     monkeypatch.setattr(service, "authenticate", lambda token: {"pairing_id": "fixture", "app_origin": "http://localhost:5173"} if token == "fixture" else None)
     monkeypatch.setattr(main, "chrome_extension_service", service)
     monkeypatch.setattr(main, "job_repository", repository)

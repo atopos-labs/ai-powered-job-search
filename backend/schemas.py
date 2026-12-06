@@ -251,10 +251,6 @@ class ChromeExtensionPreviewRequest(BaseModel):
     captured_text: Optional[str] = Field(None, min_length=20, max_length=20_000)
 
 
-class ChromeExtensionPairRequest(BaseModel):
-    code: str = Field(..., min_length=8, max_length=8)
-
-
 class ChromeExtensionConnectionDecision(BaseModel):
     allow: bool = Field(..., strict=True)
 

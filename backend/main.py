@@ -62,7 +62,6 @@ from backend.schemas import (
     ManualJobLinkPreviewRequest,
     CapturedJobPreviewRequest,
     CapturedJobImportRequest,
-    ChromeExtensionPairRequest,
     ChromeExtensionConnectionDecision,
     ChromeExtensionAppliedRequest,
     ChromeExtensionPreparationRequest,
@@ -157,7 +156,6 @@ preference_feedback_service = PreferenceFeedbackService(PIPELINE_ROOT, pipeline_
 configuration_service = ConfigurationService(PIPELINE_ROOT)
 application_autofill_service = ApplicationAutofillService(PIPELINE_ROOT, configuration_service)
 CHROME_EXTENSION_ID = os.environ.get("MISSION_CONTROL_CHROME_EXTENSION_ID", EXTENSION_ID)
-CHROME_EXTENSION_ORIGIN = f"chrome-extension://{CHROME_EXTENSION_ID}"
 CHROME_EXTENSION_IDS = frozenset(filter(None, (CHROME_EXTENSION_ID, configured_store_id(ROOT))))
 CHROME_EXTENSION_ORIGINS = frozenset(f"chrome-extension://{item_id}" for item_id in CHROME_EXTENSION_IDS)
 
@@ -204,7 +202,6 @@ manual_job_import_service = ManualJobImportService(job_repository, pipeline_api,
 chrome_extension_service = ChromeExtensionService(
     PIPELINE_ROOT,
     pipeline_api,
-    CHROME_EXTENSION_ID,
     manual_job_import_service,
     application_autofill_service,
     lambda job_id: get_job(job_id),
@@ -2406,8 +2403,8 @@ def _require_chrome_extension_request(request: Request) -> None:
     extension_id = request.headers.get("x-mission-control-extension-id")
     origin_id = origin.removeprefix("chrome-extension://") if origin in CHROME_EXTENSION_ORIGINS else None
     # Chrome omits Origin on extension GET requests covered by host permissions.
-    # The explicit ID handles that case; it never replaces the pairing token/code,
-    # and an unexpected web Origin must still be rejected even with this header.
+    # The explicit ID handles that case. It still requires user approval to connect,
+    # and an unexpected web Origin must be rejected even with this header.
     if (
         not _request_host_is_loopback(request)
         or (origin is not None and origin_id is None)
@@ -2446,21 +2443,6 @@ def download_chrome_extension(request: Request) -> Response:
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"},
     )
-
-
-@jobs_router.post("/extension/pairing-codes")
-def create_chrome_extension_pairing_code(request: Request) -> dict[str, Any]:
-    app_origin = _require_local_ui_request(request, mutation=True)
-    return chrome_extension_service.create_pairing_code(app_origin)
-
-
-@jobs_router.post("/extension/pair")
-def pair_chrome_extension(req: ChromeExtensionPairRequest, request: Request) -> dict[str, Any]:
-    _require_chrome_extension_request(request)
-    try:
-        return chrome_extension_service.exchange_pairing_code(req.code, request.client.host if request.client else "local")
-    except ValueError as exc:
-        raise HTTPException(status_code=401, detail={"code": "pairing_code_invalid", "message": str(exc)}) from exc
 
 
 @jobs_router.get("/extension/pairings")

@@ -40,7 +40,7 @@ def service(tmp_path):
         _load_settings=lambda: {}, _resume_path=lambda: None,
         _resolve_engine=lambda engine: (engine or "gemini", "fixture", {}),
     )
-    return ChromeExtensionService(tmp_path, job_pipeline, "fixture", None, autofill, None, None)
+    return ChromeExtensionService(tmp_path, job_pipeline, None, autofill, None, None)
 
 
 def test_extension_advertises_devtools_without_companion(tmp_path):

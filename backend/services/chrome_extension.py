@@ -23,7 +23,6 @@ from backend.services.application_autofill import ApplicationAutofillError
 from backend.services.manual_job_import import ManualJobImportError
 
 LOGGER = logging.getLogger(__name__)
-CODE_LIFETIME = dt.timedelta(minutes=5)
 CONNECTION_REQUEST_SECONDS = 300
 MAX_PENDING_CONNECTIONS = 32
 OPERATION_RETENTION = dt.timedelta(days=7)
@@ -59,7 +58,6 @@ class ChromeExtensionService:
         self,
         pipeline_root: Path,
         pipeline_api: Any,
-        extension_id: str,
         manual_import: Any,
         autofill: Any,
         job_lookup: Callable[[str], dict[str, Any]],
@@ -67,7 +65,6 @@ class ChromeExtensionService:
     ) -> None:
         self.pipeline_root = Path(pipeline_root)
         self.pipeline_api = pipeline_api
-        self.extension_id = extension_id
         self.manual_import = manual_import
         self.autofill = autofill
         self.job_lookup = job_lookup
@@ -76,7 +73,6 @@ class ChromeExtensionService:
         self.operations_path = self.pipeline_root / "applications" / "chrome_extension_operations.json"
         self._lock = threading.RLock()
         self._tasks: dict[str, asyncio.Task[Any]] = {}
-        self._pair_attempts: dict[str, tuple[float, int]] = {}
         self._pending_connections: dict[str, PendingExtensionConnection] = {}
 
     @staticmethod
@@ -101,71 +97,6 @@ class ChromeExtensionService:
 
         api.transact_json_files(root, [path], {path: default}, mutate)
         return result.get("value")
-
-    def create_pairing_code(self, app_origin: str) -> dict[str, Any]:
-        code = f"{secrets.randbelow(100_000_000):08d}"
-        code_hash = hashlib.sha256(code.encode("ascii")).hexdigest()
-        pairing_code_id = uuid.uuid4().hex
-        now = self._now()
-        expires_at = (now + CODE_LIFETIME).isoformat()
-
-        def change(value: dict[str, Any]) -> None:
-            codes = value.setdefault("codes", {})
-            codes.clear()
-            codes[pairing_code_id] = {
-                "code_hash": code_hash,
-                "app_origin": app_origin,
-                "created_at": now.isoformat(),
-                "expires_at": expires_at,
-                "attempts": 0,
-            }
-
-        with self._lock:
-            self._mutate_json(self.pipeline_root, self.pipeline_api, self.pairings_path, {"version": 1, "codes": {}, "pairings": {}}, change)
-        return {"code": code, "expires_at": expires_at}
-
-    def exchange_pairing_code(self, code: str, attempt_key: str = "local") -> dict[str, Any]:
-        now_monotonic = time.monotonic()
-        with self._lock:
-            started, attempts = self._pair_attempts.get(attempt_key, (now_monotonic, 0))
-            if now_monotonic - started > 300:
-                started, attempts = now_monotonic, 0
-            if attempts >= 10:
-                raise ValueError("Too many pairing attempts. Generate a new code and wait five minutes.")
-            self._pair_attempts[attempt_key] = (started, attempts + 1)
-        supplied_hash = hashlib.sha256(code.encode("ascii", errors="ignore")).hexdigest()
-        token = secrets.token_urlsafe(32)
-        pairing_id = uuid.uuid4().hex
-        now = self._now()
-        result: dict[str, Any] = {}
-
-        def change(value: dict[str, Any]) -> None:
-            codes = value.setdefault("codes", {})
-            matched_id = None
-            matched = None
-            for candidate_id, candidate in codes.items():
-                if isinstance(candidate, dict) and hmac.compare_digest(str(candidate.get("code_hash") or ""), supplied_hash):
-                    matched_id, matched = candidate_id, candidate
-                    break
-            if not matched:
-                return
-            try:
-                expired = dt.datetime.fromisoformat(str(matched.get("expires_at"))) <= now
-            except (TypeError, ValueError):
-                expired = True
-            matched["attempts"] = int(matched.get("attempts") or 0) + 1
-            if expired or matched["attempts"] > 5:
-                codes.pop(matched_id, None)
-                return
-            self._record_pairing(value, pairing_id, hashlib.sha256(token.encode("ascii")).hexdigest(), str(matched.get("app_origin") or ""))
-            codes.pop(matched_id, None)
-            result.update(pairing_id=pairing_id, token=token, app_origin=matched.get("app_origin"))
-
-        with self._lock:
-            self._mutate_json(self.pipeline_root, self.pipeline_api, self.pairings_path, {"version": 1, "codes": {}, "pairings": {}}, change)
-        if not result:
-            raise ValueError("Pairing code is invalid, expired, or already used.")
-        return result
 
     def _record_pairing(self, value: dict[str, Any], pairing_id: str, token_hash: str, app_origin: str) -> None:
         stamp = self._stamp()
@@ -211,7 +142,7 @@ class ChromeExtensionService:
                 return False
             if allow:
                 self._mutate_json(
-                    self.pipeline_root, self.pipeline_api, self.pairings_path, {"version": 1, "codes": {}, "pairings": {}},
+                    self.pipeline_root, self.pipeline_api, self.pairings_path, {"version": 1, "pairings": {}},
                     lambda value: self._record_pairing(value, request_id, pending.token_hash, app_origin),
                 )
             del self._pending_connections[request_id]
@@ -277,7 +208,7 @@ class ChromeExtensionService:
                 changed = True
 
         with self._lock:
-            self._mutate_json(self.pipeline_root, self.pipeline_api, self.pairings_path, {"version": 1, "codes": {}, "pairings": {}}, change)
+            self._mutate_json(self.pipeline_root, self.pipeline_api, self.pairings_path, {"version": 1, "pairings": {}}, change)
         return changed
 
     def context(self, pairing: dict[str, Any]) -> dict[str, Any]:
