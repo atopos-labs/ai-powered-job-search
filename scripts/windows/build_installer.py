@@ -1,5 +1,6 @@
 """Build the Windows testing installer from the pinned upstream runtime packages."""
 
+import argparse
 import hashlib
 import json
 import os
@@ -12,6 +13,8 @@ import sys
 import tempfile
 from urllib.request import urlopen
 from zipfile import ZipFile
+
+from backend.services.extension_package import RUNTIME_FILES, validate_store_id
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "build/windows-tools"
@@ -56,7 +59,7 @@ def copy_tracked_files(destination, *paths, exclude=()):
         shutil.copy2(source, target)
 
 
-def build():
+def build(chrome_store_id=None):
     if sys.platform != "win32" or sys.version_info[:2] != (3, 14) or platform.machine().upper() != "AMD64":
         raise SystemExit("Build with 64-bit Python 3.14 on Windows.")
     TOOLS.mkdir(parents=True, exist_ok=True)
@@ -93,13 +96,14 @@ def build():
                         "-r", str(ROOT / "backend/requirements.lock.txt")], check=True)
         copy_tracked_files(app, "backend", "pipeline", "scripts/launcher.py", "LICENSE",
                            exclude={GERMAN_SNAPSHOT})
-        from backend.services.extension_package import RUNTIME_FILES
-
         copy_tracked_files(app, *(f"extension/{name}" for name in RUNTIME_FILES))
+        if chrome_store_id:
+            (app / "chrome-store-id.txt").write_text(chrome_store_id + "\n", encoding="ascii")
 
         frontend = work / "frontend"
         copy_tracked_files(work, "frontend")
         env = {**os.environ, "PATH": f"{node}{os.pathsep}{os.environ['PATH']}"}
+        env["VITE_MISSION_CONTROL_CHROME_STORE_ID"] = chrome_store_id or ""
         npm = [str(node / "node.exe"), str(node / "node_modules/npm/bin/npm-cli.js")]
         subprocess.run([*npm, "ci"], cwd=frontend, env=env, check=True)
         subprocess.run([*npm, "run", "build"], cwd=frontend, env=env, check=True)
@@ -131,4 +135,11 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--chrome-store-id", help="Enable the assigned Chrome Web Store item ID")
+    arguments = parser.parse_args()
+    try:
+        store_id = validate_store_id(arguments.chrome_store_id) if arguments.chrome_store_id else None
+    except ValueError as exc:
+        parser.error(str(exc))
+    build(store_id)

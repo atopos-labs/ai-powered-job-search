@@ -20,10 +20,11 @@ with no commitment to ongoing updates as employer sites and provider CLIs change
 ## What changed
 
 This history covers the local-first app through **6 December 2026**. The
-version **0.8.7** applies to the optional Chrome extension.
+current Companion version is **0.9.0**.
 
 | Date | Change | What you can do |
 | --- | --- | --- |
+| 6 Dec 2026 | Companion 0.9.0 | Review the data-use notice before connecting. A compatible Windows build can link to Companion’s Chrome Web Store listing once it has been approved. |
 | 6 Dec 2026 | Application autofill and Companion 0.8.7 | Fill differently worded and conditional questions from saved candidate data. See verified and unresolved counts, review the form in Chrome, and submit it yourself. |
 | 29 Nov 2026 | Job Search Companion 0.8.6 | Download the updated extension package. [Installation and updates](#chrome-extension) |
 | 29 Nov 2026 | Job Search Companion 0.8.5 | Select **Back** in Companion to stop the fill and review the job again. [Installation and updates](#chrome-extension) |
@@ -299,11 +300,15 @@ not proof of an employer receiving an application without evidence.
 a submission from the employer's page. Start your personal workspace with
 `Start.bat` and keep it running while using the extension.
 
+In the Windows app, open **Set up autofill** to install and connect Companion.
+A build configured with the Chrome Web Store item ID links to its Store listing.
+[Companion privacy policy](extension/PRIVACY.md) · [Web Store release notes](extension/CHROME_WEB_STORE.md)
+
 1. In **Settings → Advanced → Chrome extension connections**, select **Download extension ZIP**
    and extract it to a folder you can keep.
 2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**,
    and select the extracted folder containing `manifest.json`.
-3. Open Job Search Companion and select **Connect**. Select **Allow** in the
+3. Open Job Search Companion, review the data-use notice, and select **Connect**. Select **Allow** in the
    Job Search tab, then return to your posting and reopen the extension.
 
 On a posting, select **Read job** and check the role, company, and application site.

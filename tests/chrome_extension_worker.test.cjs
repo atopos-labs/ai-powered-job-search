@@ -11,7 +11,7 @@ const connectionId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const connectionToken = 'A'.repeat(43);
 
 function workerHarness(reply = () => new Response('{}'), initialStorage = {}) {
-  const stored = { token: 'disposable-fixture-token', ...initialStorage };
+  const stored = { token: 'disposable-fixture-token', privacyDisclosureVersion: 1, ...initialStorage };
   const requests = [];
   let listener;
   vm.runInNewContext(workerSource, {
@@ -34,6 +34,17 @@ function workerHarness(reply = () => new Response('{}'), initialStorage = {}) {
     foreign: (message) => listener(message, { id: 'other-extension' }, () => assert.fail('Foreign sender received a response')),
   };
 }
+
+test('an existing pairing cannot send requests before the current disclosure is accepted', async () => {
+  const worker = workerHarness(undefined, { privacyDisclosureVersion: undefined });
+  for (const message of [{ type: 'context' }, { type: 'beginConnection' }, { type: 'preview' }]) {
+    const result = await worker.send(message);
+    assert.equal(result.code, 'privacy_consent_required');
+  }
+  assert.equal(worker.requests.length, 0);
+  worker.stored.privacyDisclosureVersion = 1;
+  assert.equal((await worker.send({ type: 'context' })).ok, true);
+});
 
 test('connection stays pending until approved and subsequent GET carries the approved token', async () => {
   let status = 'pending';

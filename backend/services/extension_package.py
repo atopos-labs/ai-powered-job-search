@@ -6,6 +6,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import stat
@@ -35,6 +36,22 @@ MANIFEST_POLICY = {
         "default_icon": {size: ICONS[size] for size in ("16", "32")},
     },
 }
+
+
+def validate_store_id(value: str) -> str:
+    if re.fullmatch(r"[a-p]{32}", value) is None:
+        raise ValueError("Use the 32-letter Chrome Web Store item ID from the Developer Dashboard.")
+    return value
+
+
+def configured_store_id(root: Path) -> str | None:
+    value = os.environ.get("MISSION_CONTROL_CHROME_STORE_ID")
+    if value is None:
+        try:
+            value = (root / "chrome-store-id.txt").read_text(encoding="ascii").strip()
+        except FileNotFoundError:
+            return None
+    return validate_store_id(value) if value else None
 
 
 def _validated_version(blob: bytes) -> str:
@@ -71,7 +88,7 @@ def _is_filesystem_link(path: Path) -> bool:
     )
 
 
-def build_extension_zip(source: Path = EXTENSION_DIR) -> tuple[str, bytes]:
+def build_extension_zip(source: Path = EXTENSION_DIR, *, chrome_store: bool = False) -> tuple[str, bytes]:
     """Return a versioned filename and deterministic ZIP with manifest at the root."""
     if _is_filesystem_link(source):
         raise ValueError("Extension source cannot be a filesystem link.")
@@ -88,8 +105,14 @@ def build_extension_zip(source: Path = EXTENSION_DIR) -> tuple[str, bytes]:
                 raise ValueError(f"Extension runtime file is empty: {name}")
             if name == "manifest.json":
                 version = _validated_version(blob)
+                if chrome_store:
+                    # The Chrome Web Store assigns the listing's signing identity.
+                    manifest = json.loads(blob)
+                    manifest.pop("key")
+                    blob = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
             info = ZipInfo(name)
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             archive.writestr(info, blob)
-    return f"job-search-companion-{version}.zip", output.getvalue()
+    suffix = "-chrome-web-store" if chrome_store else ""
+    return f"job-search-companion-{version}{suffix}.zip", output.getvalue()

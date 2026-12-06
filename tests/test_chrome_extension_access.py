@@ -49,6 +49,22 @@ class ChromeExtensionAccessTests(unittest.TestCase):
             })
         self.assertEqual(200, response.status_code)
 
+    def test_local_and_store_identities_require_matching_origins_and_pairing(self):
+        store_id = "b" * 32
+        store_origin = f"chrome-extension://{store_id}"
+        with (
+            patch.object(main, "CHROME_EXTENSION_IDS", {main.CHROME_EXTENSION_ID, store_id}),
+            patch.object(main, "CHROME_EXTENSION_ORIGINS", {main.CHROME_EXTENSION_ORIGIN, store_origin}),
+            patch.object(main.chrome_extension_service, "authenticate", return_value={"pairing_id": "fixture"}) as auth,
+            patch.object(main.chrome_extension_service, "context", return_value={}),
+        ):
+            store_headers = {**self.headers, "X-Mission-Control-Extension-Id": store_id}
+            self.assertEqual(200, self.client.get("/api/extension/context", headers=self.headers).status_code)
+            self.assertEqual(200, self.client.get("/api/extension/context", headers={**store_headers, "Origin": store_origin}).status_code)
+            self.assertEqual(403, self.client.get("/api/extension/context", headers={**self.headers, "Origin": store_origin}).status_code)
+            self.assertEqual(401, self.client.get("/api/extension/context", headers={"Origin": store_origin}).status_code)
+            self.assertEqual(2, auth.call_count)
+
     def test_claimed_extension_id_does_not_override_untrusted_origin(self):
         for origin in ("https://employer.example", "http://localhost:5173", "null", "chrome-extension://another-extension"):
             with self.subTest(origin=origin), patch.object(main.chrome_extension_service, "authenticate") as auth:

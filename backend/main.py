@@ -82,7 +82,7 @@ from backend.schemas import (
 )
 from backend.services.application_autofill import ApplicationAutofillService, DEVTOOLS_MCP_COMMON_ARGS, prepare_devtools_mcp
 from backend.services.chrome_extension import ChromeExtensionService
-from backend.services.extension_package import EXTENSION_ID, build_extension_zip
+from backend.services.extension_package import EXTENSION_ID, build_extension_zip, configured_store_id
 from backend.services import discovery_results
 from backend.services.agent_commands import CODEX_DISCOVERY_BROWSER_TOOLS, build_agent_command
 from pipeline.scripts.opencode_cli import configure_opencode, opencode_command, resolve_opencode
@@ -158,6 +158,8 @@ configuration_service = ConfigurationService(PIPELINE_ROOT)
 application_autofill_service = ApplicationAutofillService(PIPELINE_ROOT, configuration_service)
 CHROME_EXTENSION_ID = os.environ.get("MISSION_CONTROL_CHROME_EXTENSION_ID", EXTENSION_ID)
 CHROME_EXTENSION_ORIGIN = f"chrome-extension://{CHROME_EXTENSION_ID}"
+CHROME_EXTENSION_IDS = frozenset(filter(None, (CHROME_EXTENSION_ID, configured_store_id(ROOT))))
+CHROME_EXTENSION_ORIGINS = frozenset(f"chrome-extension://{item_id}" for item_id in CHROME_EXTENSION_IDS)
 
 def _analysis_environment(provider: str, settings: dict[str, Any]) -> dict[str, str]:
     executable = ""
@@ -369,7 +371,7 @@ app.add_middleware(
         for origin in [*os.environ.get(
             "MISSION_CONTROL_CORS_ORIGINS",
             "http://localhost:5173,http://127.0.0.1:5173",
-        ).split(","), CHROME_EXTENSION_ORIGIN]
+        ).split(","), *CHROME_EXTENSION_ORIGINS]
         if origin.strip()
     ],
     allow_credentials=False,
@@ -791,10 +793,10 @@ def workspace_information() -> Dict[str, Any]:
 async def protect_workspace_requests(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         origin = request.headers.get("origin")
-        allowed = _configured_ui_origins() | {CHROME_EXTENSION_ORIGIN}
+        allowed = _configured_ui_origins() | CHROME_EXTENSION_ORIGINS
         if origin and origin.rstrip("/") not in allowed:
             return JSONResponse(status_code=403, content={"detail": "Origin is not allowed for this local workspace."})
-        if request.headers.get("sec-fetch-site") == "cross-site" and origin != CHROME_EXTENSION_ORIGIN:
+        if request.headers.get("sec-fetch-site") == "cross-site" and origin not in CHROME_EXTENSION_ORIGINS:
             return JSONResponse(status_code=403, content={"detail": "Cross-site API requests are blocked."})
         if request.url.hostname not in {"localhost", "127.0.0.1", "::1"} and not (request.url.hostname == "testserver" and request.client and request.client.host == "testclient"):
             return JSONResponse(status_code=403, content={"detail": "Loopback host required."})
@@ -2402,18 +2404,20 @@ def _require_local_ui_request(request: Request, *, mutation: bool) -> str:
 def _require_chrome_extension_request(request: Request) -> None:
     origin = request.headers.get("origin")
     extension_id = request.headers.get("x-mission-control-extension-id")
+    origin_id = origin.removeprefix("chrome-extension://") if origin in CHROME_EXTENSION_ORIGINS else None
     # Chrome omits Origin on extension GET requests covered by host permissions.
     # The explicit ID handles that case; it never replaces the pairing token/code,
     # and an unexpected web Origin must still be rejected even with this header.
     if (
         not _request_host_is_loopback(request)
-        or (origin is not None and origin != CHROME_EXTENSION_ORIGIN)
-        or (extension_id is not None and extension_id != CHROME_EXTENSION_ID)
-        or (origin != CHROME_EXTENSION_ORIGIN and extension_id != CHROME_EXTENSION_ID)
+        or (origin is not None and origin_id is None)
+        or (extension_id is not None and extension_id not in CHROME_EXTENSION_IDS)
+        or (origin_id is None and extension_id is None)
+        or (origin_id is not None and extension_id is not None and extension_id != origin_id)
     ):
         raise HTTPException(status_code=403, detail={
             "code": "extension_identity_rejected",
-            "message": "Chrome extension identity was rejected. Reload Job Search Companion at chrome://extensions, then reopen its popup.",
+            "message": "This Job Search installation does not recognize the Companion extension. Use the Companion build linked in Job Search Settings.",
         })
 
 

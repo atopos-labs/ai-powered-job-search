@@ -504,7 +504,7 @@ export default function ConfigView({ demo, initialSection = 'candidate', markets
                 <Accordion.Panel>
                   {demo ? <Text size="sm">Connections are available in your personal workspace.</Text> : (
                     <Stack gap="sm">
-                      <Button component="a" href="/api/extension/download" download size="xs" w="fit-content" variant="light" leftSection={<Download size={14} />}>Download extension ZIP</Button>
+                      <Button component="a" href="/api/extension/download" download size="xs" w="fit-content" variant="light" leftSection={<Download size={14} />}>Download unpacked extension ZIP</Button>
                       <Text size="sm" c="dimmed">Extract the ZIP. Open <code>chrome://extensions</code>, enable Developer mode, and choose Load unpacked. Select the folder containing <code>manifest.json</code>.</Text>
                       <Text size="sm" c="dimmed">Open Job Search Companion from Chrome's Extensions menu, select Connect, then select Allow in the Job Search tab.</Text>
                       <Text size="sm" c="dimmed">Current Chrome tab mode uses Chrome DevTools MCP. In Chrome 144+, enable remote debugging at <code>chrome://inspect/#remote-debugging</code> and approve the agent connection in Chrome.</Text>

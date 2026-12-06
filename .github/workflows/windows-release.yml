@@ -20,6 +20,12 @@ jobs:
       - name: Install, launch the demo, and verify the Companion download
         shell: pwsh
         run: ./scripts/windows/test_release.ps1
+      - name: Check Companion behavior and the Chrome Web Store package
+        shell: pwsh
+        run: |
+          node --test tests/chrome_extension_worker.test.cjs tests/test_autofill_action_guard.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m scripts.package_extension --chrome-store
 
   installer:
     runs-on: windows-2025

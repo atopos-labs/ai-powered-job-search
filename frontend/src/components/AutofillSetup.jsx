@@ -1,6 +1,9 @@
 import { Anchor, Badge, Button, Card, CopyButton, Group, Select, Stack, Text, Title } from '@mantine/core';
 import { Download } from 'lucide-react';
 
+const storeId = import.meta.env.VITE_MISSION_CONTROL_CHROME_STORE_ID ?? '';
+const storeUrl = /^[a-p]{32}$/.test(storeId) ? `https://chromewebstore.google.com/detail/${storeId}` : '';
+
 const providers = {
   gemini: { label: 'Google Antigravity', docs: 'https://antigravity.google/docs/cli-install',
     command: 'agy', signIn: 'Open Windows Terminal, run agy, and follow the Google sign-in prompts.' },
@@ -26,14 +29,20 @@ export default function AutofillSetup({ engine, onEngineChange, pairingCount, pa
           <Title order={2} size="h4">1. Connect Chrome Companion</Title>
           {pairingCount > 0 && <Badge variant="light" color="green">Paired</Badge>}
         </Group>
-        <Text size="sm">Download and extract the ZIP to a folder you can keep. In Chrome, paste the extension settings address into the address bar.</Text>
-        <Group gap="xs">
-          <Button component="a" href="/api/extension/download" download size="xs" variant="light"
-            leftSection={<Download size={14} />}>Download Companion</Button>
-          <CopyValue value="chrome://extensions" label="Copy Chrome settings address" />
-        </Group>
-        <Text size="sm">Turn on Developer mode. Click <strong>Load unpacked</strong> and select the extracted folder.</Text>
-        <Text size="sm">Open <strong>Job Search Companion</strong> from Chrome’s Extensions menu. Click <strong>Connect</strong>, then <strong>Allow</strong> in the Job Search tab.</Text>
+        {storeUrl ? (
+          <Button component="a" href={storeUrl} target="_blank" rel="noreferrer" size="xs" w="fit-content" variant="light">
+            Open Chrome Web Store
+          </Button>
+        ) : <>
+          <Text size="sm">Download and extract the ZIP to a folder you can keep. In Chrome, paste the extension settings address into the address bar.</Text>
+          <Group gap="xs">
+            <Button component="a" href="/api/extension/download" download size="xs" variant="light"
+              leftSection={<Download size={14} />}>Download Companion</Button>
+            <CopyValue value="chrome://extensions" label="Copy Chrome settings address" />
+          </Group>
+          <Text size="sm">Turn on Developer mode. Click <strong>Load unpacked</strong> and select the extracted folder.</Text>
+        </>}
+        <Text size="sm">Open <strong>Job Search Companion</strong> from Chrome’s Extensions menu. Review the data-use notice and click <strong>Connect</strong>, then <strong>Allow</strong> in the Job Search tab.</Text>
         <Button size="compact-sm" variant="default" w="fit-content" onClick={onRefreshPairings}>Refresh connection status</Button>
         {pairingError && <Text size="sm" c="red" role="alert">{pairingError}</Text>}
       </Stack>

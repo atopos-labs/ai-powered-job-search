@@ -1,4 +1,5 @@
 const DEFAULT_API_BASE = 'http://127.0.0.1:8050';
+const PRIVACY_DISCLOSURE_VERSION = 1;
 const connectionMessages = new Set(['saveApiBase', 'beginConnection', 'finishConnection']);
 const resetPairing = {
   token: null, pairingId: null, pipelineOrigin: null,
@@ -17,7 +18,12 @@ function normalizeApiBase(value) {
 }
 
 async function callApi(message) {
-  const stored = await chrome.storage.local.get(['apiBase', 'token', 'pendingConnection']);
+  const stored = await chrome.storage.local.get(['apiBase', 'token', 'pendingConnection', 'privacyDisclosureVersion']);
+  if (stored.privacyDisclosureVersion !== PRIVACY_DISCLOSURE_VERSION) {
+    const error = new Error('Open Job Search Companion and review its data-use disclosure.');
+    error.code = 'privacy_consent_required';
+    throw error;
+  }
   const savedBase = normalizeApiBase(stored.apiBase);
   const apiBase = normalizeApiBase(message.apiBase || savedBase);
   if (message.type === 'saveApiBase') {

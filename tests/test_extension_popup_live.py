@@ -22,8 +22,9 @@ const params = new URLSearchParams(location.search);
 const fixtureTab = {id: 7, windowId: 3, url: 'https://jobs.example.test/role', title: 'Staff Software Engineer at Fixture'};
 if (params.has('confirmation')) Object.assign(fixtureTab, {url: 'https://job-boards.greenhouse.io/fixture/jobs/123/confirmation', title: 'Thank you for applying'});
 if (params.has('unsupported')) fixtureTab.url = 'chrome://settings';
-globalThis.fixture = {messages: [], stored: {token: 'disposable-token'}};
+globalThis.fixture = {messages: [], tabsQueried: 0, stored: {token: 'disposable-token', privacyDisclosureVersion: 1}};
 window.close = () => { fixture.closed = true; };
+if (params.has('privacy')) delete fixture.stored.privacyDisclosureVersion;
 if (params.has('unpaired')) delete fixture.stored.token;
 if (params.has('codex')) Object.assign(fixture.stored, {engine: 'gemini', browserMode: 'current_tab'});
 if (params.has('stale-codex')) Object.assign(fixture.stored, {engine: 'codex'});
@@ -55,7 +56,7 @@ globalThis.chrome = {
     set: async (value) => Object.assign(fixture.stored, value),
     remove: async (keys) => keys.forEach((key) => delete fixture.stored[key]),
   }},
-  tabs: {query: async () => [fixtureTab], get: async () => fixtureTab, create: async (options) => {
+  tabs: {query: async () => { fixture.tabsQueried += 1; return [fixtureTab]; }, get: async () => fixtureTab, create: async (options) => {
     if (fixture.failOpen) throw new Error('Browser refused the tab');
     fixture.openedTab = options;
   }},
@@ -215,6 +216,11 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
 
         tool('resize_page', width=380, height=600)
         tool('emulate', colorScheme='dark', viewport='380x600x1')
+        open_popup('?privacy=1')
+        check("!document.querySelector('#privacy-section').hidden && fixture.tabsQueried === 0 && !fixture.messages.length")
+        screenshot('popup-privacy.png')
+        evaluate("document.querySelector('#accept-privacy').click();")
+        check("document.querySelector('#privacy-section').hidden && fixture.tabsQueried === 1 && fixture.stored.privacyDisclosureVersion === 1")
         open_popup()
         check("!document.querySelector('#options-panel').open && document.querySelector('#browser-mode').value === 'current_tab' && !document.querySelector('#attach-resume').checked")
         screenshot('popup-start.png')
@@ -363,6 +369,21 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         """)
         assert re.search(r"```json\s*true\s*```", narrow_layout), narrow_layout
         screenshot('popup-narrow.png')
+
+        if os.environ.get('EXTENSION_POPUP_SCREENSHOTS'):
+            tool('emulate', colorScheme='light', viewport='1280x800x1')
+            open_popup()
+            read_job()
+            evaluate("""
+                document.body.style.cssText = 'width:auto; min-height:100vh; display:grid; grid-template-columns:minmax(0,1fr) 380px; font-family:inherit;';
+                const posting = document.createElement('article');
+                posting.style.cssText = 'padding:96px 72px; background:#fff; border-right:1px solid #cdcdca;';
+                posting.innerHTML = '<p>Fixture Systems · Careers</p><h1 style="font-size:36px;margin:16px 0 8px">Staff Software Engineer</h1><p>London, UK</p><h2 style="margin-top:32px">About the role</h2><p style="margin-top:6px">Build reliable distributed backend systems.</p>';
+                document.body.prepend(posting);
+            """)
+            settle_motion()
+            path = Path(os.environ['EXTENSION_POPUP_SCREENSHOTS']) / 'store-review.png'
+            tool('take_screenshot', filePath=str(path))
     finally:
         if client:
             client.close()

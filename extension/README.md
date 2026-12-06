@@ -9,7 +9,8 @@ preparation and recording an application you submitted yourself.
 2. Open `chrome://extensions`, enable **Developer mode**, and select **Load unpacked**.
    Choose the extracted folder that contains `manifest.json`. Use Chrome's
    Extensions menu to open or pin **Job Search Companion**.
-3. Select **Connect** in the extension, then **Allow** in the Job Search tab.
+3. Review the data-use notice and select **Agree and continue**. Select **Connect**
+   in the extension, then **Allow** in the Job Search tab.
    Return to your posting and reopen the extension.
 4. On a posting, read the extracted company, role, location and description.
    Confirm the review before starting preparation. Resume attachment needs its own
@@ -58,3 +59,6 @@ It works offline with the Python standard library from a clean checkout. Both th
 app download and the command use the manifest version and package only the
 allowlisted runtime files. Developers can also load this `extension/` folder
 directly in Chrome.
+
+To prepare a Chrome Web Store upload, run `python -m scripts.package_extension --chrome-store`.
+See the [Chrome Web Store release notes](CHROME_WEB_STORE.md) and [privacy policy](PRIVACY.md).

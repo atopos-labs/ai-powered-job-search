@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const DEFAULT_API_BASE = 'http://127.0.0.1:8050';
+const PRIVACY_DISCLOSURE_VERSION = 1;
 const ACTIVE_STATES = new Set(['ACCEPTED', 'RESOLVING', 'IMPORTING', 'STARTING']);
 const PREPARATION_POLL_INTERVAL = 2000;
 const MARKETS = [
@@ -34,6 +35,7 @@ function tellWorker(message) {
       if (!response?.ok) {
         const error = new Error(response?.error || 'The request failed.');
         error.status = response?.status;
+        error.code = response?.code;
         return reject(error);
       }
       resolve(response.result);
@@ -95,18 +97,16 @@ function showPendingConnection() {
 }
 
 async function loadPopup() {
+  const { privacyDisclosureVersion } = await chrome.storage.local.get('privacyDisclosureVersion');
+  if (privacyDisclosureVersion !== PRIVACY_DISCLOSURE_VERSION) {
+    $('privacy-section').hidden = false;
+    setConnection('Setup required', 'disconnected');
+    return;
+  }
+  $('privacy-section').hidden = true;
   const saved = await chrome.storage.local.get(['apiBase', 'token', 'pendingConnection', 'lastClientRequestId', 'lastOperationId', 'lastSourceUrl', 'market', 'browserMode', 'chromeProfileKey']);
   const appAddress = saved.apiBase || DEFAULT_API_BASE;
   $('api-base').value = appAddress;
-  chromeProfileKey = saved.chromeProfileKey || crypto.randomUUID();
-  if (!saved.chromeProfileKey) await chrome.storage.local.set({ chromeProfileKey });
-  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-  tab = tabs[0] || null;
-  supportedTab = isSupportedTab(tab);
-  if (supportedTab) {
-    $('page-title').textContent = tab.title || 'Current job posting';
-    try { $('page-host').textContent = new URL(tab.url || '').hostname; } catch { $('page-host').textContent = ''; }
-  }
   if (saved.pendingConnection) {
     try {
       const { status } = await tellWorker({ type: 'finishConnection' });
@@ -127,6 +127,15 @@ async function loadPopup() {
   }
   try {
     context = await tellWorker({ type: 'context' });
+    chromeProfileKey = saved.chromeProfileKey || crypto.randomUUID();
+    if (!saved.chromeProfileKey) await chrome.storage.local.set({ chromeProfileKey });
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    tab = tabs[0] || null;
+    supportedTab = isSupportedTab(tab);
+    if (supportedTab) {
+      $('page-title').textContent = tab.title || 'Current job posting';
+      $('page-host').textContent = new URL(tab.url).hostname;
+    }
     $('connection-section').hidden = true;
     $('prepare-section').hidden = !supportedTab;
     $('unsupported-section').hidden = supportedTab;
@@ -144,6 +153,10 @@ async function loadPopup() {
     setConnection('Connected', 'connected');
   } catch (error) {
     const needsApproval = error.status === 401;
+    if (error.code === 'extension_identity_rejected') {
+      showConnection('Update required', 'Open a version of Job Search that supports this copy of Companion, then check again.', { canReconnect: true });
+      return;
+    }
     showConnection(needsApproval ? 'Approval required' : 'Connection unavailable',
       needsApproval ? 'Select Connect to approve this browser again.'
         : 'Make sure Job Search is running, then check the connection again.',
@@ -151,6 +164,20 @@ async function loadPopup() {
     feedback(error.message, 'error');
   }
 }
+
+$('accept-privacy').addEventListener('click', async () => {
+  const button = $('accept-privacy');
+  button.disabled = true;
+  try {
+    await chrome.storage.local.set({ privacyDisclosureVersion: PRIVACY_DISCLOSURE_VERSION });
+    feedback();
+    await loadPopup();
+  } catch (error) {
+    feedback(error.message, 'error');
+  } finally {
+    button.disabled = false;
+  }
+});
 
 function populateContext(selectedMarket) {
   const select = $('market');
