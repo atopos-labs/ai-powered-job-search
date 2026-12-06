@@ -2,7 +2,9 @@
 
 import asyncio
 import json
+import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -68,17 +70,15 @@ def test_opencode_preparation_uses_dedicated_chrome_and_disables_unconfirmed_upl
     response = asyncio.run(launch("opencode", "one"))
     command, process = spawned[0]
     assert command[1:5] == ["--standalone", "mini", "--model", "fixture/test"]
-    assert "Use the read tool with each exact file path" in command[-1]
+    assert "read_application_context" in command[-1]
     config = json.loads((Path(process.env["XDG_CONFIG_HOME"]).parent / "opencode.json").read_text())
     assert set(config["mcp"]["servers"]) == {"chrome_devtools"}
-    expected_reads = {
-        (service.pipeline_root / "config/candidate_profile.json").resolve().as_posix(),
-        "../../../../config/candidate_profile.json",
-    }
-    assert {rule["resource"] for rule in config["permissions"] if rule["action"] == "read"} == expected_reads
-    assert {rule["resource"] for rule in config["policies"] if rule["resource"].startswith("read:")} == {
-        f"read:{path}" for path in expected_reads
-    }
+    assert not any(rule["action"] == "read" and rule["effect"] == "allow" for rule in config["permissions"])
+    assert not any(rule["resource"].startswith("read:") and rule["effect"] == "allow" for rule in config["policies"])
+    assert any(
+        rule["action"] == "chrome_devtools_read_application_context" and rule["effect"] == "allow"
+        for rule in config["permissions"]
+    )
     assert not any(rule["action"] == "chrome_devtools_upload_file" for rule in config["permissions"])
     assert response.model == "fixture/test"
     assert service.preparation_state.get(response.preparation_session_id)["engine"] == "opencode"
@@ -206,6 +206,7 @@ def test_launchers_only_authorize_resume_path_after_opt_in(launches, monkeypatch
     }[engine]
     asyncio.run(method(job, attach_resume_confirmed=confirmed))
     prompt = spawned[0][0][-1]
+    assert "read_application_context" in prompt
     assert (str(resume.resolve()) in prompt) is confirmed
     command, process = spawned[0]
     if engine == "gemini":
@@ -215,12 +216,20 @@ def test_launchers_only_authorize_resume_path_after_opt_in(launches, monkeypatch
         config_path = Path(process.env["XDG_CONFIG_HOME"]).parent / "opencode.json"
         config = json.loads(config_path.read_text())
         args = config["mcp"]["servers"]["chrome_devtools"]["command"]
-        reads = {rule["resource"] for rule in config["permissions"] if rule["action"] == "read"}
-        assert (resume.resolve().as_posix() in reads) is confirmed
-        assert ("../../../../resumes/fixture.pdf" in reads) is confirmed
+        reads = {rule["resource"] for rule in config["permissions"] if rule["action"] == "read" and rule["effect"] == "allow"}
+        assert reads == ({resume.resolve().as_posix(), "../../../../resumes/fixture.pdf"} if confirmed else set())
+        assert {
+            rule["resource"] for rule in config["policies"]
+            if rule["resource"].startswith("read:") and rule["effect"] == "allow"
+        } == {f"read:{path}" for path in reads}
         assert any(rule["action"] == "chrome_devtools_upload_file" for rule in config["permissions"]) is confirmed
     else:
         args = json.loads(next(arg.split("=", 1)[1] for arg in command if arg.startswith("mcp_servers.chrome_devtools.args=")))
+    [context] = [argument for argument in args if argument.startswith("--candidate-context=")]
+    python, config_dir, job_id, country = json.loads(context.split("=", 1)[1])
+    assert Path(python).resolve() == Path(sys.executable).resolve()
+    assert Path(config_dir).resolve() == service.pipeline_root / "config"
+    assert (job_id, country) == ("resume-fixture", "UK")
     assert ("--workspace" in args) is confirmed
     if confirmed:
         assert args[args.index("--workspace") + 1] == str(resume.resolve().parent)
@@ -369,10 +378,24 @@ def test_closing_one_review_does_not_release_another_job(launches):
     async def scenario():
         await asyncio.gather(launch("codex", "one"), launch("codex", "two"))
         sessions = {item["job_id"]: item for item in service.preparation_state.list_recent()}
-        spawned[0][1].returncode = 0
-        assert service.close_preparation_session(sessions["one"]["session_id"])["state"] == "CLOSED"
+        first_id = sessions["one"]["session_id"]
+        receipt = service.preparation_state.review_path(first_id)
+        receipt.parent.mkdir(parents=True, exist_ok=True)
+        counts = {"discovered": 3, "verified": 2, "unresolved": 1}
+        receipt.write_text(json.dumps({
+            "state": "READY_FOR_REVIEW", **counts, "updated_at": datetime.now(timezone.utc).isoformat(),
+        }), encoding="utf-8")
+        review = service.preparation_state.get(first_id)
+        assert review["state"] == "READY_FOR_REVIEW"
+        assert review["review_counts"] == counts
+        service._autofill_processes["one"].returncode = 0
+        closed = service.close_preparation_session(first_id)
+        assert closed["state"] == "CLOSED"
+        assert closed["review_counts"] == counts
         assert service._autofill_processes["two"].poll() is None
-        assert service.preparation_state.get(sessions["two"]["session_id"])["state"] == "READY_FOR_REVIEW"
+        second = service.preparation_state.get(sessions["two"]["session_id"])
+        assert second["state"] == "INSPECTING"
+        assert not second.get("review_counts")
         await launch("codex", "one")
 
     asyncio.run(scenario())

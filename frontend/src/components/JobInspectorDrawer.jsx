@@ -481,7 +481,8 @@ export default function JobInspectorDrawer({
             <Stack gap="xs" mt="xs">
               {roleSessions.map((session) => <Card key={session.session_id} withBorder padding="sm">
                 <Group justify="space-between" wrap="wrap">
-                  <div><Text size="sm" fw={600}>{session.state?.replaceAll('_', ' ')}</Text><Text size="xs" c="dimmed">{session.engine || 'Application'} · updated {session.updated_at?.slice(0, 10) || 'recently'}</Text></div>
+                  <div><Text size="sm" fw={600}>{session.state?.replaceAll('_', ' ')}</Text><Text size="xs" c="dimmed">{session.engine || 'Application'} · updated {session.updated_at?.slice(0, 10) || 'recently'}</Text>
+                    {session.review_counts && <Text size="xs">{session.review_counts.verified} of {session.review_counts.discovered} verified · {session.review_counts.unresolved} unresolved</Text>}</div>
                   {['READY_FOR_REVIEW', 'NEEDS_USER', 'REVIEW_REQUIRED'].includes(String(session.state || '').toUpperCase()) && <Button size="xs" color={JOB_ACTION_COLORS.track} variant="light" onClick={() => onClosePreparation?.(session)}>Complete session</Button>}
                   {String(session.state || '').toUpperCase() === 'INTERRUPTED' && <Button size="xs" variant="light" onClick={() => onResolveLaunch?.(session)}>Resolve launch</Button>}
                 </Group>

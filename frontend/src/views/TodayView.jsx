@@ -197,7 +197,7 @@ export default function TodayView({
             <TodaySection id="today-sessions" title="Application sessions" icon={FileText} count={sessions.length}>
               <ul className="daily-role-list">
                 {sessions.map((session) => (
-                  <RoleRow key={session.session_id} title={session.title || 'Application preparation'} detail={[session.company || 'Employer', session.state?.replaceAll('_', ' ').toLowerCase()].filter(Boolean).join(' · ')}>
+                  <RoleRow key={session.session_id} title={session.title || 'Application preparation'} detail={[session.company || 'Employer', session.state?.replaceAll('_', ' ').toLowerCase(), session.review_counts && `${session.review_counts.verified} of ${session.review_counts.discovered} verified · ${session.review_counts.unresolved} unresolved`].filter(Boolean).join(' · ')}>
                     <Button size="xs" variant="default" onClick={() => onInspectJob?.(session.job_id)}>Open role</Button>
                     {CLOSEABLE_PREPARATION_STATES.has(String(session.state || '').toUpperCase()) && <Button size="xs" variant="light" onClick={() => onClosePreparation?.(session)}>Complete session</Button>}
                   </RoleRow>

@@ -248,7 +248,11 @@ function Workspace({ paletteId, setPalette }) {
   };
   const actionQueueLoading = actionQueueQuery.loading || workspaceRefreshing.queue;
   const fetchActionQueue = actionQueueQuery.refresh;
-  const preparationSessionsQuery = useResourceQuery('Could not load preparation sessions', '/api/applications/preparation-sessions', { strictJson: true, statusOnly: true });
+  const preparationSessionsQuery = useResourceQuery('Could not load preparation sessions', '/api/applications/preparation-sessions', {
+    strictJson: true, statusOnly: true,
+    refetchInterval: ({ state }) => Array.isArray(state.data)
+      && state.data.some((session) => ['INSPECTING', 'NEEDS_USER'].includes(session.state)) ? 5000 : false,
+  });
   const preparationSessions = Array.isArray(preparationSessionsQuery.data) ? preparationSessionsQuery.data : [];
   const [manualLinkOpened, setManualLinkOpened] = useState(false);
   const [manualImportFeedback, setManualImportFeedback] = useState(null);

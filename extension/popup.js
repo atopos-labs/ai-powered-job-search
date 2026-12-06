@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const DEFAULT_API_BASE = 'http://127.0.0.1:8050';
 const ACTIVE_STATES = new Set(['ACCEPTED', 'RESOLVING', 'IMPORTING', 'STARTING']);
+const PREPARATION_POLL_INTERVAL = 2000;
 const MARKETS = [
   ['UK', 'United Kingdom'], ['CA', 'Canada'], ['DE', 'Germany'], ['NL', 'Netherlands'],
   ['IE', 'Ireland'], ['AU', 'Australia'], ['REMOTE', 'Global remote'],
@@ -340,11 +341,24 @@ function drawOperation(operation) {
     INTERRUPTED: 'Backend restarted', OUTCOME_UNKNOWN: 'Check launch status',
     CANCELLED: 'Fill cancelled',
   };
+  const readyForReview = operation.preparation_state === 'READY_FOR_REVIEW';
+  const needsUser = operation.preparation_state === 'NEEDS_USER';
+  const reviewCounts = operation.review_counts;
+  const hasCounts = Number.isInteger(reviewCounts?.verified) && Number.isInteger(reviewCounts?.unresolved);
   $('operation-heading').textContent = operation.cancel_requested ? 'Cancelling fill…'
-    : canRefill ? 'Agent closed' : states[operation.state] || 'Preparation status';
-  $('operation-message').textContent = operation.state === 'LAUNCHED' && !operation.available_action
-    ? 'Follow the agent’s instructions, then check your answers on the employer’s site.'
-    : operation.message || '';
+    : readyForReview ? 'Ready for review' : needsUser ? 'Action needed'
+      : canRefill ? 'Agent closed' : states[operation.state] || 'Preparation status';
+  let message = operation.message || '';
+  if (!operation.cancel_requested && (readyForReview || needsUser)) {
+    message = readyForReview
+      ? 'Review your answers and submit yourself on the employer’s site.'
+      : canRefill ? 'The agent stopped at a step that needs your attention. Check the employer’s page.'
+        : 'Open the preparation window to see what needs your attention.';
+    if (hasCounts) message += ` ${reviewCounts.verified} verified · ${reviewCounts.unresolved} unresolved.`;
+  } else if (operation.state === 'LAUNCHED' && !operation.available_action) {
+    message = 'Follow the agent’s instructions, then check your answers on the employer’s site.';
+  }
+  $('operation-message').textContent = message;
   const hideReview = operationInProgress || operation.state === 'LAUNCHED' || operation.available_action === 'track';
   if (operation.state === 'CANCELLED') $('attach-resume').checked = false;
   $('details-section').hidden = !previewResult || hideReview;
@@ -367,8 +381,33 @@ function drawOperation(operation) {
   if (!canResolve) $('confirm-no-agent').checked = false;
   if (ACTIVE_STATES.has(operation.state)) {
     operationTimer = window.setTimeout(() => refreshOperation(operation.operation_id, operation.client_request_id), 1200);
+  } else {
+    schedulePreparationRefresh(operation);
   }
   updatePrepareEnabled();
+}
+
+function schedulePreparationRefresh(operation) {
+  if (operation.state !== 'LAUNCHED' || operation.available_action !== 'check' || operation.cancel_requested
+      || !['INSPECTING', 'NEEDS_USER'].includes(operation.preparation_state)) return;
+  operationTimer = window.setTimeout(async () => {
+    const isCurrent = () => currentOperation === operation && !appliedSaved && !appliedReview && !$('prepare-section').hidden;
+    const canRefresh = () => isCurrent() && !pendingStatus && !checkingStatus && !cancellingFill && !savingApplied;
+    if (!isCurrent()) return;
+    if (canRefresh()) {
+      try {
+        const refreshed = await tellWorker({ type: 'status', operationId: operation.operation_id, clientRequestId: operation.client_request_id });
+        if (canRefresh() && refreshed?.operation_id === operation.operation_id && refreshed.state
+            && JSON.stringify(refreshed) !== JSON.stringify(operation)) {
+          drawOperation(refreshed);
+          return;
+        }
+      } catch {
+        // Keep the last known state. The explicit status check still surfaces errors.
+      }
+    }
+    if (isCurrent()) schedulePreparationRefresh(operation);
+  }, PREPARATION_POLL_INTERVAL);
 }
 
 async function refreshOperation(operationId, clientRequestId) {

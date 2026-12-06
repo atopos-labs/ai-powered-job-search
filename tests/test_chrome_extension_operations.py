@@ -1,7 +1,9 @@
 """Current-tab operation ownership and idempotency checks."""
 
 import asyncio
+import json
 import uuid
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -9,6 +11,7 @@ import pytest
 
 import job_pipeline as pipeline_api
 from backend.schemas import ChromeExtensionPreparationRequest
+from backend.services.application_preparation_state import ApplicationPreparationStateStore
 from backend.services.chrome_extension import ChromeExtensionService
 
 
@@ -112,6 +115,54 @@ def test_launched_current_tab_stays_reserved_while_agent_process_is_live(tmp_pat
     assert service.operation_response(operation_id, pairing)["available_action"] == "refill"
     autofill.submitted_jobs.add("fixture-job")
     assert service.operation_response(operation_id, pairing)["available_action"] == "track"
+
+
+def test_paired_operation_reports_review_receipt_without_changing_launch_actions(tmp_path):
+    autofill = FakeAutofill()
+    autofill.preparation_state = store = ApplicationPreparationStateStore(tmp_path, pipeline_api)
+    service = make_service(tmp_path, autofill)
+    operation, _created = accept_without_running_task(service, "pairing-a", request())
+    operation_id = operation["operation_id"]
+    pairing = {"pairing_id": "pairing-a"}
+    response = service.operation_response(operation_id, pairing)
+    assert "preparation_state" not in response
+    assert "review_counts" not in response
+
+    job_id = "fixture-job"
+    session_id = store.start(
+        job_id=job_id, company="Fixture Ltd", title="Staff Engineer", country_code="UK",
+        apply_url="https://jobs.example.test/role/1/apply", engine="gemini", model="fixture",
+        resume_filename=None, resume_sha256=None, resume_attachment_confirmed=False, browser_mode="current_tab",
+    )
+    store.update(session_id, "INSPECTING")
+    service._update_operation(
+        operation_id, state="LAUNCHED", job_id=job_id, preparation_session_id=session_id,
+    )
+    autofill.live_jobs.add(job_id)
+    response = service.operation_response(operation_id, pairing)
+    assert response["preparation_state"] == "INSPECTING"
+    assert response["state"] == "LAUNCHED" and response["available_action"] == "check"
+
+    receipt = store.review_path(session_id)
+    receipt.parent.mkdir(parents=True)
+    for preparation_state, verified, unresolved in (("NEEDS_USER", 0, 0), ("READY_FOR_REVIEW", 4, 2)):
+        counts = {"discovered": verified + unresolved, "verified": verified, "unresolved": unresolved}
+        receipt.write_text(json.dumps({
+            "state": preparation_state, "updated_at": datetime.now(timezone.utc).isoformat(), **counts,
+        }), encoding="utf-8")
+        response = service.operation_response(operation_id, pairing)
+        assert response["preparation_state"] == preparation_state
+        assert response["review_counts"] == counts
+        assert response["state"] == "LAUNCHED" and response["available_action"] == "check"
+    assert service.operation_response(operation_id, {"pairing_id": "pairing-b"}) is None
+
+    autofill.live_jobs.clear()
+    response = service.operation_response(operation_id, pairing)
+    assert response["available_action"] == "refill" and response["preparation_state"] == "READY_FOR_REVIEW"
+    autofill.submitted_jobs.add(job_id)
+    response = service.operation_response(operation_id, pairing)
+    assert response["available_action"] == "track"
+    assert "preparation_state" not in response and "review_counts" not in response
 
 
 def test_operation_reports_resolved_default_engine(tmp_path):

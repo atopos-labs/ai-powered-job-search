@@ -2663,7 +2663,7 @@ def _normalise_application_notes(value: Any) -> list[dict[str, Any]]:
 @jobs_router.get("/applications/preparation-sessions")
 def list_application_preparation_sessions() -> list[dict[str, Any]]:
     """List recent application preparation sessions and their durable states."""
-    return application_autofill_service.preparation_state.list_recent()
+    return application_autofill_service.recent_preparation_sessions()
 
 
 @jobs_router.post("/applications/preparation-sessions/{preparation_id}/close")

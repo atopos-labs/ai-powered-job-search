@@ -5,9 +5,9 @@ import { apiQueryKey } from '../api/queryClient';
 
 /** Declarative GET data. Refresh invalidates exactly the resource previously refetched. */
 export function useResourceQuery(label, url, { enabled = true, initialOnlyLoading = false,
-  retainPrevious = true, queryFn, ...responseOptions } = {}) {
+  retainPrevious = true, queryFn, refetchInterval, ...responseOptions } = {}) {
   const client = useQueryClient();
-  const options = { queryKey: apiQueryKey(url), enabled,
+  const options = { queryKey: apiQueryKey(url), enabled, refetchInterval,
     queryFn: queryFn || (({ signal }) => requestJson(typeof label === 'function' ? label : (status) => `${label} (${status})`,
       { url, options: { signal } }, responseOptions)),
     placeholderData: retainPrevious ? keepPreviousData : undefined,

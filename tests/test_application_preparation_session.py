@@ -157,6 +157,41 @@ class ApplicationPreparationSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("BACKEND_RESTARTED", sessions[s1]["safe_error_code"])
         self.assertEqual("CLOSED", sessions[s2]["state"])
 
+    def test_review_receipt_survives_restart_and_late_cli_exit(self):
+        session_id = self.store.start(
+            job_id="test-review", company="Fixture", title="Engineer", country_code="UK",
+            apply_url="https://example.com/job", engine="codex", model="test",
+            resume_filename=None, resume_sha256=None, resume_attachment_confirmed=False,
+        )
+        self.store.update(session_id, "INSPECTING")
+        receipt = self.store.review_path(session_id)
+        receipt.parent.mkdir()
+        counts = {"discovered": 8, "verified": 5, "unresolved": 3}
+        report = {"state": "READY_FOR_REVIEW", **counts, "updated_at": "2026-12-06T00:00:00Z"}
+        receipt.write_text(json.dumps({**report, "verified": 6}))
+        self.assertEqual("INSPECTING", self.store.get(session_id)["state"])
+        self.store.recover_interrupted()
+        self.assertEqual("INTERRUPTED", self.store.get(session_id)["state"])
+        receipt.write_text(json.dumps(report))
+        self.store.interrupt_if_unreviewed(session_id)
+        self.assertEqual("READY_FOR_REVIEW", self.store.list_recent()[0]["state"])
+        self.assertEqual(counts, self.store.get(session_id)["review_counts"])
+        self.store.update(session_id, "CLOSED")
+        receipt.unlink()
+        self.assertEqual(counts, self.store.get(session_id)["review_counts"])
+
+    def test_agent_exit_without_handoff_does_not_mark_session_ready(self):
+        session_id = self.store.start(
+            job_id="test-exit", company="Fixture", title="Engineer", country_code="UK",
+            apply_url="https://example.com/job", engine="codex", model="test",
+            resume_filename=None, resume_sha256=None, resume_attachment_confirmed=False,
+        )
+        self.store.update(session_id, "INSPECTING")
+        self.store.interrupt_if_unreviewed(session_id)
+        session = self.store.get(session_id)
+        self.assertEqual("INTERRUPTED", session["state"])
+        self.assertEqual("AGENT_EXITED_BEFORE_REVIEW", session["safe_error_code"])
+
     def test_file_sha256_computes_accurate_hash(self) -> None:
         computed = ApplicationAutofillService._file_sha256(self.resume_file)
         self.assertIsNotNone(computed)

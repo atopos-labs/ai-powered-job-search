@@ -31,9 +31,11 @@ if (params.has('other-job')) Object.assign(fixture.stored, {lastOperationId: 'ol
 if (params.has('unknown')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: fixtureTab.url});
 if (params.has('status-offline')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: fixtureTab.url});
 if (params.has('refill-reopened')) Object.assign(fixture.stored, {lastOperationId: 'old', lastSourceUrl: fixtureTab.url});
+if (params.has('preparation-receipt')) Object.assign(fixture.stored, {lastOperationId: 'fixture-operation', lastSourceUrl: fixtureTab.url});
 fixture.failStatus = params.has('status-offline');
 fixture.failContext = params.has('offline');
 fixture.agentRunning = params.has('refill');
+fixture.preparationState = 'INSPECTING';
 globalThis.chrome = {
   scripting: {executeScript: async ({func}) => {
     const posting = document.createElement('main');
@@ -107,6 +109,13 @@ globalThis.chrome = {
     if (message.type === 'status' && (params.has('refill') || params.has('refill-reopened'))) {
       result.available_action = params.has('submitted') ? 'track' : fixture.agentRunning ? 'check' : 'refill';
       result.message = fixture.agentRunning ? 'Close the agent’s terminal before filling this job again.' : '';
+    }
+    if (message.type === 'status' && params.has('preparation-receipt')) {
+      result.available_action = 'check';
+      result.preparation_state = fixture.preparationState;
+      if (fixture.preparationState !== 'INSPECTING') {
+        result.review_counts = {discovered: 5, verified: 3, unresolved: 2};
+      }
     }
     if (message.type === 'status' && params.has('unknown')) result = {
       operation_id: 'fixture-operation', state: 'OUTCOME_UNKNOWN', warnings: [], message: 'Check for an existing agent first.',
@@ -269,6 +278,13 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         check("fixture.messages.some(m => m.type === 'cancel' && m.operationId === 'fixture-operation') && !document.querySelector('#details-section').hidden && document.querySelector('#back-from-fill').hidden && !document.querySelector('#attach-resume').checked")
         open_popup('?refill-reopened=1&submitted=1')
         check("document.querySelector('#retry-button').hidden && document.querySelector('#mark-applied').disabled && !document.querySelector('#pipeline-link').hidden")
+        open_popup('?preparation-receipt=1')
+        check("document.querySelector('#operation-heading').textContent === 'Agent launched' && !document.querySelector('#back-from-fill').disabled")
+        evaluate("fixture.preparationState = 'NEEDS_USER';")
+        check("await new Promise(resolve => setTimeout(() => resolve(document.querySelector('#operation-heading').textContent === 'Action needed' && document.querySelector('#operation-message').textContent.includes('3 verified · 2 unresolved')), 2300))")
+        evaluate("fixture.preparationState = 'READY_FOR_REVIEW';")
+        check("await new Promise(resolve => setTimeout(() => resolve(document.querySelector('#operation-heading').textContent === 'Ready for review' && document.querySelector('#operation-message').textContent.includes('submit yourself') && document.querySelector('#operation-message').textContent.includes('3 verified · 2 unresolved')), 2300))")
+        check("!document.querySelector('#back-from-fill').hidden && !document.querySelector('#back-from-fill').disabled && !document.querySelector('#mark-applied').disabled && !fixture.messages.some(m => m.type === 'markApplied')")
         open_popup('?other-job=1')
         check("!fixture.messages.some(m=>m.type==='status') && !document.querySelector('#read-details').disabled")
         open_popup('?status-offline=1')

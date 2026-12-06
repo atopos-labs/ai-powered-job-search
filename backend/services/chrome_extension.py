@@ -652,6 +652,16 @@ class ChromeExtensionService:
             else:
                 response["available_action"] = "refill"
                 response["message"] = "Review the job and confirm to fill it again."
+            if response["available_action"] != "track" and (session_id := operation.get("preparation_session_id")):
+                try:
+                    session = self.autofill.preparation_state.get(session_id)
+                except (OSError, ValueError):
+                    LOGGER.warning("Could not read this extension operation's preparation status.")
+                else:
+                    if session and session.get("job_id") == job_id:
+                        response["preparation_state"] = session.get("state")
+                        if session.get("review_counts") is not None:
+                            response["review_counts"] = session["review_counts"]
         if job_id and pairing.get("app_origin"):
             from urllib.parse import urlencode
             response["pipeline_url"] = f"{pairing['app_origin']}/?" + urlencode({"view": "jobs", "job_id": str(job_id)})

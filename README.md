@@ -11,11 +11,12 @@ No app account, billing or cloud storage. No automatic application submission.
 
 ## What changed
 
-This history covers the local-first app through **29 November 2026**. The
-version **0.8.6** applies to the optional Chrome extension.
+This history covers the local-first app through **6 December 2026**. The
+version **0.8.7** applies to the optional Chrome extension.
 
 | Date | Change | What you can do |
 | --- | --- | --- |
+| 6 Dec 2026 | Application autofill and Companion 0.8.7 | Fill differently worded and conditional questions from saved candidate data. See verified and unresolved counts, review the form in Chrome, and submit it yourself. |
 | 29 Nov 2026 | Job Search Companion 0.8.6 | Download the updated extension package. [Installation and updates](#chrome-extension) |
 | 29 Nov 2026 | Job Search Companion 0.8.5 | Select **Back** in Companion to stop the fill and review the job again. [Installation and updates](#chrome-extension) |
 | 29 Nov 2026 | Job Search Companion 0.8.4 | Use **Fill again** to retry preparation for the same saved job after closing its agent. [Installation and updates](#chrome-extension) |
