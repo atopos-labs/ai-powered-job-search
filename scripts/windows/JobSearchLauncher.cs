@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -10,12 +11,20 @@ internal sealed class JobSearchLauncher : Form
     private const string AppMutex = @"Local\JobSearchWorkspace";
     private readonly string appRoot = AppDomain.CurrentDomain.BaseDirectory;
     private readonly string dataHome = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"), "Job Search");
-    private readonly Label status = new Label { AutoSize = true, MaximumSize = new Size(370, 0) };
-    private readonly Button demo = new Button { Text = "Try Demo", AutoSize = true };
-    private readonly Button workspace = new Button { Text = "Open Workspace", AutoSize = true };
+    private static readonly Color Canvas = Color.FromArgb(247, 248, 251);
+    private static readonly Color Ink = Color.FromArgb(22, 35, 60);
+    private static readonly Color Muted = Color.FromArgb(75, 91, 116);
+    private static readonly Color Line = Color.FromArgb(204, 214, 228);
+    private static readonly Color Blue = Color.FromArgb(30, 78, 140);
+    private readonly Label status = new Label { AutoSize = true, MaximumSize = new Size(350, 0) };
+    private readonly Button demo = CreateButton("Try Demo", true);
+    private readonly Button workspace = CreateButton("Open Workspace", false);
     private Process backend;
     private bool runningDemo;
     private bool ready;
+
+    [DllImport("user32.dll")]
+    private static extern bool SetProcessDPIAware();
 
     [STAThread]
     private static void Main(string[] args)
@@ -28,6 +37,7 @@ internal sealed class JobSearchLauncher : Form
                 MessageBox.Show("Job Search is already open. Use its window on the taskbar.", "Job Search");
                 return;
             }
+            SetProcessDPIAware();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             using (var window = new JobSearchLauncher())
@@ -42,10 +52,13 @@ internal sealed class JobSearchLauncher : Form
     private JobSearchLauncher()
     {
         Text = "Job Search";
-        Font = SystemFonts.MessageBoxFont;
+        Font = new Font("Segoe UI", 10f);
+        BackColor = Canvas;
+        ForeColor = Ink;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
-        AutoScaleMode = AutoScaleMode.Font;
+        AutoScaleDimensions = new SizeF(96f, 96f);
+        AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         MaximizeBox = false;
@@ -53,23 +66,64 @@ internal sealed class JobSearchLauncher : Form
         var layout = new FlowLayoutPanel
         {
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(18)
+            FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(28, 24, 28, 22)
         };
-        layout.Controls.Add(new Label
+        var brand = new FlowLayoutPanel
         {
-            Text = "Explore with fictional jobs or open your personal workspace.",
-            AutoSize = true, MaximumSize = new Size(370, 0), Margin = new Padding(3, 3, 3, 10)
+            AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 24)
+        };
+        var logo = new PictureBox
+        {
+            Size = new Size(46, 46), SizeMode = PictureBoxSizeMode.Zoom,
+            Margin = new Padding(0, 0, 12, 0)
+        };
+        using (var source = Image.FromFile(Path.Combine(appRoot, "app", "extension", "icons", "compass-128.png")))
+            logo.Image = new Bitmap(source);
+        brand.Controls.Add(logo);
+        brand.Controls.Add(new Label
+        {
+            Text = "Job Search", AutoSize = true, Font = new Font(Font.FontFamily, 22f, FontStyle.Bold),
+            Margin = new Padding(0, 1, 0, 0)
         });
-        var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-        actions.Controls.Add(demo);
-        actions.Controls.Add(workspace);
-        layout.Controls.Add(actions);
+        layout.Controls.Add(brand);
+        AddAction(layout, demo, "Explore five fictional jobs. No setup needed.");
+        AddAction(layout, workspace, "Open your profile, saved jobs, and applications.");
+        layout.Controls.Add(new Panel { Size = new Size(352, 1), BackColor = Line, Margin = new Padding(0, 0, 0, 12) });
+        status.Margin = Padding.Empty;
+        status.ForeColor = Muted;
+        status.MinimumSize = new Size(0, 24);
+        status.Text = "Choose a workspace to open it in your browser.";
         layout.Controls.Add(status);
         Controls.Add(layout);
         AcceptButton = demo;
         demo.Click += (sender, e) => StartBackend(true);
         workspace.Click += (sender, e) => StartBackend(false);
         FormClosing += (sender, e) => StopBackend();
+    }
+
+    private static Button CreateButton(string text, bool primary)
+    {
+        var button = new Button
+        {
+            Text = text, Size = new Size(352, 43), Margin = Padding.Empty, FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 10f, FontStyle.Bold), UseVisualStyleBackColor = false,
+            Cursor = Cursors.Hand, BackColor = primary ? Blue : Color.White,
+            ForeColor = primary ? Color.White : Ink
+        };
+        button.FlatAppearance.BorderColor = primary ? Blue : Line;
+        button.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(26, 67, 119) : Color.FromArgb(238, 241, 247);
+        button.FlatAppearance.MouseDownBackColor = primary ? Color.FromArgb(24, 53, 93) : Color.FromArgb(226, 234, 249);
+        return button;
+    }
+
+    private static void AddAction(FlowLayoutPanel layout, Button button, string description)
+    {
+        button.AccessibleDescription = description;
+        layout.Controls.Add(button);
+        layout.Controls.Add(new Label
+        {
+            Text = description, AutoSize = true, ForeColor = Muted, Margin = new Padding(0, 6, 0, 16)
+        });
     }
 
     private void StartBackend(bool demoMode)
