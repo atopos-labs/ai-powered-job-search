@@ -18,7 +18,7 @@
 
       <section id="privacy-section" class="connection-panel" aria-labelledby="privacy-heading" hidden>
         <h2 id="privacy-heading" class="intro">How Companion uses your data</h2>
-        <p class="help">When connected, Companion reads the address and title of the tab you open it on. When you review or track a job, it sends the job details you select to Job Search on this computer. You can also choose to send visible text from the posting.</p>
+        <p class="help">When connected, Companion reads the address and title of the tab you open it on. It also reads the colors of your paired Job Search tab to match its appearance. When you review or track a job, it sends the job details you select to Job Search on this computer. You can also choose to send visible text from the posting.</p>
         <p class="help">When you start AI preparation, your selected provider may receive the posting, relevant profile details and application material. You approve any resume upload, review the answers and submit each application yourself.</p>
         <button id="accept-privacy" class="button primary full" type="button">Agree and continue</button>
       </section>
@@ -59,7 +59,7 @@
 
         <section id="details-section" class="details" aria-labelledby="review-heading" hidden>
           <div class="review-bar">
-            <h2 id="review-heading" tabindex="-1">Review job</h2>
+            <h2 id="review-heading" tabindex="-1">Prepare application</h2>
             <button id="cancel-review" class="text-button" type="button">Start over</button>
           </div>
           <strong id="review-title" class="review-title"></strong>
@@ -84,7 +84,7 @@
             <input id="attach-resume" type="checkbox">
             <span>Allow the agent to attach my resume<span id="resume-filename" class="file-name"></span></span>
           </label>
-          <button id="prepare-button" class="button primary full" type="button" disabled>Confirm &amp; fill this tab</button>
+          <button id="prepare-button" class="button primary full" type="button" disabled>Fill this tab</button>
         </section>
 
         <div id="operation-section" class="operation" hidden aria-live="polite">
@@ -107,15 +107,15 @@
           <p id="applied-help" class="help">Already submitted on the employer’s site?</p>
           <button id="mark-applied" class="button secondary" type="button" aria-describedby="applied-help">Mark as applied</button>
         </div>
-        <a id="pipeline-link" class="button secondary full" href="#" target="_blank" rel="noopener" hidden>Open in My Jobs</a>
+        <a id="pipeline-link" class="button secondary full" href="#" target="_blank" rel="noopener" hidden>Open in My jobs</a>
 
         <details id="options-panel" class="disclosure">
-          <summary>Filling options <span id="options-summary" class="summary-value"></span></summary>
+          <summary>Preparation options <span id="options-summary" class="summary-value"></span></summary>
           <div class="option-grid">
             <div>
-              <label for="engine">Agent</label>
+              <label for="engine">AI provider</label>
               <select id="engine">
-                <option value="gemini">AGY / Gemini</option>
+                <option value="gemini">Google Antigravity (AGY)</option>
                 <option value="codex">Codex</option>
                 <option value="opencode">OpenCode</option>
               </select>
@@ -133,10 +133,10 @@
             <summary>Browser setup</summary>
             <p class="help">In Chrome 144+, enable remote debugging at <code>chrome://inspect/#remote-debugging</code> and approve the connection.</p>
           </details>
-          <button id="disconnect-button" class="text-button" type="button" hidden>Disconnect extension</button>
         </details>
       </section>
 
+      <button id="disconnect-button" class="text-button" type="button" hidden>Disconnect Companion</button>
       <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
     </main>
     <script src="popup.js" type="module"></script>

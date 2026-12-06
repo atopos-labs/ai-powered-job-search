@@ -152,6 +152,21 @@ class ChromeExtensionAccessTests(unittest.TestCase):
         self.assertEqual({"status": "ended"}, self.client.post(f"{endpoint}/status", headers=auth).json())
         self.assertIsNone(service.authenticate(token))
 
+    def test_disconnect_revokes_only_the_authenticated_browser(self):
+        service = self._isolated_connection_service()
+        first = service.request_connection("http://127.0.0.1:8050")
+        second = service.request_connection("http://127.0.0.1:8050")
+        for pairing in (first, second):
+            self.assertTrue(service.decide_connection(pairing["request_id"], "http://127.0.0.1:8050", True))
+        path = "/api/extension/connection"
+        auth = {**self.headers, "Authorization": f"Bearer {first['token']}"}
+        self.assertEqual(403, self.client.delete(path, headers={"Authorization": auth["Authorization"]}).status_code)
+        self.assertEqual(401, self.client.delete(path, headers={"Origin": main.CHROME_EXTENSION_ORIGIN}).status_code)
+        self.assertEqual({"revoked": True}, self.client.delete(path, headers=auth).json())
+        self.assertIsNone(service.authenticate(first["token"]))
+        self.assertEqual(second["request_id"], service.authenticate(second["token"])["pairing_id"])
+        self.assertEqual(401, self.client.delete(path, headers=auth).status_code)
+
     def test_declined_and_expired_requests_do_not_create_pairings(self):
         service = self._isolated_connection_service()
         origin = "http://127.0.0.1:8050"

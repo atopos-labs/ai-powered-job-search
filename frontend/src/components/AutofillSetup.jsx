@@ -5,7 +5,7 @@ const storeId = import.meta.env.VITE_MISSION_CONTROL_CHROME_STORE_ID ?? '';
 const storeUrl = /^[a-p]{32}$/.test(storeId) ? `https://chromewebstore.google.com/detail/${storeId}` : '';
 
 const providers = {
-  gemini: { label: 'Google Antigravity', docs: 'https://antigravity.google/docs/cli-install',
+  gemini: { label: 'Google Antigravity (AGY)', docs: 'https://antigravity.google/docs/cli-install',
     command: 'agy', signIn: 'Open Windows Terminal, run agy, and follow the Google sign-in prompts.' },
   codex: { label: 'OpenAI Codex', docs: 'https://learn.chatgpt.com/docs/codex/cli',
     command: 'codex login', signIn: 'Open Windows Terminal, run codex login, and sign in with ChatGPT in the browser.' },
@@ -27,7 +27,7 @@ export default function AutofillSetup({ engine, onEngineChange, pairingCount, pa
       <Stack gap="sm">
         <Group justify="space-between" align="center">
           <Title order={2} size="h4">1. Connect Chrome Companion</Title>
-          {pairingCount > 0 && <Badge variant="light" color="green">Paired</Badge>}
+          {pairingCount > 0 && <Badge variant="light" color="green">{pairingCount} paired {pairingCount === 1 ? 'browser' : 'browsers'}</Badge>}
         </Group>
         {storeUrl ? (
           <Button component="a" href={storeUrl} target="_blank" rel="noreferrer" size="xs" w="fit-content" variant="light">
@@ -43,7 +43,7 @@ export default function AutofillSetup({ engine, onEngineChange, pairingCount, pa
           <Text size="sm">Turn on Developer mode. Click <strong>Load unpacked</strong> and select the extracted folder.</Text>
         </>}
         <Text size="sm">Open <strong>Job Search Companion</strong> from Chrome’s Extensions menu. Review the data-use notice and click <strong>Connect</strong>, then <strong>Allow</strong> in the Job Search tab.</Text>
-        <Button size="compact-sm" variant="default" w="fit-content" onClick={onRefreshPairings}>Refresh connection status</Button>
+        <Button size="compact-sm" variant="default" w="fit-content" onClick={onRefreshPairings}>Refresh pairings</Button>
         {pairingError && <Text size="sm" c="red" role="alert">{pairingError}</Text>}
       </Stack>
     </Card>

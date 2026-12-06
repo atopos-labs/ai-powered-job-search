@@ -2515,6 +2515,13 @@ def revoke_chrome_extension_pairing(pairing_id: str, request: Request) -> dict[s
     return {"revoked": chrome_extension_service.revoke_pairing(pairing_id)}
 
 
+@jobs_router.delete("/extension/connection")
+def disconnect_chrome_extension(request: Request) -> dict[str, bool]:
+    """Revoke the pairing that authenticated this Companion request."""
+    pairing = _get_chrome_extension_pairing(request)
+    return {"revoked": chrome_extension_service.revoke_pairing(pairing["pairing_id"])}
+
+
 @jobs_router.get("/extension/context")
 def get_chrome_extension_context(request: Request) -> dict[str, Any]:
     return chrome_extension_service.context(_get_chrome_extension_pairing(request))

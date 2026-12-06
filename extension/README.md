@@ -24,7 +24,7 @@ The manifest's public key keeps the ID stable across local installs
 (`ckkbfnhlhiklpnepebgmgblcoeknkgnh`). To update, extract the new ZIP over the
 files in the same folder and select **Reload** on the extension's card.
 
-Choose **Filling options → Browser → This tab** with AGY or OpenCode to fill the
+Choose **Preparation options → Browser → This tab** with Google Antigravity (AGY) or OpenCode to fill the
 form in the Chrome tab you already opened. In Chrome 144+, enable remote debugging
 at `chrome://inspect/#remote-debugging` and approve the connection when Chrome prompts
 you. **New window** opens a separate Chrome session and is available for all agents.
@@ -37,6 +37,10 @@ An explicit metadata review permits drafting from an unverified imported role;
 it does not mark the posting verified or application-eligible. Preparation must
 stop before final submission, consent, legal attestations, login/MFA or CAPTCHA.
 Missing candidate facts stay unresolved for your review.
+
+Companion matches the paired Job Search tab’s appearance when you open it.
+When the app tab is closed, it uses the last colors it read from that workspace.
+**Disconnect Companion** revokes the browser’s pairing in the local app.
 
 Use **Mark as applied** only after actually submitting. Confirmation pages do not
 always identify a role; return to the original posting or update the saved role in

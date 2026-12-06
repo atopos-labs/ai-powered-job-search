@@ -30,7 +30,7 @@ can share relevant job and profile details with the provider you select.
 | Permission | Justification |
 | --- | --- |
 | `activeTab` | Read the current tab's address and title when the user opens Companion. |
-| `scripting` | Read visible posting text on the selected page when the user chooses **Use text from this page**. |
+| `scripting` | Read visible posting text when the user chooses **Use text from this page**. Read appearance colors only from the paired Job Search app tab. |
 | `storage` | Retain the local connection credential, preferences, and the information needed to recover an interrupted operation. |
 | `http://127.0.0.1/*` and `http://localhost/*` | Connect to the separate app on the same computer. Users can choose its port. |
 
@@ -69,8 +69,8 @@ the listing. All extension code ships in the ZIP.
    and use a test form and test profile. Start preparation, check the populated
    fields in Chrome, and stop before submitting. Use **Mark as applied** only
    after an actual submission.
-4. Revoke the connection from the app's Chrome extension settings and reopen
-   Companion. It should ask for approval again.
+4. Select **Disconnect Companion**. The app’s Chrome extension settings should
+   remove that browser on refresh. Reopen Companion to confirm it asks for approval again.
 
 The installer excludes the German bulk sponsor register. Existing source
 history containing that snapshot still needs a separate redistribution decision.

@@ -137,6 +137,7 @@ export default function ConfigView({ demo, initialSection = 'candidate', markets
   const [notice, setNotice] = useState('');
   const [savedSnapshot, setSavedSnapshot] = useState('');
   const [extensionPairings, setExtensionPairings] = useState([]);
+  const extensionPairingRequest = useRef(0);
   const [extensionPairingError, setExtensionPairingError] = useState('');
   const [extensionPairingBusy, setExtensionPairingBusy] = useState(false);
   const { run, cancel } = useQueryRequest();
@@ -156,17 +157,28 @@ export default function ConfigView({ demo, initialSection = 'candidate', markets
   }, [run, cancel]);
 
   const refreshExtensionPairings = useCallback(async () => {
+    const request = ++extensionPairingRequest.current;
     try {
       const response = await fetch('/api/extension/pairings');
       const body = await response.json().catch(() => []);
       if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Could not load paired extensions.');
+      if (request !== extensionPairingRequest.current) return;
       setExtensionPairings(Array.isArray(body) ? body : []);
+      setExtensionPairingError('');
     } catch (pairingLoadError) {
-      setExtensionPairingError(pairingLoadError.message || 'Could not load paired extensions.');
+      if (request === extensionPairingRequest.current) {
+        setExtensionPairingError(pairingLoadError.message || 'Could not load paired extensions.');
+      }
     }
   }, []);
 
-  useEffect(() => { if (!demo) void refreshExtensionPairings(); }, [demo, refreshExtensionPairings]);
+  useEffect(() => {
+    if (demo) return;
+    const refresh = () => { void refreshExtensionPairings(); };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [demo, refreshExtensionPairings]);
 
   const revokeExtensionPairing = async (pairingId) => {
     setExtensionPairingBusy(true);
@@ -178,6 +190,7 @@ export default function ConfigView({ demo, initialSection = 'candidate', markets
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Could not revoke the pairing.');
+      ++extensionPairingRequest.current;
       setExtensionPairings((current) => current.filter((item) => item.id !== pairingId));
     } catch (pairingError) {
       setExtensionPairingError(pairingError.message || 'Could not revoke the pairing.');
@@ -511,7 +524,7 @@ export default function ConfigView({ demo, initialSection = 'candidate', markets
                       {extensionPairingError && <Alert color="red" title="Extension connections" icon={<AlertCircle size={16} />}>{extensionPairingError}</Alert>}
                       {extensionPairings.length > 0 && <Stack gap={6}>
                         <Group justify="space-between">
-                          <Text size="sm" fw={600}>Connected extensions</Text>
+                          <Text size="sm" fw={600}>Paired browsers</Text>
                           <Button size="compact-xs" variant="subtle" onClick={refreshExtensionPairings}>Refresh</Button>
                         </Group>
                         {extensionPairings.map((pairing) => <Group key={pairing.id} justify="space-between" gap="xs">
@@ -601,7 +614,7 @@ function AIProviderSettings({ settings, onChange }) {
             </SimpleGrid>
           </div>
           <div>
-            <Title order={3} size="h5">Gemini Antigravity</Title>
+            <Title order={3} size="h5">Google Antigravity (AGY)</Title>
             <Text size="sm" c="dimmed">Uses the <code>agy</code> command for additional web discovery and application preparation.</Text>
             <SimpleGrid cols={{ base: 1, sm: 2 }} mt="xs">
               <ProviderModelField label="Antigravity model" options={modelOptions?.antigravity} value={settings.gemini_model} onChange={(value) => onChange('gemini_model', value)} />

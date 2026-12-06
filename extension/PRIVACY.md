@@ -15,6 +15,9 @@ review its data-use notice before accessing an active tab or contacting the app.
   and information needed to resume recent operations in Chrome's local
   extension storage. The local app stores a hash of its pairing credential and
   retains job and application records on your device.
+- Companion reads appearance colors and the light or dark setting from the
+  paired Job Search tab when the popup opens. It retains the last appearance
+  in local extension storage for when that tab is closed.
 - If you start application preparation, Job Search may send posting text,
   relevant profile details, and application material to the AI provider you
   select. That can be OpenAI through Codex, Google through Antigravity, or a
@@ -29,8 +32,9 @@ application preparation and tracking features described here.
 
 ## Your controls
 
-Use Job Search **Settings → Advanced → Chrome extension connections** to revoke
-access. Removing Companion in Chrome clears its extension storage. You can
+Select **Disconnect Companion** to revoke this browser’s pairing. Job Search
+**Settings → Advanced → Chrome extension connections** can also revoke access.
+Removing Companion in Chrome clears its extension storage. You can
 edit or remove saved records in Job Search. Removing Companion leaves the
 separate workspace files on your computer. Provider-side retention is subject
 to the provider's terms and the controls on your account.

@@ -1,6 +1,17 @@
 const $ = (id) => document.getElementById(id);
 const DEFAULT_API_BASE = 'http://127.0.0.1:8050';
-const PRIVACY_DISCLOSURE_VERSION = 1;
+const PRIVACY_DISCLOSURE_VERSION = 2;
+const WORKSPACE_COLORS = {
+  '--app-canvas': '--canvas',
+  '--app-raised': '--surface',
+  '--app-text': '--ink',
+  '--app-muted': '--muted',
+  '--app-divider': '--line',
+  '--app-input-line': '--field-line',
+  '--app-primary': '--accent',
+  '--app-on-primary': '--on-accent',
+  '--app-accent-wash': '--tint',
+};
 const ACTIVE_STATES = new Set(['ACCEPTED', 'RESOLVING', 'IMPORTING', 'STARTING']);
 const PREPARATION_POLL_INTERVAL = 2000;
 const MARKETS = [
@@ -17,6 +28,7 @@ let retryAvailable = false;
 let pendingStatus = null;
 let checkingStatus = false;
 let connecting = false;
+let disconnecting = false;
 let resolvingLaunch = false;
 let cancellingFill = false;
 let currentOperation = null;
@@ -96,6 +108,46 @@ function showPendingConnection() {
   });
 }
 
+function applyWorkspaceAppearance(appearance) {
+  if (!['light', 'dark'].includes(appearance?.scheme)) return false;
+  const colors = { ...appearance.colors };
+  colors['--app-on-primary'] ||= appearance.scheme === 'dark' ? '#193c33' : '#ffffff';
+  if (!Object.keys(WORKSPACE_COLORS).every(name => /^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test(colors[name]))) return false;
+  const root = document.documentElement;
+  root.dataset.workspaceScheme = appearance.scheme;
+  for (const [source, target] of Object.entries(WORKSPACE_COLORS)) {
+    root.style.setProperty(target, colors[source]);
+  }
+  return true;
+}
+
+async function syncWorkspaceAppearance(approvalOrigin, cached) {
+  if (!approvalOrigin) return;
+  const url = new URL(approvalOrigin);
+  if (cached?.origin === url.origin) applyWorkspaceAppearance(cached);
+  const matches = await chrome.tabs.query({ url: `${url.protocol}//${url.hostname}/*` });
+  for (const appTab of matches) {
+    if (!Number.isInteger(appTab.id) || !appTab.url?.startsWith(`${url.origin}/`)) continue;
+    const [frame] = await chrome.scripting.executeScript({
+      target: { tabId: appTab.id },
+      args: [url.origin, Object.keys(WORKSPACE_COLORS)],
+      func: (origin, names) => {
+        const root = document.documentElement;
+        if (location.origin !== origin || !root.hasAttribute('data-job-search-workspace')) return null;
+        const style = getComputedStyle(root);
+        return {
+          scheme: root.dataset.mantineColorScheme,
+          colors: Object.fromEntries(names.map(name => [name, style.getPropertyValue(name).trim()])),
+        };
+      },
+    });
+    const appearance = { origin: url.origin, ...frame.result };
+    if (!applyWorkspaceAppearance(appearance)) continue;
+    await chrome.storage.local.set({ workspaceAppearance: appearance });
+    return;
+  }
+}
+
 async function loadPopup() {
   const { privacyDisclosureVersion } = await chrome.storage.local.get('privacyDisclosureVersion');
   if (privacyDisclosureVersion !== PRIVACY_DISCLOSURE_VERSION) {
@@ -104,9 +156,12 @@ async function loadPopup() {
     return;
   }
   $('privacy-section').hidden = true;
-  const saved = await chrome.storage.local.get(['apiBase', 'token', 'pendingConnection', 'lastClientRequestId', 'lastOperationId', 'lastSourceUrl', 'market', 'browserMode', 'chromeProfileKey']);
+  const saved = await chrome.storage.local.get(['apiBase', 'token', 'pipelineOrigin', 'workspaceAppearance', 'pendingConnection',
+    'lastClientRequestId', 'lastOperationId', 'lastSourceUrl', 'market', 'browserMode', 'chromeProfileKey']);
   const appAddress = saved.apiBase || DEFAULT_API_BASE;
   $('api-base').value = appAddress;
+  $('feedback').before($('disconnect-button'));
+  $('disconnect-button').hidden = !saved.token;
   if (saved.pendingConnection) {
     try {
       const { status } = await tellWorker({ type: 'finishConnection' });
@@ -127,6 +182,7 @@ async function loadPopup() {
   }
   try {
     context = await tellWorker({ type: 'context' });
+    void syncWorkspaceAppearance(saved.pipelineOrigin, saved.workspaceAppearance).catch(() => {});
     chromeProfileKey = saved.chromeProfileKey || crypto.randomUUID();
     if (!saved.chromeProfileKey) await chrome.storage.local.set({ chromeProfileKey });
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -135,11 +191,11 @@ async function loadPopup() {
     if (supportedTab) {
       $('page-title').textContent = tab.title || 'Current job posting';
       $('page-host').textContent = new URL(tab.url).hostname;
+      $('options-panel').append($('disconnect-button'));
     }
     $('connection-section').hidden = true;
     $('prepare-section').hidden = !supportedTab;
     $('unsupported-section').hidden = supportedTab;
-    $('disconnect-button').hidden = false;
     populateContext(saved.market || context.default_country);
     browserModeEngines = context.browser_mode_engines || browserModeEngines;
     $('engine').value = context.default_engine;
@@ -268,7 +324,7 @@ function showDetails(result) {
   $('operation-section').hidden = true;
   $('pipeline-link').hidden = true;
   $('attach-resume').checked = false;
-  $('review-heading').textContent = appliedReview ? 'Review submitted application' : 'Review before filling';
+  $('review-heading').textContent = appliedReview ? 'Review submitted application' : 'Prepare application';
   updateReviewSummary();
 }
 
@@ -278,7 +334,7 @@ function updateReviewSummary() {
 }
 
 function updatePrepareEnabled() {
-  const busy = readingJob || operationInProgress || savingApplied || checkingStatus || cancellingFill;
+  const busy = readingJob || operationInProgress || savingApplied || checkingStatus || cancellingFill || disconnecting;
   const alreadyApplied = appliedSaved || currentOperation?.available_action === 'track';
   const complete = $('company').value.trim() && $('title').value.trim() && $('description').value.trim();
   const settingUp = Boolean(previewResult && !$('details-section').hidden);
@@ -328,7 +384,7 @@ function updatePrepareEnabled() {
 
 function updateBrowserMode() {
   const engine = $('engine').value;
-  const cliName = { gemini: 'AGY', codex: 'Codex', opencode: 'OpenCode' }[engine];
+  const cliName = { gemini: 'Antigravity', codex: 'Codex', opencode: 'OpenCode' }[engine];
   const supportsCurrentTab = (browserModeEngines.current_tab || []).includes(engine);
   if (!(browserModeEngines[$('browser-mode').value] || []).includes(engine)) {
     $('browser-mode').value = (browserModeEngines.managed || []).includes($('engine').value) ? 'managed' : 'current_tab';
@@ -342,7 +398,7 @@ function updateBrowserMode() {
       ? 'Opens a separate Chrome window. You may need to sign in.'
       : `${cliName} opens a separate Chrome window.`;
   $('options-summary').textContent = `${cliName} · ${currentTabMode ? 'This tab' : 'New window'}`;
-  $('prepare-button').textContent = currentTabMode ? 'Confirm & fill this tab' : 'Confirm & open browser';
+  $('prepare-button').textContent = currentTabMode ? 'Fill this tab' : 'Open browser and fill';
   updatePrepareEnabled();
 }
 
@@ -506,7 +562,7 @@ async function startPreparation() {
       engine: $('engine').value,
       attach_resume_confirmed: $('attach-resume').checked,
       resume_confirmation_ref: $('attach-resume').checked ? context.resume_confirmation_ref : null,
-      // The explicit Confirm & fill action is the metadata-review confirmation.
+      // The explicit fill action confirms the reviewed job details.
       metadata_reviewed: true,
       browser_mode: $('browser-mode').value,
       chrome_profile_key: $('browser-mode').value === 'current_tab' ? chromeProfileKey : null,
@@ -723,10 +779,20 @@ $('browser-mode').addEventListener('change', () => {
   void chrome.storage.local.set({ browserMode: $('browser-mode').value }).catch((error) => feedback(error.message, 'error'));
 });
 $('disconnect-button').addEventListener('click', async () => {
+  if (disconnecting) return;
+  disconnecting = true;
+  updatePrepareEnabled();
+  feedback('Disconnecting Companion…');
   try {
-    await chrome.storage.local.remove(['token', 'pairingId', 'pipelineOrigin', 'pendingConnection', 'lastOperationId', 'lastClientRequestId', 'lastSourceUrl']);
+    await tellWorker({ type: 'disconnect' });
     window.location.reload();
-  } catch (error) { feedback(error.message, 'error'); }
+  } catch (error) {
+    feedback(error.status === 404 || error.status === 405
+      ? 'This version of Job Search needs you to revoke the pairing in Settings → Advanced → Chrome extension connections.'
+      : error.message, 'error');
+    disconnecting = false;
+    updatePrepareEnabled();
+  }
 });
 
 $('pipeline-link').addEventListener('click', async (event) => {

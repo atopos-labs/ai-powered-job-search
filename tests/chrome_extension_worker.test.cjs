@@ -11,7 +11,7 @@ const connectionId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const connectionToken = 'A'.repeat(43);
 
 function workerHarness(reply = () => new Response('{}'), initialStorage = {}) {
-  const stored = { token: 'disposable-fixture-token', privacyDisclosureVersion: 1, ...initialStorage };
+  const stored = { token: 'disposable-fixture-token', privacyDisclosureVersion: 2, ...initialStorage };
   const requests = [];
   let listener;
   vm.runInNewContext(workerSource, {
@@ -42,8 +42,31 @@ test('an existing pairing cannot send requests before the current disclosure is 
     assert.equal(result.code, 'privacy_consent_required');
   }
   assert.equal(worker.requests.length, 0);
-  worker.stored.privacyDisclosureVersion = 1;
+  worker.stored.privacyDisclosureVersion = 2;
   assert.equal((await worker.send({ type: 'context' })).ok, true);
+});
+
+test('disconnect revokes the authenticated pairing before clearing browser state', async () => {
+  const worker = workerHarness(() => new Response('{"revoked":true}'), { workspaceAppearance: { scheme: 'dark' } });
+  assert.equal((await worker.send({ type: 'disconnect' })).ok, true);
+  assert.equal(worker.requests[0].url, 'http://127.0.0.1:8050/api/extension/connection');
+  assert.equal(worker.requests[0].options.method, 'DELETE');
+  assert.equal(worker.requests[0].options.headers.Authorization, 'Bearer disposable-fixture-token');
+  assert.equal(worker.stored.token, null);
+  assert.equal(worker.stored.workspaceAppearance, null);
+});
+
+test('disconnect keeps the credential on a transport failure and clears an already-revoked one', async () => {
+  let offline = true;
+  const worker = workerHarness(() => {
+    if (offline) throw new Error('offline');
+    return new Response('{"detail":{"code":"pairing_required"}}', { status: 401 });
+  });
+  assert.equal((await worker.send({ type: 'disconnect' })).ok, false);
+  assert.equal(worker.stored.token, 'disposable-fixture-token');
+  offline = false;
+  assert.equal((await worker.send({ type: 'disconnect' })).ok, true);
+  assert.equal(worker.stored.token, null);
 });
 
 test('connection stays pending until approved and subsequent GET carries the approved token', async () => {

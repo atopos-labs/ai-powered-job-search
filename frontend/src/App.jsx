@@ -65,7 +65,7 @@ const DRAWER_TRANSITION = {
   transitionProperty: 'opacity, transform',
 };
 
-const AUTOFILL_CLI_NAMES = { gemini: 'Gemini (AGY)', codex: 'Codex', opencode: 'OpenCode' };
+const AUTOFILL_CLI_NAMES = { gemini: 'Google Antigravity (AGY)', codex: 'Codex', opencode: 'OpenCode' };
 
 const COUNTRY_FALLBACKS = [
   { code: 'UK', name: 'United Kingdom', visa_type: 'Skilled Worker Visa' },
@@ -97,9 +97,13 @@ export default function App() {
 
   useLayoutEffect(() => {
     const root = document.documentElement;
+    root.dataset.jobSearchWorkspace = '';
     if (customPalette) root.dataset.appPalette = paletteId;
     else delete root.dataset.appPalette;
-    return () => { delete root.dataset.appPalette; };
+    return () => {
+      delete root.dataset.jobSearchWorkspace;
+      delete root.dataset.appPalette;
+    };
   }, [customPalette, paletteId]);
 
   const cssVariablesResolver = useMemo(
@@ -314,7 +318,7 @@ function Workspace({ paletteId, setPalette }) {
   const codexModel = appSettings?.codex_model || 'gpt-6-luna';
   const defaultTraceAgent = runtimeAgent({
     analysis_engine: analysisEngine,
-    browser_cli: { codex: 'Codex CLI', opencode: 'OpenCode CLI', gemini: 'Gemini CLI · Antigravity' }[browserEngine],
+    browser_cli: { codex: 'Codex CLI', opencode: 'OpenCode CLI', gemini: 'Google Antigravity (AGY)' }[browserEngine],
     browser_model: { codex: codexModel, opencode: appSettings?.opencode_model, gemini: appSettings?.gemini_model || 'gemini-3.8-flash' }[browserEngine],
     analysis_cli: { codex: 'Codex CLI', opencode: 'OpenCode CLI', gemini: 'Google Gemini CLI', jev: 'JEV (Typesafe)' }[analysisEngine],
     analysis_model: {

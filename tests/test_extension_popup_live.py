@@ -22,9 +22,18 @@ const params = new URLSearchParams(location.search);
 const fixtureTab = {id: 7, windowId: 3, url: 'https://jobs.example.test/role', title: 'Staff Software Engineer at Fixture'};
 if (params.has('confirmation')) Object.assign(fixtureTab, {url: 'https://job-boards.greenhouse.io/fixture/jobs/123/confirmation', title: 'Thank you for applying'});
 if (params.has('unsupported')) fixtureTab.url = 'chrome://settings';
-globalThis.fixture = {messages: [], tabsQueried: 0, stored: {token: 'disposable-token', privacyDisclosureVersion: 1}};
+globalThis.fixture = {messages: [], tabsQueried: 0, themeReads: [], stored: {token: 'disposable-token', privacyDisclosureVersion: 2}};
+const darkWorkspaceColors = {'--app-canvas': '#141d2c', '--app-raised': '#1b273a',
+  '--app-text': '#edf3ff', '--app-muted': '#b4c2d9', '--app-divider': '#3b4d69', '--app-input-line': '#7e94b5',
+  '--app-primary': '#a8c6f7', '--app-on-primary': '#10203a', '--app-accent-wash': '#2a4163'};
 window.close = () => { fixture.closed = true; };
 if (params.has('privacy')) delete fixture.stored.privacyDisclosureVersion;
+if (params.has('theme') || params.has('cached-theme')) {
+  fixture.stored.pipelineOrigin = location.origin;
+}
+if (params.has('cached-theme')) {
+  fixture.stored.workspaceAppearance = {origin: location.origin, scheme: 'dark', colors: {...darkWorkspaceColors, '--app-canvas': '#18191d'}};
+}
 if (params.has('unpaired')) delete fixture.stored.token;
 if (params.has('codex')) Object.assign(fixture.stored, {engine: 'gemini', browserMode: 'current_tab'});
 if (params.has('stale-codex')) Object.assign(fixture.stored, {engine: 'codex'});
@@ -38,7 +47,15 @@ fixture.failContext = params.has('offline');
 fixture.agentRunning = params.has('refill');
 fixture.preparationState = 'INSPECTING';
 globalThis.chrome = {
-  scripting: {executeScript: async ({func}) => {
+  scripting: {executeScript: async ({func, args, target}) => {
+    if (args) {
+      fixture.themeReads.push(target.tabId);
+      const root = document.documentElement;
+      root.dataset.jobSearchWorkspace = '';
+      root.dataset.mantineColorScheme = 'dark';
+      for (const [name, value] of Object.entries(darkWorkspaceColors)) root.style.setProperty(name, value);
+      return [{result: func(...args)}];
+    }
     const posting = document.createElement('main');
     posting.innerHTML = '<h1>Staff engineer at Fixture Systems</h1><p>Design reliable payment systems</p><form><p>private form text</p><input value="private value"></form><p contenteditable>private edit</p><p hidden>private hidden</p><p style="opacity:0">private opacity</p><p style="display:none">private display</p><p style="visibility:hidden">private visibility</p><iframe title="private iframe"></iframe>';
     document.body.prepend(posting);
@@ -56,7 +73,12 @@ globalThis.chrome = {
     set: async (value) => Object.assign(fixture.stored, value),
     remove: async (keys) => keys.forEach((key) => delete fixture.stored[key]),
   }},
-  tabs: {query: async () => { fixture.tabsQueried += 1; return [fixtureTab]; }, get: async () => fixtureTab, create: async (options) => {
+  tabs: {query: async ({url} = {}) => {
+    if (url && params.has('theme')) return [{id: 8, url: 'http://127.0.0.1:1/'}, {id: 9, url: location.href}];
+    if (url) return [];
+    fixture.tabsQueried += 1;
+    return [fixtureTab];
+  }, get: async () => fixtureTab, create: async (options) => {
     if (fixture.failOpen) throw new Error('Browser refused the tab');
     fixture.openedTab = options;
   }},
@@ -220,7 +242,14 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         check("!document.querySelector('#privacy-section').hidden && fixture.tabsQueried === 0 && !fixture.messages.length")
         screenshot('popup-privacy.png')
         evaluate("document.querySelector('#accept-privacy').click();")
-        check("document.querySelector('#privacy-section').hidden && fixture.tabsQueried === 1 && fixture.stored.privacyDisclosureVersion === 1")
+        check("document.querySelector('#privacy-section').hidden && fixture.tabsQueried === 1 && fixture.stored.privacyDisclosureVersion === 2")
+        tool('emulate', colorScheme='light', viewport='380x600x1')
+        open_popup('?theme=1')
+        check("fixture.themeReads.join(',') === '9' && document.documentElement.dataset.workspaceScheme === 'dark' && getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() === '#141d2c' && getComputedStyle(document.querySelector('#market')).color === 'rgb(237, 243, 255)'")
+        screenshot('popup-workspace-theme.png')
+        open_popup('?cached-theme=1')
+        check("fixture.themeReads.length === 0 && getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() === '#18191d'")
+        tool('emulate', colorScheme='dark', viewport='380x600x1')
         open_popup()
         check("!document.querySelector('#options-panel').open && document.querySelector('#browser-mode').value === 'current_tab' && !document.querySelector('#attach-resume').checked")
         screenshot('popup-start.png')
@@ -231,6 +260,14 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         tool('emulate', colorScheme='light', viewport='380x600x1')
         screenshot('popup-review-light.png')
         evaluate("document.querySelector('#options-panel').open = true;")
+        check("""(() => {
+            const provider = document.querySelector('#engine');
+            const context = document.createElement('canvas').getContext('2d');
+            const style = getComputedStyle(provider);
+            context.font = style.font;
+            return provider.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 16
+                >= context.measureText(provider.selectedOptions[0].text).width;
+        })()""")
         screenshot('popup-options.png')
         evaluate("document.querySelector('#options-panel').open = false;")
         settle_motion()
@@ -307,7 +344,7 @@ def test_compact_popup_review_resume_and_agent_choices(tmp_path):
         check("!fixture.messages.some(m=>m.type==='markApplied') && !document.querySelector('#mark-applied').disabled")
         evaluate("document.querySelector('#mark-applied').click(); document.querySelector('#mark-applied').click();")
         check("fixture.messages.filter(m=>m.type==='markApplied').length === 1 && fixture.messages.find(m=>m.type==='markApplied').body.confirmed_submission === true && !fixture.messages.some(m=>m.type==='start')")
-        check("document.querySelector('#mark-applied').textContent === 'Applied ✓' && document.querySelector('#mark-applied').disabled && document.querySelector('#feedback').textContent.includes('2026-10-29') && document.querySelector('#pipeline-link').textContent === 'Open in My Jobs' && document.querySelector('#read-details').hidden")
+        check("document.querySelector('#mark-applied').textContent === 'Applied ✓' && document.querySelector('#mark-applied').disabled && document.querySelector('#feedback').textContent.includes('2026-10-29') && document.querySelector('#pipeline-link').textContent === 'Open in My jobs' && document.querySelector('#read-details').hidden")
         screenshot('popup-applied.png')
         evaluate("fixture.failOpen = true; document.querySelector('#pipeline-link').click();")
         check("!fixture.closed && !fixture.openedTab && document.querySelector('#feedback').textContent.includes('Browser refused the tab')")

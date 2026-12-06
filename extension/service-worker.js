@@ -1,10 +1,10 @@
 const DEFAULT_API_BASE = 'http://127.0.0.1:8050';
-const PRIVACY_DISCLOSURE_VERSION = 1;
-const connectionMessages = new Set(['saveApiBase', 'beginConnection', 'finishConnection']);
+const PRIVACY_DISCLOSURE_VERSION = 2;
+const connectionMessages = new Set(['saveApiBase', 'beginConnection', 'finishConnection', 'disconnect']);
 const resetPairing = {
   token: null, pairingId: null, pipelineOrigin: null,
   lastClientRequestId: null, lastOperationId: null, lastSourceUrl: null,
-  pendingConnection: null,
+  pendingConnection: null, workspaceAppearance: null,
 };
 let connectionWork = Promise.resolve();
 
@@ -30,6 +30,23 @@ async function callApi(message) {
     const pairingCleared = apiBase !== savedBase;
     await chrome.storage.local.set(pairingCleared ? { ...resetPairing, apiBase } : { apiBase });
     return { apiBase, pairingCleared };
+  }
+
+  if (message.type === 'disconnect') {
+    if (apiBase !== savedBase) throw new Error('Disconnect using the saved Job Search address.');
+    if (stored.token) {
+      try {
+        await requestLocal(savedBase, '/api/extension/connection', {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${stored.token}`, 'X-Mission-Control-Extension-Id': chrome.runtime.id },
+          signal: AbortSignal.timeout(15000),
+        });
+      } catch (error) {
+        if (error.code !== 'pairing_required') throw error;
+      }
+    }
+    await chrome.storage.local.set(resetPairing);
+    return { disconnected: true };
   }
 
   if (message.type === 'beginConnection' || message.type === 'finishConnection') {

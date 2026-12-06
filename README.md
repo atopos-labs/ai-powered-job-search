@@ -20,10 +20,11 @@ with no commitment to ongoing updates as employer sites and provider CLIs change
 ## What changed
 
 This history covers the local-first app through **6 December 2026**. The
-current Companion version is **0.9.0**.
+current Companion version is **0.9.1**.
 
 | Date | Change | What you can do |
 | --- | --- | --- |
+| 6 Dec 2026 | Companion 0.9.1 | Use the same badge, colors, and provider names in both interfaces. Disconnect directly from Companion to revoke that browser’s pairing. |
 | 6 Dec 2026 | Companion 0.9.0 | Review the data-use notice before connecting. A compatible Windows build can link to Companion’s Chrome Web Store listing once it has been approved. |
 | 6 Dec 2026 | Application autofill and Companion 0.8.7 | Fill differently worded and conditional questions from saved candidate data. See verified and unresolved counts, review the form in Chrome, and submit it yourself. |
 | 29 Nov 2026 | Job Search Companion 0.8.6 | Download the updated extension package. [Installation and updates](#chrome-extension) |
@@ -228,10 +229,10 @@ Open **Settings → AI providers** to choose a provider for each task, then sele
 | Task | Available choices | When it runs |
 | --- | --- | --- |
 | Posting analysis | JEV (Typesafe), Google Gemini CLI, Codex CLI, OpenCode CLI, Off | During a search, to assess employer postings against your criteria |
-| Additional web discovery | Off, Gemini (Antigravity), Codex, OpenCode | When a search looks beyond employer feeds with a browser |
+| Additional web discovery | Off, Google Antigravity (AGY), Codex, OpenCode | When a search looks beyond employer feeds with a browser |
 | Saved link checks | JEV (Typesafe), Google Gemini CLI, Codex CLI, OpenCode CLI, Off | When previewing a link that needs analysis or checking a saved posting again. Off keeps basic link checks available |
 | Repost matching | JEV (Typesafe), Google Gemini CLI, Codex CLI, OpenCode CLI, Off | When you turn on **Match likely reposts** in **Compare reposts** |
-| Application preparation | Gemini (Antigravity), Codex, OpenCode | When you choose to prepare an application for review |
+| Application preparation | Google Antigravity (AGY), Codex, OpenCode | When you choose to prepare an application for review |
 
 To analyze employer listings with an existing CLI, sign in to Google Gemini CLI, Codex CLI,
 or OpenCode on the computer running Job Search. Under **Find jobs → Search method**, choose
@@ -244,15 +245,15 @@ its assigned provider.
 
 OpenCode uses the v2 CLI and its connected provider account. Enter a `provider/model`
 ID from `opencode models` in **OpenCode model ID** or let the isolated CLI session
-select an available model. In Job Search Companion, choose **Filling options →
+select an available model. In Job Search Companion, choose **Preparation options →
 Browser → This tab** to use OpenCode in the Chrome tab you already opened.
 Preparation started from the workspace opens a separate Chrome window.
 
 On a fresh workspace, Google Gemini CLI (`gemini`) uses **Use CLI default**,
-Gemini Antigravity (`agy`) starts with `gemini-3.8-flash`, Codex starts with
+Google Antigravity (`agy`) starts with `gemini-3.8-flash`, Codex starts with
 `gpt-6-luna`, and JEV (Typesafe) starts with `jev-latest`. These are app
 defaults. The models you can run depend on your installed CLI and provider account.
-Gemini Antigravity has its own model for browser discovery and application preparation.
+Google Antigravity has its own model for browser discovery and application preparation.
 The JEV (Typesafe) model setting applies to posting analysis, saved link checks
 and repost matching. Antigravity discovery uses JEV Browser for page navigation.
 

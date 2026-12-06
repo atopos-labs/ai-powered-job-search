@@ -1,6 +1,6 @@
 export const browserDiscoveryOptions = [
   { value: 'direct', label: 'Off (employer listings only)' },
-  { value: 'gemini', label: 'Gemini Antigravity' },
+  { value: 'gemini', label: 'Google Antigravity (AGY)' },
   { value: 'codex', label: 'Codex CLI' },
   { value: 'opencode', label: 'OpenCode CLI' },
 ];
