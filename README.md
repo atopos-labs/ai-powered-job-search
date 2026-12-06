@@ -20,10 +20,11 @@ with no commitment to ongoing updates as employer sites and provider CLIs change
 ## What changed
 
 This history covers the local-first app through **6 December 2026**. The
-current Companion version is **0.9.1**.
+current Companion version is **0.9.2**.
 
 | Date | Change | What you can do |
 | --- | --- | --- |
+| 6 Dec 2026 | Companion 0.9.2 | Recognize the same monochrome icon in the app, Chrome toolbar, and Windows launcher. |
 | 6 Dec 2026 | Companion 0.9.1 | Use the same badge, colors, and provider names in both interfaces. Disconnect directly from Companion to revoke that browser’s pairing. |
 | 6 Dec 2026 | Companion 0.9.0 | Review the data-use notice before connecting. A compatible Windows build can link to Companion’s Chrome Web Store listing once it has been approved. |
 | 6 Dec 2026 | Application autofill and Companion 0.8.7 | Fill differently worded and conditional questions from saved candidate data. See verified and unresolved counts, review the form in Chrome, and submit it yourself. |
