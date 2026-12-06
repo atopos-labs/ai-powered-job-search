@@ -15,7 +15,7 @@ def _codex_command(executable: str, model: str, _workspace: Path, prompt: str, _
         "--model",
         model,
         "--json",
-        "--dangerously-bypass-approvals-and-sandbox",
+        "--sandbox", "read-only",
         prompt,
     ]
 
@@ -33,7 +33,6 @@ def _gemini_command(executable: str, model: str, workspace: Path, prompt: str, e
         "stream-json",
         "--print",
         prompt,
-        "--dangerously-skip-permissions",
     ]
 
 
@@ -62,9 +61,8 @@ def build_agent_command(
             if browser_mcp is None:
                 raise ValueError("Codex browser discovery requires Chrome DevTools MCP.")
             browser_executable, browser_args = browser_mcp
-            index = command.index("--dangerously-bypass-approvals-and-sandbox")
             options = [
-                "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config",
+                "--skip-git-repo-check", "--ephemeral", "--ignore-user-config",
                 "--ignore-rules", "--disable", "shell_tool", "--disable", "unified_exec",
                 "--disable", "plugins", "--disable", "skill_search", "--disable", "skill_mcp_dependency_install",
                 "--enable", "skip_host_skill_discovery",
@@ -79,7 +77,7 @@ def build_agent_command(
             ]
             for tool in CODEX_DISCOVERY_BROWSER_TOOLS:
                 options.extend(["-c", f'mcp_servers.chrome_devtools.tools.{tool}.approval_mode="approve"'])
-            command[index:index + 1] = options
+            command[-1:-1] = options
         else:
             command.extend(["--sandbox", "--disable-slash-commands"])
     return command

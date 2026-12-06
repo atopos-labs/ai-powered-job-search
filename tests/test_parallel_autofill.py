@@ -304,6 +304,7 @@ def test_current_tab_uses_devtools_autoconnect_and_records_target_context(launch
     asyncio.run(scenario())
     command, process = spawned[0]
     server_name = command[command.index("--mcp-server") + 1]
+    assert "--dangerously-skip-permissions" not in command
     config_path = Path(process.env["USERPROFILE"]) / ".gemini/config/mcp_config.json"
     server = json.loads(config_path.read_text())["mcpServers"][server_name]
     args = server["args"]

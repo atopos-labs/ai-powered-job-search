@@ -100,13 +100,19 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-if (-not (Test-Path (Join-Path $ScriptDir "frontend\node_modules\vite\package.json"))) {
-    Write-Host "Installing frontend dependencies..." -ForegroundColor Yellow
+$FrontendLock = Join-Path $ScriptDir "frontend\package-lock.json"
+$FrontendLockStamp = Join-Path $ScriptDir "frontend\node_modules\.job-search-lock.sha256"
+$FrontendLockHash = & $VenvPython -c "import hashlib, pathlib, sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())" $FrontendLock
+if ($LASTEXITCODE -ne 0) { throw "Could not read the frontend dependency lock." }
+$InstalledHash = Get-Content -LiteralPath $FrontendLockStamp -ErrorAction SilentlyContinue
+if ($InstalledHash -ne $FrontendLockHash -or -not (Test-Path (Join-Path $ScriptDir "frontend\node_modules\vite\package.json"))) {
+    Write-Host "Installing locked frontend dependencies..." -ForegroundColor Yellow
     & $NpmCommand.Source --prefix frontend ci
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[ERROR] Frontend dependencies could not be installed." -ForegroundColor Red
         exit 1
     }
+    Set-Content -LiteralPath $FrontendLockStamp -Value $FrontendLockHash -Encoding ASCII
 }
 if (-not (Test-Path (Join-Path $ScriptDir "frontend\node_modules\vite\package.json"))) {
     Write-Host "[ERROR] Vite is still unavailable after dependency installation. No servers were started." -ForegroundColor Red

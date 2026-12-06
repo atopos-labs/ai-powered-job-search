@@ -48,7 +48,7 @@ def _lock_checkpoint_write(function):
 
 
 def _find_devtools_mcp_cli() -> tuple[Path, str] | None:
-    """Find the installed Chrome DevTools MCP entry point in npm's npx cache."""
+    """Find the tested Chrome DevTools MCP release in npm's npx cache."""
     configured_cache = os.environ.get("npm_config_cache") or os.environ.get("NPM_CONFIG_CACHE")
     if configured_cache:
         cache_root = Path(configured_cache)
@@ -62,37 +62,22 @@ def _find_devtools_mcp_cli() -> tuple[Path, str] | None:
     if not package_manifests.is_dir():
         return None
 
-    candidates: list[tuple[tuple[int, int, int, int, int], Path, str]] = []
-    for manifest_path in package_manifests.glob("*/node_modules/chrome-devtools-mcp/package.json"):
+    for manifest_path in sorted(package_manifests.glob("*/node_modules/chrome-devtools-mcp/package.json")):
         try:
             package = json.loads(manifest_path.read_text(encoding="utf-8"))
-            if package.get("name") != "chrome-devtools-mcp":
+            if package.get("name") != DEVTOOLS_MCP_PACKAGE or package.get("version") != DEVTOOLS_MCP_VERSION:
                 continue
             binaries = package.get("bin")
             entry = binaries.get("chrome-devtools-mcp") if isinstance(binaries, dict) else binaries
             if not isinstance(entry, str):
                 continue
-            version = str(package.get("version") or "")
-            version_match = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-([^+]+))?", version)
-            if not version_match:
-                continue
-            version_key = (
-                int(version_match.group(1)),
-                int(version_match.group(2)),
-                int(version_match.group(3)),
-                0 if version_match.group(4) else 1,
-                manifest_path.stat().st_mtime_ns,
-            )
             cli_path = (manifest_path.parent / entry).resolve()
-            if cli_path.is_file():
-                candidates.append((version_key, cli_path, version))
+            if cli_path.is_relative_to(manifest_path.parent.resolve()) and cli_path.is_file():
+                return cli_path, DEVTOOLS_MCP_VERSION
         except (OSError, ValueError, TypeError):
             continue
 
-    if not candidates:
-        return None
-    _key, cli_path, version = max(candidates, key=lambda item: item[0])
-    return cli_path, version
+    return None
 
 
 def _configure_agy_devtools_mcp(node: str, devtools_cli: Path, server_args: list[str], workspace: Path, *, config_path: Path) -> str:
@@ -227,6 +212,7 @@ def _hidden_subprocess_kwargs() -> dict[str, object]:
 
 
 DEVTOOLS_MCP_PACKAGE = "chrome-devtools-mcp"
+DEVTOOLS_MCP_VERSION = "1.14.0"
 # Limit the browser server to the categories used by application preparation.
 # Disabling telemetry also keeps candidate application URLs out of CrUX requests.
 DEVTOOLS_MCP_COMMON_ARGS = (
@@ -382,7 +368,7 @@ async def prepare_devtools_mcp(workspace: Path, apply_url: str | None = None) ->
         try:
             result = await asyncio.to_thread(
                 subprocess.run,
-                [node, str(npx_cli), "-y", f"{DEVTOOLS_MCP_PACKAGE}@latest", "--help"],
+                [node, str(npx_cli), "-y", f"{DEVTOOLS_MCP_PACKAGE}@{DEVTOOLS_MCP_VERSION}", "--help"],
                 cwd=str(workspace), capture_output=True, text=True,
                 timeout=120, **_hidden_subprocess_kwargs(),
             )
@@ -778,7 +764,6 @@ class ApplicationAutofillService:
                 "--model", model,
                 "--effort", str(settings.get("gemini_effort") or "medium"),
                 "--add-dir", str(self.pipeline_root.parent),
-                "--dangerously-skip-permissions",
                 "--prompt-interactive", prompt,
             ]
             agent_env = os.environ.copy()

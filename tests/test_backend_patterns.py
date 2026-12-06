@@ -54,7 +54,7 @@ class AgentCommandStrategyTests(unittest.TestCase):
     def test_codex_strategy(self):
         command = build_agent_command("codex", "codex.exe", "model-x", Path("C:/workspace"), "find roles")
         self.assertEqual(
-            ["codex.exe", "exec", "--model", "model-x", "--json", "--dangerously-bypass-approvals-and-sandbox", "find roles"],
+            ["codex.exe", "exec", "--model", "model-x", "--json", "--sandbox", "read-only", "find roles"],
             command,
         )
 
@@ -72,7 +72,6 @@ class AgentCommandStrategyTests(unittest.TestCase):
             "stream-json",
             "--print",
             "find roles",
-            "--dangerously-skip-permissions",
         ]
         self.assertEqual(expected, build_agent_command("gemini", "agy.exe", "model-y", root, "find roles"))
         self.assertEqual(expected, build_agent_command("direct", "agy.exe", "model-y", root, "find roles"))

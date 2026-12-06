@@ -7,7 +7,15 @@ postings collected from employer feeds. Optionally use browser discovery to find
 postings beyond those feeds. Application preparation
 retains posting evidence and stops for human review before submission.
 
-No app account, billing or cloud storage. No automatic application submission.
+**Try the demo on Windows.** Install Python 3.11–3.14, Node.js 20.19+ or 22.12+, and npm 10+.
+Download and extract the source, then double-click **Start Demo.bat**. The first launch
+downloads dependencies and opens a workspace with five fictional employers. You can
+explore it without a resume, API key, or AI account. [Setup and ports](#install-and-run)
+
+![Fictional demo follow-up workspace](docs/demo.png)
+
+**Maintenance status.** Development is winding down. This release is provided as-is,
+with no commitment to ongoing updates as employer sites and provider CLIs change.
 
 ## What changed
 
@@ -83,8 +91,6 @@ postings, application stages and follow-ups show the workflow. Every posting sta
 was sent. Discovery, link fetching, outreach, extension preparation, resume access
 and autofill are blocked by the demo API. Tracking changes stay in the demo root.
 No resume, account or API key is needed. The demo is idempotent across restarts.
-
-![Fictional demo follow-up workspace](docs/demo.png)
 
 Stop the demo, then run `python -m scripts.launcher --reset-demo` to remove only its marked,
 dedicated data directory. Cleanup refuses filesystem links or an invalid marker.
@@ -256,7 +262,9 @@ when a provider is available.
 
 Optional Gemini/AGY, Codex, or OpenCode preparation requires the corresponding installed CLI,
 provider access and Chrome DevTools tooling. Configure executable paths and models
-in Settings. These features can send selected posting text, preferences and
+in Settings. The launcher looks for Chrome DevTools MCP 1.14.0 and installs that
+exact release if needed. AGY uses its normal tool permission prompts. These
+features can send selected posting text, preferences and
 candidate material to external providers. Review provider retention policies and
 the material being used. Local storage does not make these features offline.
 Do not use real candidate files in demo mode.
@@ -298,31 +306,26 @@ extension ID stable across updates.
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest tests pipeline/scripts -q
-node --test tests/chrome_extension_worker.test.cjs
+node --test tests/chrome_extension_worker.test.cjs tests/test_autofill_action_guard.mjs
 cd frontend
 npm test
 npm run lint
 npm run build
 ```
 
-Pytest selects temporary state before importing the backend. Live Chrome/MCP tests
-require explicit opt-in (`RUN_DEVTOOLS_MCP_SMOKE=1`).
+Pytest uses temporary workspace state. Set `RUN_DEVTOOLS_MCP_SMOKE=1` to
+exercise a local Chrome session on fixture pages. Set `RUN_AUTOFILL_MODEL_SMOKE=1`
+to opt into the Codex model test with your own provider account.
 
-The 27 November 2026 verification run passed 931 backend and pipeline tests
-(2 skipped), 35 frontend tests, and 10 extension worker tests. The frontend
-production build succeeded. A separate browser test exercised the popup with
-fictional data. The packaged extension was also loaded in Chromium and checked
-against a temporary local workspace for pairing, reopening, and revocation.
-Live employer forms and individual accounts' model access remain unverified.
+From the root of a disposable Windows checkout, run
+`.\scripts\windows\test_release.ps1` to exercise the release workflow. It starts
+the fictional workspace through `Start Demo.bat`, checks the built UI and demo
+API, compares the Companion download with the packaged ZIP, then stops the demo.
 For the original release checks, see the [November 15 migration notes](docs/IMPLEMENTATION.md).
 
 ## Source and licensing
 
-This source was derived from an existing local application. No public software
-licence has been selected; ownership/redistribution rights need review before a
-public release. Dependency licences remain their respective authors' terms.
-The reviewed ATS slug catalogs retain their [CC BY-NC 4.0 attribution](pipeline/catalog/ATTRIBUTION.md);
-the upstream [dataset licence notice](https://github.com/Feashliaa/job-board-aggregator#license)
-restricts commercial use. Catalog entries are discovery hints, not live jobs or
-permission to scrape. Private sponsor snapshots, personal search documents, private skills,
-resumes, personal screenshots and old Git history are not part of this repository.
+The [MIT license](LICENSE) covers the project's original code and documentation.
+Dependencies and third-party data retain their respective terms. The four ATS
+board catalogs carry a noncommercial restriction. See the [catalog attribution](pipeline/catalog/ATTRIBUTION.md)
+and [sponsor data notices](pipeline/defaults/sponsor_evidence/ATTRIBUTION.md) for sources, changes, and reuse terms.

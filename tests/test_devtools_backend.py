@@ -7,11 +7,11 @@ import pytest
 
 import job_pipeline
 from backend.schemas import ChromeExtensionPreparationRequest
-from backend.services.application_autofill import _find_devtools_mcp_cli
+from backend.services.application_autofill import DEVTOOLS_MCP_VERSION, _find_devtools_mcp_cli
 from backend.services.chrome_extension import ChromeExtensionService
 
 
-def test_devtools_discovery_orders_versions_numerically_and_skips_invalid_packages(tmp_path, monkeypatch):
+def test_devtools_discovery_requires_exact_tested_package_and_version(tmp_path, monkeypatch):
     monkeypatch.setenv("npm_config_cache", str(tmp_path))
 
     def package(cache_id, version, name="chrome-devtools-mcp"):
@@ -25,13 +25,14 @@ def test_devtools_discovery_orders_versions_numerically_and_skips_invalid_packag
         return cli
 
     package("older", "1.9.0")
-    expected = package("stable", "1.11.0")
-    package("prerelease", "1.11.0-beta.1")
-    package("wrong-name", "99.0.0", name="unrelated-package")
+    expected = package("stable", DEVTOOLS_MCP_VERSION)
+    package("newer", "99.0.0")
+    package("prerelease", DEVTOOLS_MCP_VERSION + "-beta.1")
+    package("wrong-name", DEVTOOLS_MCP_VERSION, name="unrelated-package")
     package("invalid-version", "latest")
-    assert _find_devtools_mcp_cli() == (expected.resolve(), "1.11.0")
+    assert _find_devtools_mcp_cli() == (expected.resolve(), DEVTOOLS_MCP_VERSION)
     expected.unlink()
-    assert _find_devtools_mcp_cli()[1] == "1.11.0-beta.1"
+    assert _find_devtools_mcp_cli() is None
 
 
 def service(tmp_path):
