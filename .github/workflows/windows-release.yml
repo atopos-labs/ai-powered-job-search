@@ -1,4 +1,4 @@
-name: Windows release smoke test
+name: Windows release checks
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -20,3 +20,21 @@ jobs:
       - name: Install, launch the demo, and verify the Companion download
         shell: pwsh
         run: ./scripts/windows/test_release.ps1
+
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Build and test the per-user installer
+        shell: pwsh
+        run: |
+          python -m scripts.windows.build_installer
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = (Get-Content extension/manifest.json -Raw | ConvertFrom-Json).version
+          ./scripts/windows/test_installer.ps1 -Installer "dist/Job-Search-Setup-$version-x64.exe"

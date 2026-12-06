@@ -12,3 +12,8 @@ source terms.
 
 The country-level JSON files cite individual employer and government sources.
 Consult the linked publication for the scope and date of each claim.
+
+The Windows testing installer omits the German bulk register. It still includes
+individually sourced German employer evidence. Existing Git history contains the
+bulk file from commit `5fbafab`. Confirm redistribution permission before making
+that history public, or prepare a separate source export without the register.

@@ -81,7 +81,13 @@ def _country_index(country):
                 affiliates.setdefault((_name(affiliate["brand"]), site), []).append((employer, affiliate))
     for filename in _ACTIVE_BULK_FILES.get(country, ()):
         bulk_path = _CATALOG_DIR / "bulk" / filename
-        bulk = json.loads(bulk_path.read_text(encoding="utf-8"))
+        try:
+            bulk = json.loads(bulk_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            # The Windows installer omits the German bulk register.
+            if country == "DE":
+                continue
+            raise
         for name, source_index, *metadata in bulk["employers"]:
             source = bulk["sources"][source_index]
             employer = {

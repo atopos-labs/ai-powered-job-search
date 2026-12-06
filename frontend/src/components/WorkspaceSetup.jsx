@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Accordion, Alert, Button, Group, Modal, MultiSelect, Select, SimpleGrid, Stack, TagsInput, Text, TextInput } from '@mantine/core';
-import { FlaskConical, HardDrive, MapPin, SlidersHorizontal } from 'lucide-react';
+import { FlaskConical, HardDrive, MapPin, SlidersHorizontal, WandSparkles } from 'lucide-react';
 import { useQueryRequest, useRequestMutation } from '../hooks/useRequests';
 import './WorkspaceSetup.css';
 
@@ -15,7 +15,7 @@ const yesNo = [{ value: 'unknown', label: 'Unspecified' }, { value: 'yes', label
 const boolValue = value => value === true ? 'yes' : value === false ? 'no' : 'unknown';
 const parseBool = value => value === 'yes' ? true : value === 'no' ? false : null;
 
-export default function WorkspaceSetup({ workspace, markets, settingsDirty }) {
+export default function WorkspaceSetup({ workspace, markets, settingsDirty, onOpenAutofillSetup }) {
   const [openChoice, setOpened] = useState(null);
   const [busy, setBusy] = useState(false);
   const info = workspace.data;
@@ -33,6 +33,8 @@ export default function WorkspaceSetup({ workspace, markets, settingsDirty }) {
       </span>
       {!info.demo && <Button size="compact-sm" variant="subtle" leftSection={<SlidersHorizontal size={14} />}
         aria-label="Search preferences" disabled={settingsDirty} onClick={() => setOpened(true)}>Search preferences</Button>}
+      {!info.demo && onOpenAutofillSetup && <Button size="compact-sm" variant="subtle" leftSection={<WandSparkles size={14} />}
+        aria-label="Set up autofill" onClick={onOpenAutofillSetup}>Set up autofill</Button>}
       {!info.demo && settingsDirty && <Text size="xs">Save your settings to edit search preferences.</Text>}
     </div>
     <Modal

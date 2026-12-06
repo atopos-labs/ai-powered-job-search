@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import { useQueryRequest, useRequestMutation, useResourceQuery } from '../hooks/useRequests';
 import ProviderModelField from '../components/ProviderModelField';
 import { SearchPreferenceFields } from '../components/WorkspaceSetup';
+import AutofillSetup from '../components/AutofillSetup';
 import { useMediaQuery } from '@mantine/hooks';
 import './ConfigView.css';
 import { browserDiscoveryOptions, postingAnalysisOptions } from '../utils/discoveryPresentation';
@@ -123,9 +124,9 @@ const AI_PROVIDER_TASKS = [
   },
 ];
 
-export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOpenSourceHealth, onOpenOutcomeFunnel, onOpenPreferenceFeedback }) {
+export default function ConfigView({ demo, initialSection = 'candidate', markets, onSaved, onDirtyChange, onOpenSourceHealth, onOpenOutcomeFunnel, onOpenPreferenceFeedback }) {
   const compactLayout = useMediaQuery('(max-width: 70em)');
-  const [section, setSection] = useState('candidate');
+  const [section, setSection] = useState(initialSection);
   const [advancedItems, setAdvancedItems] = useState([]);
   const workPreferencesControl = useRef(null);
   const [documents, setDocuments] = useState(null);
@@ -331,6 +332,7 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
       >
         <Tabs.List aria-label="Settings sections" className="settings-nav">
           <Tabs.Tab value="candidate" leftSection={<UserRound size={17} />}>Profile & resume</Tabs.Tab>
+          {!demo && <Tabs.Tab value="autofill-setup" leftSection={<ShieldCheck size={17} />}>Autofill setup</Tabs.Tab>}
           <Tabs.Tab value="scout" leftSection={<Search size={17} />}>Search defaults</Tabs.Tab>
           <Tabs.Tab value="preferences" leftSection={<SlidersHorizontal size={17} />}>Preferences</Tabs.Tab>
           <Tabs.Tab value="ai-providers" leftSection={<Workflow size={17} />}>AI providers</Tabs.Tab>
@@ -486,6 +488,13 @@ export default function ConfigView({ demo, markets, onSaved, onDirtyChange, onOp
         <Tabs.Panel value="ai-providers" className="settings-panel">
           <AIProviderSettings settings={settings} onChange={updateSettings} />
         </Tabs.Panel>
+
+        {!demo && <Tabs.Panel value="autofill-setup" className="settings-panel">
+          <AutofillSetup engine={settings.default_autofill_engine || 'gemini'}
+            onEngineChange={value => value && updateSettings('default_autofill_engine', value)}
+            pairingCount={extensionPairings.length} pairingError={extensionPairingError} onRefreshPairings={refreshExtensionPairings}
+            onOpenProfile={() => setSection('candidate')} onOpenProviders={() => setSection('ai-providers')} />
+        </Tabs.Panel>}
 
         <Tabs.Panel value="advanced" className="settings-panel">
           <Stack gap="md">

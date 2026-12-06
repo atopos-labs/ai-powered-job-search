@@ -164,6 +164,7 @@ function Workspace({ paletteId, setPalette }) {
   }, [currentView]);
   const [myJobsTab, setMyJobsTab] = useState(() => ['explore', 'scout'].includes(initialUrlState.view) ? 'history' : initialUrlState.tab || 'pipeline');
   const [settingsDirty, setSettingsDirty] = useState(false);
+  const [settingsEntry, setSettingsEntry] = useState('candidate');
   const workspaceInfo = useResourceQuery('Could not load workspace information', '/api/workspace');
   const demo = workspaceInfo.data?.demo === true;
   const addJobLabel = demo ? 'Import CSV' : 'Add a job';
@@ -1234,6 +1235,7 @@ function Workspace({ paletteId, setPalette }) {
     const targetView = ['explore', 'scout'].includes(view) ? 'find' : view === 'shortlist' ? 'jobs' : view;
     if (currentView === 'settings' && settingsDirty && targetView !== 'settings' && !window.confirm('You have unsaved settings. Leave without saving?')) return;
     startTransition(() => {
+      if (view === 'settings' && currentView !== 'settings') setSettingsEntry('candidate');
       if (view === 'explore' || view === 'scout') {
         setMyJobsTab('history');
         setCurrentView('find');
@@ -1323,7 +1325,11 @@ function Workspace({ paletteId, setPalette }) {
           <div className="workspace-topbar">
             <Group gap="sm" wrap="nowrap">
               <Burger opened={mobileNavOpened} onClick={mobileNav.toggle} hiddenFrom="sm" size="sm" aria-label={mobileNavOpened ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpened} aria-controls={mobileNavOpened ? 'mobile-navigation' : undefined} />
-              <WorkspaceSetup workspace={workspaceInfo} markets={marketSelectOptions} settingsDirty={currentView === 'settings' && settingsDirty} />
+              <WorkspaceSetup workspace={workspaceInfo} markets={marketSelectOptions} settingsDirty={currentView === 'settings' && settingsDirty}
+                onOpenAutofillSetup={currentView === 'settings' ? undefined : () => {
+                  setSettingsEntry('autofill-setup');
+                  setCurrentView('settings');
+                }} />
             </Group>
             <div className="workspace-utilities">
               <Button
@@ -1586,6 +1592,7 @@ function Workspace({ paletteId, setPalette }) {
             {currentView === 'settings' && (
               <ConfigView
                 demo={demo}
+                initialSection={settingsEntry}
                 markets={marketSelectOptions}
                 onDirtyChange={setSettingsDirty}
                 onSaved={(data) => {

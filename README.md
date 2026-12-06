@@ -7,10 +7,10 @@ postings collected from employer feeds. Optionally use browser discovery to find
 postings beyond those feeds. Application preparation
 retains posting evidence and stops for human review before submission.
 
-**Try the demo on Windows.** Install Python 3.11–3.14, Node.js 20.19+ or 22.12+, and npm 10+.
-Download and extract the source, then double-click **Start Demo.bat**. The first launch
-downloads dependencies and opens a workspace with five fictional employers. You can
-explore it without a resume, API key, or AI account. [Setup and ports](#install-and-run)
+**Try the demo on Windows.** Run the x64 testing installer, open **Job Search**
+from the Start menu, then click **Try Demo**. The installer includes Python,
+Node.js, and the built app. The demo opens in your browser with five fictional
+employers and needs no resume, API key, or AI account. [Windows setup](#install-and-run)
 
 ![Fictional demo follow-up workspace](docs/demo.png)
 
@@ -41,6 +41,25 @@ version **0.8.7** applies to the optional Chrome extension.
 | 15 Nov 2026 | First local-first release | Start with a blank profile, set your own search preferences and work authorization, or explore a separate fictional demo. The Windows launchers create the workspace on first run. [Install and run](#install-and-run) · [Demo](#fictional-offline-demo) |
 
 ## Install and run
+
+### Windows installer
+
+1. Run the local `Job-Search-Setup-<version>-x64.exe` testing build on Windows 11
+   x64 or Windows 10 22H2 x64.
+2. Open **Job Search** from the Start menu. Choose **Try Demo** or **Open Workspace**.
+   Keep the launcher window open while using the app. Closing it stops the workspace.
+3. For optional application autofill, click **Set up autofill** in your personal workspace.
+   Follow the steps to pair Chrome Companion, sign in to a provider, and fill out your profile.
+   After installing a new provider CLI, save any settings changes and restart Job Search
+   so the launcher can pick up its executable.
+   Review the answers and submit each application on the employer’s site.
+
+The installer works per Windows user. Workspace files live under
+`%LOCALAPPDATA%\Job Search` and stay there when you uninstall. The testing build
+opens a separate workspace from a source checkout. If you already run the app
+from source, stop it before opening the installed copy so it can use the same ports.
+
+### Run from source
 
 Windows is the supported desktop environment. Use Python 3.11–3.14, Node.js
 20.19+ or 22.12+, and npm 10+. The browser interface and Python services are
@@ -321,6 +340,15 @@ From the root of a disposable Windows checkout, run
 `.\scripts\windows\test_release.ps1` to exercise the release workflow. It starts
 the fictional workspace through `Start Demo.bat`, checks the built UI and demo
 API, compares the Companion download with the packaged ZIP, then stops the demo.
+
+To build the Windows installer from a Git checkout, run
+`python -m scripts.windows.build_installer` with 64-bit Python 3.14. The build
+downloads checksum-pinned runtimes and compiler, then writes the unsigned test
+installer to `dist/`. On a clean Windows test account, run
+`.\scripts\windows\test_installer.ps1 -Installer <path-to-installer>` to check the
+Start menu shortcut, both workspaces using just the bundled runtimes, the
+Companion download, and uninstall. Verify the visible installer and launcher
+on a clean Windows PC before public distribution.
 For the original release checks, see the [November 15 migration notes](docs/IMPLEMENTATION.md).
 
 ## Source and licensing
@@ -329,3 +357,6 @@ The [MIT license](LICENSE) covers the project's original code and documentation.
 Dependencies and third-party data retain their respective terms. The four ATS
 board catalogs carry a noncommercial restriction. See the [catalog attribution](pipeline/catalog/ATTRIBUTION.md)
 and [sponsor data notices](pipeline/defaults/sponsor_evidence/ATTRIBUTION.md) for sources, changes, and reuse terms.
+The Windows installer omits the German bulk register. Its redistribution terms
+remain unverified and the file exists in Git history. Resolve the rights or
+exclude the register from the source and history you publish.

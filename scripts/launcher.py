@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import shutil
 import sys
+from threading import Thread
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipeline/scripts"))
@@ -89,21 +90,27 @@ def main() -> None:
     parser.add_argument("--reset-demo", action="store_true", help="Remove only the marked dedicated demo directory, then exit")
     parser.add_argument("--init", action="store_true", help="Initialize state, then exit")
     parser.add_argument("--port", type=int, default=8050)
+    parser.add_argument("--desktop", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.reset_demo:
         reset_demo()
         print("Dedicated fictional demo removed.")
         return
+    if args.desktop:
+        data_home = Path(os.environ["LOCALAPPDATA"]) / "Job Search"
     if args.demo:
-        demo_root = ROOT / "demo-workspace"
+        demo_root = data_home / "demo-workspace" if args.desktop else ROOT / "demo-workspace"
         if demo_root.resolve() != demo_root or any(
             item.is_symlink() or item.is_junction() for item in [demo_root, *demo_root.rglob("*")]
         ):
             parser.error("The dedicated demo directory contains filesystem links; refusing to start.")
         os.environ["JOB_SEARCH_DEMO"] = "1"
         os.environ["JOB_SEARCH_DATA_ROOT"] = str(demo_root)
-    elif os.environ.get("JOB_SEARCH_DEMO") == "1":
+    elif os.environ.get("JOB_SEARCH_DEMO") == "1" and not args.desktop:
         parser.error("Use --demo explicitly; JOB_SEARCH_DEMO alone is not supported by this launcher.")
+    elif args.desktop:
+        os.environ.pop("JOB_SEARCH_DEMO", None)
+        os.environ["JOB_SEARCH_DATA_ROOT"] = str(data_home / "workspace")
     os.environ["PORT"] = str(args.port)
     from workspace_runtime import initialize_workspace
     pipeline = initialize_workspace()
@@ -115,7 +122,25 @@ def main() -> None:
     if not (ROOT / "frontend/dist/index.html").exists():
         parser.error("Build the interface first: cd frontend; npm ci; npm run build")
     import uvicorn
-    uvicorn.run("backend.main:app", host="127.0.0.1", port=args.port)
+    if args.desktop:
+        # The native launcher opens the browser only after this particular child
+        # has bound its socket. EOF also stops the server if the launcher exits.
+        class DesktopServer(uvicorn.Server):
+            async def startup(self, sockets=None):
+                await super().startup(sockets=sockets)
+                if self.started:
+                    print("JOB_SEARCH_READY", flush=True)
+
+        server = DesktopServer(uvicorn.Config("backend.main:app", host="127.0.0.1", port=args.port))
+
+        def wait_for_launcher():
+            sys.stdin.readline()
+            server.should_exit = True
+
+        Thread(target=wait_for_launcher, daemon=True).start()
+        server.run()
+    else:
+        uvicorn.run("backend.main:app", host="127.0.0.1", port=args.port)
 
 
 if __name__ == "__main__":
