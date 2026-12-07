@@ -212,6 +212,11 @@ def test_launchers_only_authorize_resume_path_after_opt_in(launches, monkeypatch
     if engine == "gemini":
         config_path = Path(process.env["USERPROFILE"]) / ".gemini/config/mcp_config.json"
         args = next(iter(json.loads(config_path.read_text())["mcpServers"].values()))["args"]
+        server_name = command[command.index("--mcp-server") + 1]
+        permissions = json.loads(command[command.index("--settings") + 1])["permissions"]
+        assert f"mcp({server_name}/navigate_page)" in permissions["allow"]
+        assert (f"mcp({server_name}/upload_file)" in permissions["allow"]) is confirmed
+        assert (f"read_file({resume.resolve().as_posix()})" in permissions["allow"]) is confirmed
     elif engine == "opencode":
         config_path = Path(process.env["XDG_CONFIG_HOME"]).parent / "opencode.json"
         config = json.loads(config_path.read_text())
@@ -225,6 +230,13 @@ def test_launchers_only_authorize_resume_path_after_opt_in(launches, monkeypatch
         assert any(rule["action"] == "chrome_devtools_upload_file" for rule in config["permissions"]) is confirmed
     else:
         args = json.loads(next(arg.split("=", 1)[1] for arg in command if arg.startswith("mcp_servers.chrome_devtools.args=")))
+        tools = json.loads(next(arg.split("=", 1)[1] for arg in command if arg.startswith("mcp_servers.chrome_devtools.enabled_tools=")))
+        assert ("upload_file" in tools) is confirmed
+        assert {"list_pages", "select_page", "fill_form", "report_application_review"} <= set(tools)
+        assert "evaluate_script" not in tools
+        assert all(f'mcp_servers.chrome_devtools.tools.{tool}.approval_mode="approve"' in command for tool in tools)
+        assert command[command.index("--ask-for-approval") + 1] == "never"
+        assert command[command.index("--sandbox") + 1] == "read-only"
     [context] = [argument for argument in args if argument.startswith("--candidate-context=")]
     python, config_dir, job_id, country = json.loads(context.split("=", 1)[1])
     assert Path(python).resolve() == Path(sys.executable).resolve()
@@ -314,6 +326,15 @@ def test_current_tab_uses_devtools_autoconnect_and_records_target_context(launch
     assert "--extension" not in args and "--userDataDir" not in args
     assert "--agy-home" in command
     assert command[command.index("--agy-home") + 1] == process.env["USERPROFILE"]
+    permissions = json.loads(command[command.index("--settings") + 1])["permissions"]
+    tools = {
+        f"mcp({server_name}/{tool})"
+        for tool in ("list_pages", "select_page", "take_snapshot", "click", "fill", "fill_form",
+                     "inspect_application_fields", "read_application_context", "report_application_review")
+    }
+    schema_dir = Path(process.env["USERPROFILE"]) / ".gemini/antigravity-cli/mcp" / server_name
+    assert set(permissions["allow"]) == tools | {f"read_file({schema_dir.as_posix()})"}
+    assert "command(*)" in permissions["deny"]
     prompt = command[-1]
     assert "https://example.test/jobs/1" in prompt
     assert "Staff Engineer at Fixture" in prompt
